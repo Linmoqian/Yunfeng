@@ -1,5 +1,5 @@
 /* 覆盖式 macOS 标题栏预留原生红绿灯，其余平台使用独立控制区。
- * Created on 2026-10-13
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 .titlebar { display: flex; flex: 0 0 var(--yf-titlebar-height); align-items: center; gap: 8px; padding: 0 12px; background: var(--yf-bg-secondary); -webkit-user-select: none; user-select: none; }
@@ -10,12 +10,17 @@
 .titleText { color: var(--yf-text-primary); font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: .03em; white-space: nowrap; }
 .workspaceLabel { margin-left: 8px; padding-left: 12px; border-left: 1px solid var(--yf-border-default); color: var(--yf-text-tertiary); font-size: 11px; white-space: nowrap; }
 .titlebar[data-inactive] .titleText { color: var(--yf-text-secondary); }
+.workspaceActions { display: flex; flex: 0 0 auto; gap: 2px; }
+.workspaceActions:empty { display: none; }
 .windowControls { display: flex; flex: 0 0 auto; align-self: stretch; gap: 2px; }
-.windowControls button { display: inline-flex; width: 40px; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: var(--yf-radius-xs); color: var(--yf-text-secondary); background: transparent; cursor: pointer; }
-.windowControls button:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: -3px; }
-.windowControls button:active { transform: scale(.97); }
+.workspaceActions button, .windowControls button { display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: var(--yf-radius-xs); color: var(--yf-text-secondary); background: transparent; cursor: pointer; }
+.workspaceActions button { width: 28px; height: 28px; }
+.workspaceActions button[aria-pressed="true"] { color: var(--yf-brand-primary); }
+.windowControls button { width: 40px; }
+.workspaceActions button:focus-visible, .windowControls button:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: -3px; }
+.workspaceActions button:active, .windowControls button:active { transform: scale(.97); }
 .error { max-width: 240px; overflow: hidden; text-overflow: ellipsis; color: var(--yf-semantic-error); font-size: 11px; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) {
-  .windowControls button:hover { color: var(--yf-text-primary); background: var(--yf-bg-surface); }
+  .workspaceActions button:hover, .windowControls button:hover { color: var(--yf-text-primary); background: var(--yf-bg-surface); }
   .windowControls .close:hover { color: var(--yf-brand-on-primary); background: var(--yf-semantic-error); }
 }

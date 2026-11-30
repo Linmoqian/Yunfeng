@@ -17,8 +17,6 @@
   box-sizing: border-box;
   margin-inline: auto;
   padding: clamp(16px, 4cqi, 36px);
-  /* 中央标签页的工作区开关浮在右上角，标题和切换控件在其下方。 */
-  padding-block-start: max(46px, 4cqi);
 }
 
 .header,

@@ -1,5 +1,5 @@
 /* 移植 LianAgent 中央标签的分组、菜单与键盘导航形式。
- * Created on 2026-10-13
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import { App, Dropdown, Input } from "antd";
@@ -29,10 +29,13 @@ export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, reso
     const center = anchor.current?.parentElement;
     const bar = document.querySelector<HTMLElement>('[aria-label="桌面标题栏"]');
     if (!center || !bar) return;
+    const workspaceActions = bar.querySelector<HTMLElement>("[data-titlebar-workspace-actions]");
+    const windowControls = bar.querySelector<HTMLElement>('[aria-label="最小化窗口"]')?.parentElement;
     const update = () => {
       const bounds = center.getBoundingClientRect();
       const label = bar.querySelector<HTMLElement>("[data-workspace-label]")?.getBoundingClientRect();
-      const controls = bar.querySelector<HTMLElement>('[aria-label="最小化窗口"]')?.parentElement?.getBoundingClientRect();
+      const actions = workspaceActions?.getBoundingClientRect();
+      const controls = actions?.width ? actions : windowControls?.getBoundingClientRect();
       const left = Math.max(bounds.left, (label?.right ?? 0) + 8);
       const right = Math.min(bounds.right, controls ? controls.left - 8 : window.innerWidth - 8);
       setPlacement({ left, width: Math.max(0, right - left) });
@@ -41,6 +44,7 @@ export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, reso
     const observer = new ResizeObserver(update);
     observer.observe(center);
     observer.observe(bar);
+    if (workspaceActions) observer.observe(workspaceActions);
     const mutations = new MutationObserver(update);
     for (const sibling of Array.from(center.parentElement?.children ?? [])) {
       observer.observe(sibling);

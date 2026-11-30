@@ -1,5 +1,5 @@
 /* LianAgent 的 6px 间隙、圆角停靠面板与标签结构，颜色来自 Yunfeng token。
- * Created on 2026-10-28
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 .shell { display: flex; flex: 1; min-height: 0; overflow: hidden; color: var(--yf-text-primary); font-size: 14px; }
@@ -10,7 +10,7 @@
 .panelContent { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; border-radius: inherit; }
 .panelContent[hidden] { display: none; }
 .panelHeader { display: flex; flex: 0 0 46px; align-items: center; gap: 2px; padding: 0 10px; }
-.panelHeader button, .recall button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--yf-radius-xs); color: var(--yf-text-tertiary); background: transparent; cursor: pointer; }
+.panelHeader button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--yf-radius-xs); color: var(--yf-text-tertiary); background: transparent; cursor: pointer; }
 .panelHeader .grip { flex: 1; justify-content: flex-start; gap: 6px; width: auto; cursor: grab; font-size: 12px; }
 .panelHeader .grip:active { cursor: grabbing; }
 .panelBody { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; }
@@ -27,8 +27,6 @@
 .resize:hover::after, .resize:focus-visible::after, .shell[data-resizing="true"] .resize::after { background: color-mix(in srgb, var(--yf-brand-primary) 65%, transparent); }
 .shell[data-resizing="true"] .panel { transition: none; }
 .shell[data-resizing="true"], .shell[data-resizing="true"] * { user-select: none; }
-.recall { position: absolute; z-index: 3; top: 13px; right: 8px; display: flex; gap: 2px; }
-.recall button[aria-pressed="true"] { color: var(--yf-brand-primary); }
 .navigation { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 0 12px; }
 .navButton { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 8px 10px; border: 0; border-radius: var(--yf-radius-sm); background: transparent; color: var(--yf-text-primary); text-align: left; font-size: 13px; cursor: pointer; }
 .navButton svg { flex: 0 0 auto; color: var(--yf-text-secondary); }
@@ -112,7 +110,7 @@
 .panel[data-compact="true"] :global([data-workbench-content]) { display: none; }
 :global(:root[data-density="紧凑"]) .navButton { min-height: 30px; padding-block: 5px; }
 @media (hover: hover) and (pointer: fine) {
-  .navButton:hover, .iconButton:hover, .panelHeader button:hover, .recall button:hover { color: var(--yf-text-primary); background: var(--yf-bg-secondary); }
+  .navButton:hover, .iconButton:hover, .panelHeader button:hover { color: var(--yf-text-primary); background: var(--yf-bg-secondary); }
 }
 .navButton:active, .iconButton:active { transform: scale(.97); }
 .navButton, .iconButton { transition: transform 120ms ease-out, background-color 140ms ease; }
