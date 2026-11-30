@@ -1,8 +1,13 @@
+//! 桌面命令权限清单。
+//! Created on 2026-11-30
+//! @author: https://github.com/Linmoqian
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
             "paper_asset_action",
             "paper_export_pdf",
+            "biology_run_demo_docking",
             "terminal_action",
             "collaboration_action",
             "component_focus",

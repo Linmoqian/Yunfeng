@@ -1,0 +1,3 @@
+# Preserve the exact upstream checksums and fixed-width PDBQT padding.
+*.pdbqt -text whitespace=-blank-at-eol
+1iep_receptor.box.txt -text

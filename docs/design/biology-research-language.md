@@ -22,6 +22,12 @@
 
 布局沿用科研工作台的主题变量和共享动效。窄窗口内保持每个三联体的三个字母同格，并让对应的氨基酸留在同一列。
 
+## 分子结构与对接
+
+选中 M、A、C 或 E 时，「分子工作台」展示对应的 PubChem3D 游离 L 型氨基酸构象。可拖动旋转、缩放、切换球棍和线框，选择原子后读取元素与三维坐标。结构链接保留数据来源。终止格显示终止语义。 [PubChem3D 数据说明](https://pubchem.ncbi.nlm.nih.gov/docs/pubchem3d)
+
+「分子对接」使用独立的 c-Abl 与伊马替尼教学示例。内置结果来自 AutoDock Vina 实算，视图对齐配体与受体口袋，可逐个切换姿势并核对评分。桌面端可调用本机 Vina 复算固定示例。 [PDB 1IEP](https://www.rcsb.org/structure/1IEP) · [AutoDock Vina 基础对接](https://autodock-vina.readthedocs.io/en/latest/docking_basic.html) · [桌面对接接口](../api/2026-11-30-biology-docking.md)
+
 ## 模型结果的展示语义提案
 
 后续视图从所点字母或图形出发，显示它代表的量，定位到对应的坐标，并能打开该结果的证据。下面的字段是拟定的展示要求。

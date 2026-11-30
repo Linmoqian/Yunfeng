@@ -6,6 +6,7 @@
   "permissions": [
     "allow-paper-asset-action",
     "allow-paper-export-pdf",
+    "allow-biology-run-demo-docking",
     "allow-terminal-action",
     "allow-collaboration-action",
     "desktop-services",

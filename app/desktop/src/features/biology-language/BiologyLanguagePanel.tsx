@@ -8,6 +8,7 @@ import { ArrowDown, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react"
 import { motion } from "motion/react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { displayTriplet, GENETIC_CODE_REFERENCE, TRANSLATION_EXAMPLE, type SequenceNotation } from "./translationExample";
+import { MolecularWorkbench } from "./MolecularWorkbench";
 import styles from "./BiologyLanguagePanel.module.css";
 
 const NOTATIONS: { label: string; value: SequenceNotation }[] = [
@@ -151,6 +152,7 @@ export function BiologyLanguagePanel() {
         <strong><span className={styles.triplet}>{triplet}</span><span className={styles.detailArrow}> → </span>{result.kind === "stop" ? "终止密码子" : `${result.name}（${result.abbreviation}）`}</strong>
         <p>{detail}</p>
       </div>
+      <MolecularWorkbench residue={result.kind === "residue" ? result : null} />
       <footer className={styles.source}>
         <a href={GENETIC_CODE_REFERENCE} target="_blank" rel="noreferrer">NCBI 标准遗传密码表（表 1）</a>
         <span>位点从 1 开始</span>

@@ -2,7 +2,7 @@
 // - 窗口 + 系统托盘（状态展示与分项快捷操作见 tray.rs）
 // - 一键启动编排：yunfeng-server + yunfeng-gateway + yunfeng-mobile-backend + RustDesk
 // - 支持 YUNFENG_RUNTIME_HOME 将整套后端切到可写 HOME，并派生 LIN_CODING_AGENT_DIR
-// Created on 2026-10-19
+// Created on 2026-11-30
 // @author: https://github.com/Linmoqian
 
 mod collaboration;
@@ -10,6 +10,7 @@ mod component_sharing;
 mod desktop_window;
 #[cfg(test)]
 mod layout_tests;
+mod molecular_docking;
 mod terminal;
 mod tray;
 
@@ -848,9 +849,11 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(component_sharing::export::ExportRuntime::default())
+        .manage(molecular_docking::Runtime::default())
         .invoke_handler(tauri::generate_handler![
             component_sharing::paper_asset_action,
             component_sharing::export::paper_export_pdf,
+            molecular_docking::biology_run_demo_docking,
             terminal::terminal_action,
             collaboration::collaboration_action,
             component_sharing::focus_command::component_focus,
@@ -885,6 +888,7 @@ pub fn run() {
                 }
             }
             if let RunEvent::Exit = event {
+                app.state::<molecular_docking::Runtime>().stop();
                 app.state::<terminal::Runtime>().stop_all();
                 let server = app.state::<ServerState>();
                 stop_service(&server.inner);

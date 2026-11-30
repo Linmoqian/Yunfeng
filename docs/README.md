@@ -33,6 +33,7 @@
 
 ## 接口契约（api/）
 
+- [分子对接示例](api/2026-11-30-biology-docking.md)　桌面端调用本地 Vina 复算固定示例。
 - [backend-api.md](./api/backend-api.md)：yunfeng-server 任务 / 会话 / 审批 API
 - [科研自主任务](api/2026-10-15-research-runtime.md)：本地四阶段闭环、事件等待、授权、记忆与恢复。
 - [科研执行边界](api/2026-10-18-research-execution.md)、[核心工具](api/2026-10-18-research-tools.md)、[文献检索](api/2026-10-19-research-literature.md)：TS 编排与 Rust 执行、权重仲裁、来源保留及双源比较约束。
