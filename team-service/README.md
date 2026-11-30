@@ -13,6 +13,21 @@ cargo build --features node
 
 每条启动命令在独立终端运行。数据目录应专属于该节点；重启沿用原名称、目录和稳定端口。默认监听 `127.0.0.1:0`，stdout 仅输出实际地址与节点身份。控制令牌保存在目录内的 `control.token`，不作为命令参数或日志输出；数据目录权限 0700，凭据文件 0600。同一目录只允许一个服务实例，进程退出后文件锁自动释放。不要将测试节点指向运行中桌面应用的数据目录。
 
+### 团队流程演练
+
+```sh
+cargo build --features node
+python tests/team_workflow.py
+```
+
+脚本启动三个独立 Rust 节点，每个节点使用自己的临时 SQLite 库。A 新建团队并登记人类、Agent、电脑和机械臂。B 接受 A 的邀请，C 接受 B 的邀请。节点自动传播成员资料和关系，依次验证挂接、改挂、解除关系与重启恢复。
+
+人类通过成员凭据发消息，电脑上报工作状态，Agent 查询直属成员，机械臂验证遥测和关节权限。原受邀节点可以重试加入，同一张邀请也会拒绝其他节点。脚本还验证越权修改和循环关系。结束时退出节点并清理临时数据。
+
+脚本从 `CARGO_TARGET_DIR` 或默认的 `target/debug` 查找节点。已有编译产物时可用 `--binary <可执行文件>` 指定节点，用 `--report <JSON 文件>` 保存演练结果。报告只记录步骤、成员类型和验证结果。
+
+### 节点回归
+
 ```sh
 cargo test --features node
 cargo clippy --all-targets --features node -- -D warnings
