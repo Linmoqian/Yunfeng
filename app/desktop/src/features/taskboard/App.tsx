@@ -594,7 +594,6 @@ export function App({
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState(readTaskFilters);
   const [boardView, setBoardView] = useState<BoardView>(() => readProjectBoardView(initialProjectId));
-  const [dashboardSummaryAnimatedProjectId, setDashboardSummaryAnimatedProjectId] = useState<string | null>(null);
   const [ganttZoom, setGanttZoom] = useState<GanttZoom>("week");
   const [ganttHideCompleted, setGanttHideCompleted] = useState(false);
   const [ganttTodayRequest, setGanttTodayRequest] = useState(0);
@@ -652,10 +651,6 @@ export function App({
   const setAnnouncement = useCallback((message: string) => {
     setUndoNotice(null);
     setAnnouncementValue(message);
-  }, []);
-
-  const markDashboardSummaryAnimationStarted = useCallback((projectId: string) => {
-    setDashboardSummaryAnimatedProjectId(projectId);
   }, []);
 
   const rememberDeviceWorkspacePath = useCallback((projectId: string, workspacePath: string) => {
@@ -1076,14 +1071,6 @@ export function App({
   useEffect(() => {
     if (selectedProjectId) setBoardView(readProjectBoardView(selectedProjectId));
   }, [selectedProjectId]);
-
-  useEffect(() => {
-    if (!selectedProjectId) {
-      setDashboardSummaryAnimatedProjectId(null);
-    } else if (boardView !== "dashboard") {
-      setDashboardSummaryAnimatedProjectId(selectedProjectId);
-    }
-  }, [boardView, selectedProjectId]);
 
   useEffect(() => {
     writeTaskFilters(filters);
@@ -2418,13 +2405,9 @@ export function App({
         ) : boardView === "dashboard" ? (
           <DashboardView
             key={selectedProjectId}
-            projectId={selectedProjectId}
             projectCreatedAt={selectedProject?.createdAt ?? null}
             tasks={tasks}
             presentations={taskPresentations}
-            currentUser={currentUser}
-            animateSummary={dashboardSummaryAnimatedProjectId !== selectedProjectId}
-            onSummaryAnimationStart={markDashboardSummaryAnimationStarted}
             onOpenTask={openTaskDetail}
             onOpenConversation={openTaskConversation}
           />

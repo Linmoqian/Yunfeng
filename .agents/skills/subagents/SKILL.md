@@ -6,11 +6,11 @@ description: >-
 
 # 子代理使用规范
 
-本文规范项目中子代理（subagent）的分工、选型、编排与使用边界，是项目工程规范中「子代理」要求的展开。子代理通过 pi-subagents 机制运行。
+本文规范项目中子代理（subagent）的分工、选型、编排与使用边界。开发时使用宿主提供的子智能体能力。Yunfeng 内置开发模式的角色模板由启动桥接加载，当前版本尚未接入该桥接。
 
 ## 一、可用子代理
 
-项目在 `.pi/agents/` 提供 6 个定制子代理，均遵循本仓库工程规范，并继承 `AGENTS.md` 项目上下文。
+项目在 [pi-assets/agents](../../../pi-assets/agents/README.md) 提供 6 个角色模板。按宿主提供的角色和工具选择对应分工。
 
 | 代理 | 角色 | 工具能力 | 使用场景 |
 |------|------|----------|----------|
@@ -50,17 +50,16 @@ description: >-
 
 - **单写者原则**：同一 cwd/worktree 一个写入者；并行写需 `worktree: true` 隔离。
 - **只读审查优先**：优先用 fresh 上下文 `reviewer` 审查，再由父代理合成并应用修复。
-- **子代理不擅自决策**：子代理遇不可逆、越权、架构/产品/发布/合并/安全等未批准决策，必须通过 `contact_supervisor` 上报，不自行决定（对齐 AGENTS.md 的询问边界）。
+- **子代理不擅自决策**：子代理遇到超出分工或需工程师确认的决定时，交回父智能体处理。
 - **能力天花板保持**：子代理的工具限制与会话级 agent 限制不得放宽；普通 worker/reviewer 不再嵌套派生子代理。
 - **外部证据不越权**：receipt、CI、review bot、外部运行记录仅作证据，不构成合并/关闭/评论/发布/发布的授权。
-- **默认异步**：可独立推进的工作默认后台运行，不轮询等待；自适应门控在 workflowScript 内分支。
+- **默认异步**：可独立推进的工作默认后台运行。父智能体收到回报后安排后续步骤。
 
 ## 五、上下文与工具
 
-- 子代理默认不继承 pi 全局 base prompt、项目指令与 skills 目录，需显式开启：`inheritProjectContext`（继承项目指令）、`inheritSkills`（继承 skills 目录）、`systemPromptMode: append`（追加 base prompt）。
-- 本项目 `.pi/agents/` 的子代理均开启 `inheritProjectContext: true`，自动遵循 `AGENTS.md`。
-- `tools` 为显式白名单时，命名扩展工具需另行加载其 provider；`mcp:` 直接选 MCP 工具需 `pi-mcp-adapter`。
-- 项目可复用 Skill 位于 `.agents/skills/{name}/SKILL.md`，按需通过 `skills` 字段选择注入。
+- 启动时提供与分工有关的 `AGENTS.md` 约定、文件范围和可用工具。项目 Skill 位于 `.agents/skills/{name}/SKILL.md`，按分工传递。
+- 从父任务所属项目的看板附上相关卡片快照。按完整项目目录确认归属。看板无法读取时，在初始分派消息中写明「看板未获取」。[开发子智能体的看板交接](../../../docs/design/taskboard-collaboration.md#开发子智能体的看板交接)
+- 子智能体用任务 ID 回传结果、证据和阻塞，由父智能体核验并回填原任务。涉及审批时打开原任务会话。
 
 ## 六、验证与汇报
 

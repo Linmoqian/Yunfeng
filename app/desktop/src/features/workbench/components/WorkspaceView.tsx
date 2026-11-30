@@ -107,11 +107,13 @@ export function WorkspaceView(props: WorkspaceViewProps) {
     const session = props.sessions.find((item) => tab.kind === "session" && item.id === tab.entityId);
     return tab.renamed ? tab.title : task?.title ?? session?.name ?? tab.title;
   }
+  const showTaskboard = tabs.active === "board" && !teamOpen;
+
   function renderSession(tab: WorkspaceTab) {
     const task = props.tasks.find((item) => item.id === tab.entityId);
     const session = props.sessions.find((item) => item.id === tab.entityId);
     if (tab.kind === "utility") {
-      if (tab.id === "board") return tabs.active === tab.id && !teamOpen ? <TaskboardPage embedded onOpenTaskSession={openTaskSession} /> : null;
+      if (tab.id === "board") return showTaskboard ? <TaskboardPage embedded onOpenTaskSession={openTaskSession} /> : null;
       if (isResearchTool(tab.id.replace(/^tool-/, ""))) return tabs.active === tab.id ? <PaperWriting /> : null;
       return <WorkspaceUtility id={tab.id} title={tab.title} />;
     }
@@ -126,7 +128,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
       onTaskCreated={(created, text) => { tabs.replace(tab.id, { id: `task-${created.id}`, title: created.title, kind: "task", entityId: created.id }); props.onTaskCreated(created, text); }} />;
   }
   return <WorkspaceLoadingProvider><PaperWritingContext.Provider value={paper}>
-    <WorkspaceShell team={teamOpen}
+    <WorkspaceShell team={teamOpen} inlineDockControls={showTaskboard}
       toolPanels={!teamOpen && research ? { leftTitle: research.left, rightTitle: research.right, left: <PaperNavigation onBack={() => { tabs.setActive("home"); props.onClear(); }} onTool={(id) => openUtility(`tool-${id}`, RESEARCH_TOOLS.find((tool) => tool.id === id)!.label)} />, right: <PaperMaterials /> } : undefined}
       navigation={<><div className={shell.dockStage} hidden={teamOpen}><WorkspaceNavigation loading={props.navigationLoading && !props.tasks.length && !props.sessions.length} error={props.navigationError} onRetry={props.onReconnect} tasks={props.summaries} activeId={props.currentTaskId ?? props.currentSessionId ?? undefined}
         search={props.search} onSearch={props.onSearch} onOpen={openTask} onNew={startNew} onUtility={openUtility} onTeam={() => setTeamOpen(true)} onSettings={props.onSettings} onRename={props.onRename} onArchive={props.onArchive} onReopen={props.onReopen} archived={props.archived} onArchivedChange={props.onArchivedChange} /></div>

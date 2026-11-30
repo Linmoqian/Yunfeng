@@ -2,31 +2,25 @@
  * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import "./DashboardView.css";
 import dueDoneIcon from "../assets/figma-taskboard/dashboard-due-done.svg";
 import dueEditIcon from "../assets/figma-taskboard/dashboard-due-edit.svg";
 import processingAnimation from "../assets/figma-taskboard/loading-16.svg";
-import { getProjectSummary } from "../api";
 import { labelPresentation } from "../labels";
 import type {
   TaskCardPresentation,
   TaskConversationItem,
 } from "../taskConversations";
-import type { ActorIdentity, ProjectSummary, Task } from "../types";
-import { ActorAvatar } from "./ActorAvatar";
+import type { Task } from "../types";
 import { LinearPriorityIcon } from "./LinearIcon";
 import { TaskConversationMenu } from "./TaskConversationMenu";
 
 interface DashboardViewProps {
-  projectId: string;
   projectCreatedAt: string | null;
   tasks: Task[];
   presentations: Record<string, TaskCardPresentation>;
-  currentUser: ActorIdentity;
-  animateSummary: boolean;
-  onSummaryAnimationStart: (projectId: string) => void;
   onOpenTask: (task: Task) => void;
   onOpenConversation: (conversation: TaskConversationItem) => void;
 }
@@ -158,13 +152,6 @@ function buildProgressData(tasks: Task[], todayValue: number, projectCreatedAt: 
   };
 }
 
-function dateKey(value: Date) {
-  const year = value.getFullYear();
-  const month = String(value.getMonth() + 1).padStart(2, "0");
-  const day = String(value.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 function dayValue(value: string) {
   return new Date(`${value}T00:00:00`).getTime();
 }
@@ -175,60 +162,13 @@ function shortDate(value: string) {
 }
 
 export function DashboardView({
-  projectId,
   projectCreatedAt,
   tasks,
   presentations,
-  currentUser,
-  animateSummary,
-  onSummaryAnimationStart,
   onOpenTask,
   onOpenConversation,
 }: DashboardViewProps) {
-  const [projectSummary, setProjectSummary] = useState<ProjectSummary | null>(null);
-  const [summaryLoadFailed, setSummaryLoadFailed] = useState(false);
-  const [displayedSummary, setDisplayedSummary] = useState("");
-  const [summaryTyping, setSummaryTyping] = useState(true);
   const [progressHoverIndex, setProgressHoverIndex] = useState<number | null>(null);
-  const [animateSummaryOnMount] = useState(animateSummary);
-  const summaryAnimationStartedRef = useRef(false);
-  const summaryTypedRef = useRef(false);
-
-  useEffect(() => {
-    if (!animateSummaryOnMount || summaryAnimationStartedRef.current) return;
-    summaryAnimationStartedRef.current = true;
-    onSummaryAnimationStart(projectId);
-  }, [animateSummaryOnMount, onSummaryAnimationStart, projectId]);
-
-  useEffect(() => {
-    let disposed = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const controller = new AbortController();
-    setProjectSummary(null);
-    setSummaryLoadFailed(false);
-
-    async function loadSummary() {
-      let delay = 60_000;
-      try {
-        const next = await getProjectSummary(projectId, controller.signal);
-        if (disposed) return;
-        setProjectSummary(next);
-        setSummaryLoadFailed(false);
-        if (next.refreshing) delay = 2_000;
-      } catch (error) {
-        if (disposed || (error instanceof Error && error.name === "AbortError")) return;
-        setSummaryLoadFailed(true);
-      }
-      if (!disposed) timer = setTimeout(loadSummary, delay);
-    }
-
-    void loadSummary();
-    return () => {
-      disposed = true;
-      controller.abort();
-      if (timer) clearTimeout(timer);
-    };
-  }, [projectId]);
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -238,16 +178,12 @@ export function DashboardView({
   const rangeEndValue = rangeEnd.getTime();
   const upcomingEnd = todayValue + 14 * 86_400_000;
   const activeTasks = tasks.filter((task) => task.status !== "done" && task.status !== "canceled");
-  const completedTasks = tasks.filter((task) => task.status === "done");
   const overdueTasks = activeTasks.filter((task) => task.dueDate && dayValue(task.dueDate) < todayValue);
   const runningTasks = tasks.filter((task) => presentations[task.id]?.processing.running);
   const upcomingTasks = activeTasks
     .filter((task) => task.dueDate && dayValue(task.dueDate) <= upcomingEnd)
     .sort((left, right) => (left.dueDate ?? "").localeCompare(right.dueDate ?? ""))
     .slice(0, 5);
-  const completionRate = tasks.length
-    ? Math.round((completedTasks.length / tasks.length) * 100)
-    : 0;
   const progressData = buildProgressData(tasks, todayValue, projectCreatedAt);
   const progressChart = (() => {
     const left = 0;
@@ -295,19 +231,6 @@ export function DashboardView({
     ? null
     : progressChart.points[progressHoverIndex];
 
-  const roleContributionMap = new Map<string, { actor: Task["assignee"]; count: number }>();
-  for (const task of tasks) {
-    const key = `${task.assignee.type}:${task.assignee.id}`;
-    const current = roleContributionMap.get(key);
-    roleContributionMap.set(key, {
-      actor: task.assignee,
-      count: (current?.count ?? 0) + (task.status === "done" ? 1 : 0),
-    });
-  }
-  const roleContributions = [...roleContributionMap.values()]
-    .sort((left, right) => right.count - left.count);
-  const completedTotal = Math.max(1, completedTasks.length);
-
   const priorityCounts = PRIORITY_DETAILS.map((detail) => ({
     ...detail,
     count: tasks.filter((task) => task.priority === detail.priority).length,
@@ -348,35 +271,6 @@ export function DashboardView({
   }));
   const maximumVisibleLabelCount = Math.max(1, ...visibleLabelCounts.map((item) => item.count));
 
-  const activityByDay = new Map<string, number>();
-  for (const task of tasks) {
-    const key = dateKey(new Date(task.activityUpdatedAt));
-    activityByDay.set(key, (activityByDay.get(key) ?? 0) + 1);
-  }
-  const contributionStart = new Date(todayValue);
-  contributionStart.setDate(contributionStart.getDate() - contributionStart.getDay() - 51 * 7);
-  const contributionWeeks = Array.from({ length: 52 }, (_, weekIndex) => (
-    Array.from({ length: 7 }, (_, dayIndex) => {
-      const date = new Date(contributionStart);
-      date.setDate(date.getDate() + weekIndex * 7 + dayIndex);
-      const key = dateKey(date);
-      return {
-        date,
-        key,
-        count: activityByDay.get(key) ?? 0,
-        future: date.getTime() > todayValue,
-      };
-    })
-  ));
-  const contributionMaximum = Math.max(1, ...contributionWeeks.flat().map((day) => day.count));
-  const monthMarkers = contributionWeeks.flatMap((week, weekIndex) => {
-    const firstDay = week.find((day) => day.date.getDate() === 1);
-    return firstDay ? [{ weekIndex, label: `${firstDay.date.getMonth() + 1}月` }] : [];
-  });
-  if (monthMarkers[0]?.weekIndex !== 0) {
-    monthMarkers.unshift({ weekIndex: 0, label: `${contributionStart.getMonth() + 1}月` });
-  }
-
   const attentionItems = activeTasks
     .filter((task) => task.status === "blocked" || presentations[task.id]?.unread)
     .sort((left, right) => {
@@ -411,81 +305,9 @@ export function DashboardView({
     },
   ];
 
-  const summaryBody = projectSummary?.summary
-    ?? (summaryLoadFailed || projectSummary?.error
-      ? "Codex 暂时无法生成项目总结。"
-      : "Codex 正在整理当前项目的进展、风险和下一步重点…");
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? "上午好" : hour < 18 ? "下午好" : "晚上好";
-  const summary = `${greeting}，${currentUser.name}，今天是${today.getMonth() + 1}月${today.getDate()}日，${summaryBody}`;
-  const summaryReady = projectSummary !== null || summaryLoadFailed;
-
-  useEffect(() => {
-    if (!summaryReady) {
-      setDisplayedSummary("");
-      setSummaryTyping(animateSummaryOnMount);
-      return undefined;
-    }
-
-    if (!animateSummaryOnMount || summaryTypedRef.current) {
-      setDisplayedSummary(summary);
-      setSummaryTyping(false);
-      return undefined;
-    }
-
-    const characters = Array.from(summary);
-    let index = 0;
-    let timer: ReturnType<typeof setTimeout>;
-    summaryTypedRef.current = true;
-    setDisplayedSummary("");
-    setSummaryTyping(true);
-
-    function typeNextCharacter() {
-      index += 1;
-      setDisplayedSummary(characters.slice(0, index).join(""));
-      if (index >= characters.length) {
-        setSummaryTyping(false);
-        return;
-      }
-
-      const character = characters[index - 1];
-      const delay = /[。！？]/.test(character)
-        ? 140
-        : /[，；：]/.test(character)
-          ? 80
-          : character === " "
-            ? 12
-            : 26;
-      timer = setTimeout(typeNextCharacter, delay);
-    }
-
-    timer = setTimeout(typeNextCharacter, 180);
-    return () => clearTimeout(timer);
-  }, [animateSummaryOnMount, projectId, summary, summaryReady]);
-
   return (
     <div className="dashboard-view">
       <div className="dashboard-content">
-        <div className="dashboard-overview">
-          <header className="dashboard-heading">
-            <h1>项目完成度</h1>
-            <div className="dashboard-hero-value">
-              <strong>{completionRate}%</strong>
-              <span>{completedTasks.length} 个已完成 · {activeTasks.length} 个尚未结束</span>
-            </div>
-          </header>
-
-          <section className="dashboard-codex-summary" aria-label="Codex 项目总结">
-            <div className="dashboard-summary-bubble">
-              <p
-                className={summaryTyping ? "is-typing" : undefined}
-                aria-label={summaryReady ? summary : "Codex 正在整理项目总结"}
-              >{displayedSummary}</p>
-            </div>
-            <img className="dashboard-codex-mark" src="/codex-agent-logo.png" alt="" aria-hidden="true" />
-          </section>
-        </div>
-
         <div className="dashboard-metrics">
           {metrics.map((metric) => {
             const percent = tasks.length ? Math.round((metric.value / tasks.length) * 100) : 0;
@@ -574,85 +396,6 @@ export function DashboardView({
               )) : (
                 <div className="dashboard-empty">当前没有运行中的对话</div>
               )}
-            </div>
-          </section>
-
-          <section className="dashboard-panel dashboard-secondary-panel dashboard-role-panel">
-            <header><span>角色贡献</span><b>{roleContributions.length}</b></header>
-            {roleContributions.length ? (
-              <div className="dashboard-role-body">
-                <div className="dashboard-role-stack" aria-hidden="true">
-                  {roleContributions.filter((item) => item.count > 0).map((item, index) => (
-                    <i
-                      className={`tone-${index % 5}`}
-                      style={{ width: `${(item.count / completedTotal) * 100}%` }}
-                      key={`${item.actor.type}:${item.actor.id}`}
-                    />
-                  ))}
-                </div>
-                <div className="dashboard-role-list">
-                  {roleContributions.map((item, index) => (
-                    <div className="dashboard-role-row" key={`${item.actor.type}:${item.actor.id}`}>
-                      <ActorAvatar actor={item.actor} />
-                      <span className="dashboard-role-copy">
-                        <strong>{item.actor.name}</strong>
-                        <small>{item.count} 个已完成议题</small>
-                      </span>
-                      <span className={`dashboard-role-share tone-${index % 5}`}>
-                        {Math.round((item.count / completedTotal) * 100)}%
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="dashboard-empty">当前没有角色数据</div>
-            )}
-          </section>
-
-          <section className="dashboard-panel dashboard-secondary-panel dashboard-contribution-panel">
-            <header><span>贡献图</span></header>
-            <div className="dashboard-contribution-body">
-              <div className="dashboard-contribution-chart">
-                <div className="dashboard-contribution-months" aria-hidden="true">
-                  {monthMarkers.map((marker) => (
-                    <span
-                      style={{ gridColumn: marker.weekIndex + 1 }}
-                      key={`${marker.weekIndex}-${marker.label}`}
-                    >
-                      {marker.label}
-                    </span>
-                  ))}
-                </div>
-                <div className="dashboard-contribution-main">
-                  <div className="dashboard-contribution-weekdays" aria-hidden="true">
-                    <span style={{ gridRow: 2 }}>一</span>
-                    <span style={{ gridRow: 4 }}>三</span>
-                    <span style={{ gridRow: 6 }}>五</span>
-                  </div>
-                  <div className="dashboard-contribution-grid" aria-label="过去一年议题贡献图">
-                    {contributionWeeks.flat().map((day) => {
-                      const level = day.count === 0
-                        ? 0
-                        : Math.min(4, Math.ceil((day.count / contributionMaximum) * 4));
-                      return (
-                        <span
-                          className={`dashboard-contribution-cell level-${level}${day.future ? " is-future" : ""}`}
-                          title={day.future ? undefined : `${day.key} · ${day.count} 个议题更新`}
-                          key={day.key}
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
-                <div className="dashboard-contribution-legend" aria-label="贡献强度图例">
-                  <span>少</span>
-                  {[0, 1, 2, 3, 4].map((level) => (
-                    <i className={`dashboard-contribution-cell level-${level}`} key={level} />
-                  ))}
-                  <span>多</span>
-                </div>
-              </div>
             </div>
           </section>
 
