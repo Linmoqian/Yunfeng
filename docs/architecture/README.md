@@ -13,6 +13,7 @@
 | 科研唤起与项目交办的持久化 | [预览](agent-durable-intake.png) | [Excalidraw](agent-durable-intake.excalidraw) |
 | 科研任务全程示例 | [预览](agent-runtime-overview.png) | [Excalidraw](agent-runtime-overview.excalidraw) |
 | 科研资料、引用与写作 | [预览](agent-research-literature-writing.png) | [Excalidraw](agent-research-literature-writing.excalidraw) |
+| 论文工作台，从证据到可审阅稿件 | [预览](paper-writing-workbench.png) | [Excalidraw](paper-writing-workbench.excalidraw) |
 | 科研系统分层与外部接入 | [预览](agent-system-layers.png) | [Excalidraw](agent-system-layers.excalidraw) |
 | 故障恢复与作业对账 | [预览](agent-failure-recovery.png) | [Excalidraw](agent-failure-recovery.excalidraw) |
 | Hook 自动触发 | [预览](agent-hook-trigger.png) | [Excalidraw](agent-hook-trigger.excalidraw) |
