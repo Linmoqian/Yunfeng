@@ -1,5 +1,5 @@
 /* 个人 Agent 新会话欢迎页，复用 Yunfeng 原有吉祥物。
- * Created on 2026-10-16
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import { Segmented } from "antd";
@@ -23,6 +23,7 @@ export function ConversationWelcome({ mode, onModeChange }: Props) {
       data-instant={instant || undefined}
       aria-label="工作模式"
       size="large"
+      shape="round"
       value={mode}
       onChange={onModeChange}
       onPointerDownCapture={() => setKeyboard(false)}
