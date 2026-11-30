@@ -1,13 +1,11 @@
 /* LianAgent 工作区导航：项目树、会话、团队与设置入口。
- * Created on 2026-10-19
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import { App, Input } from "antd";
-import { Archive, ChevronRight, Folder, FolderPlus, MessageSquare, MessageSquarePlus, Plus, Search, Settings, Users, X } from "lucide-react";
+import { Archive, ChevronRight, Folder, FolderOpen, FolderPlus, FolderTree, Kanban, MessageSquare, MessageSquarePlus, Plus, Search, Settings, Users, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { TaskSummary } from "../taskPresentation";
-import yundianPalace from "../../../assets/generated/yundian-palace.png";
-import yuncongCloud from "../../../assets/generated/yuncong-cloud.png";
 import { NavigationGroup, NavigationReveal } from "./NavigationGroup";
 import { NavigationTaskRow } from "./NavigationTaskRow";
 import { NavigationLoadState } from "./NavigationLoadState";
@@ -73,34 +71,35 @@ export function WorkspaceNavigation(props: WorkspaceNavigationProps) {
   const toggle = (id: string) => setCollapsed((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
   return <nav className={styles.navigation} aria-label="工作区导航">
     <button type="button" className={`${styles.navButton} ${styles.newChat}`} onClick={props.onNew} aria-label="新建任务"><MessageSquarePlus size={16} /><span>新建任务</span></button>
-    <button type="button" className={styles.navButton} onClick={() => props.onUtility("resources", "资源")} aria-label="打开资源"><Folder size={16} /><span>资源</span></button>
-    <button type="button" className={styles.navButton} onClick={() => props.onUtility("board", "云殿")} aria-label="打开云殿"><img src={yundianPalace} alt="" width={18} height={18} /><span>云殿</span></button>
+    <button type="button" className={styles.navButton} onClick={() => props.onUtility("resources", "资源")} aria-label="打开资源"><FolderOpen size={16} aria-hidden="true" /><span>资源</span></button>
+    <button type="button" className={styles.navButton} onClick={() => props.onUtility("board", "任务看板")} aria-label="打开任务看板"><Kanban size={16} aria-hidden="true" /><span>任务看板</span></button>
     <div className={styles.search}><Search size={15} /><input type="search" value={props.search} onChange={(event) => props.onSearch(event.target.value)} placeholder="寻觅" aria-label="搜索工作区" onKeyDown={(event) => { if (event.key === "Escape") props.onSearch(""); }} />
       {props.search && <button type="button" className={styles.iconButton} onClick={() => props.onSearch("")} aria-label="清除搜索"><X size={12} /></button>}
     </div>
     <div className={styles.records} aria-busy={props.loading || undefined}>
-      <div className={styles.sectionLabel}><MessageSquare size={14} /><strong>{props.archived ? "归档会话" : "个人会话"}</strong><span>{!props.tasks.length && (props.loading || props.error) ? "—" : personal.length}</span><button type="button" className={styles.iconButton} aria-label={props.archived ? "返回活动会话" : "查看归档会话"} onClick={() => props.onArchivedChange(!props.archived)}><Archive size={14} /></button></div>
+      <div className={styles.sectionLabel}><MessageSquare size={14} aria-hidden="true" /><strong>{props.archived ? "归档会话" : "个人会话"}</strong><span>{!props.tasks.length && (props.loading || props.error) ? "—" : personal.length}</span><button type="button" className={styles.iconButton} aria-label={props.archived ? "返回活动会话" : "查看归档会话"} onClick={() => props.onArchivedChange(!props.archived)}><Archive size={14} /></button></div>
       <NavigationLoadState loading={props.loading} error={props.error} hasItems={props.tasks.length > 0} onRetry={props.onRetry} />
       {personal.length > 0 && <NavigationModes tasks={personal} value={modeFilter} onChange={setModeFilter} />}
       {pinnedTasks.length > 0 && <NavigationGroup label="置顶" count={pinnedTasks.length} open={searching || !collapsed.includes("pinned")} onToggle={() => toggle("pinned")}>{pinnedTasks.map(row)}</NavigationGroup>}
       {personalSections.map((section) => <NavigationGroup key={section.id} label={section.label} count={section.tasks.length} tone={section.id}
         open={searching || !collapsed.includes(section.id)} onToggle={() => toggle(section.id)}>{section.tasks.map(row)}</NavigationGroup>)}
       {personal.length > 0 && !visible.length && <div className={styles.empty}>没有匹配的{modeFilter === "research" ? "科研" : "开发"}会话</div>}
-      <div className={styles.sectionLabel}><img src={yuncongCloud} alt="" width={18} height={18} /><strong>云丛</strong><span>{groups.length + localProjects.length}</span><button type="button" className={styles.iconButton} onClick={newProject} aria-label="新建项目"><FolderPlus size={14} /></button></div>
+      <div className={styles.sectionLabel}><FolderTree size={16} aria-hidden="true" /><strong>云丛</strong><span>{groups.length + localProjects.length}</span><button type="button" className={styles.iconButton} onClick={newProject} aria-label="新建项目"><FolderPlus size={14} /></button></div>
       {groups.map((group) => {
         const open = expanded.includes(group.id) || searching;
+        const ProjectIcon = open ? FolderOpen : Folder;
         return <section key={group.id}>
           <div className={styles.projectRow}>
             <button type="button" className={styles.iconButton} aria-label={`${open ? "收起" : "展开"}${group.title}会话`} aria-expanded={open} onClick={() => setExpanded((current) => open ? current.filter((id) => id !== group.id) : [...current, group.id])}><ChevronRight size={14} className={styles.projectChevron} data-open={open} /></button>
-            <button type="button" className={styles.navButton} onClick={() => { setExpanded((current) => [...new Set([...current, group.id])]); if (group.tasks[0]) props.onOpen(group.tasks[0]); }} title={group.id}>
-              <img src={yuncongCloud} alt="" width={18} height={18} /><span className={styles.projectInitial}>{group.title.slice(0, 1)}</span><span className={styles.projectName}>{group.title}</span>
+            <button type="button" className={styles.navButton} onClick={() => { setExpanded((current) => [...new Set([...current, group.id])]); if (group.tasks[0]) props.onOpen(group.tasks[0]); }} aria-label={group.title} title={group.id}>
+              <ProjectIcon size={16} aria-hidden="true" /><span className={styles.projectInitial}>{group.title.slice(0, 1)}</span><span className={styles.projectName}>{group.title}</span>
             </button>
             <button type="button" className={styles.iconButton} onClick={props.onNew} aria-label={`在${group.title}中新建会话`}><Plus size={14} /></button>
           </div>
           <NavigationReveal open={open}><div className={styles.projectRows}>{sorted(group.tasks).map(row)}</div></NavigationReveal>
         </section>;
       })}
-      {localProjects.map((name, index) => <section key={`${name}-${index}`}><div className={styles.projectRow}><button className={styles.navButton} type="button" onClick={props.onNew}><Folder size={16} /><span>{name}</span></button><button className={styles.iconButton} type="button" aria-label={`移除空项目${name}`} onClick={() => setLocalProjects((current) => current.filter((_, i) => i !== index))}><X size={14} /></button></div></section>)}
+      {localProjects.map((name, index) => <section key={`${name}-${index}`}><div className={styles.projectRow}><button className={styles.navButton} type="button" onClick={props.onNew} aria-label={name}><Folder size={16} aria-hidden="true" /><span className={styles.projectInitial}>{name.slice(0, 1)}</span><span className={styles.projectName}>{name}</span></button><button className={styles.iconButton} type="button" aria-label={`移除空项目${name}`} onClick={() => setLocalProjects((current) => current.filter((_, i) => i !== index))}><X size={14} /></button></div></section>)}
       {!props.tasks.length && !props.loading && !props.error && <div className={styles.empty}><MessageSquare size={20} /><p>{props.search ? "没有匹配的会话" : "还没有会话"}</p></div>}
     </div>
     <footer className={styles.navFooter}>

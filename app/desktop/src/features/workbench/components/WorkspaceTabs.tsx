@@ -3,13 +3,14 @@
  * @author: https://github.com/Linmoqian
  */
 import { App, Dropdown, Input } from "antd";
-import { MessageSquare, Plus, X } from "lucide-react";
+import { Kanban, MessageSquare, Plus, X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { useWorkspaceTabs, WorkspaceTab } from "../hooks/useWorkspaceTabs";
 import { SPRING_LAYOUT } from "../workspaceMotion";
 import { visibleWorkspaceTabs } from "../workspaceTabsState";
+import { findWorkbenchTool } from "../workbenchTools";
 import styles from "./WorkspaceShell.module.css";
 
 export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, resolveTitle }: {
@@ -60,6 +61,8 @@ export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, reso
   }
   function renderTab(tab: WorkspaceTab) {
     const title = resolveTitle(tab);
+    const tool = tab.kind === "utility" ? findWorkbenchTool(tab.id) : undefined;
+    const Icon = tab.id === "board" ? Kanban : tool?.icon ?? MessageSquare;
     return <Dropdown key={tab.id} trigger={["contextMenu"]} autoFocus menu={{ onKeyDown: (event) => {
       if (event.key === "Escape") menuOrigin.current?.focus({ preventScroll: true });
     }, items: [
@@ -95,7 +98,7 @@ export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, reso
         }}
         onAuxClick={(event) => { if (event.button === 1) { event.preventDefault(); onClose(tab.id); } }}>
         <button className={styles.tabLabel} type="button" role="tab" aria-selected={tabs.active === tab.id} tabIndex={tabs.active === tab.id ? 0 : -1} onClick={() => onActivate(tab.id)}>
-          <MessageSquare size={13} aria-hidden /><span>{title}</span>
+          <Icon size={13} aria-hidden="true" /><span>{title}</span>
         </button>
         <button className={styles.iconButton} type="button" aria-label={`关闭“${title}”标签页`} onClick={() => onClose(tab.id)}><X size={14} /></button>
       </motion.div>

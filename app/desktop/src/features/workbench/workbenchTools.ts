@@ -17,3 +17,8 @@ export const WORKBENCH_TOOLS = [
   { id: "biology-language", label: "生物学研究语言", description: "对照密码子与氨基酸", icon: Dna },
 ] as const;
 export type WorkbenchToolId = (typeof WORKBENCH_TOOLS)[number]["id"];
+
+export function findWorkbenchTool(viewId: string) {
+  const id = viewId === "workbench-files" ? "resources" : viewId.replace(/^(tool|workbench)-/, "");
+  return WORKBENCH_TOOLS.find((tool) => tool.id === id);
+}

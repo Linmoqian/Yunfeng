@@ -1,5 +1,5 @@
 /* 独立组件路由：只组装所属组件，不启动主工作区的数据流。
- * Created on 2026-10-14
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import { useParams } from "react-router-dom";
@@ -20,5 +20,5 @@ export function ComponentWindow() {
   const { component = "" } = useParams();
   if (!isSharedComponent(component)) return <p role="alert">组件尚未接入共享</p>;
   if (component === "writing") return <PaperWindow />;
-  return <WorkspaceUtility id={`tool-${component}`} title="资源" independent />;
+  return <WorkspaceUtility id={`tool-${component}`} title="资源" />;
 }
