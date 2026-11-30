@@ -1,3 +1,7 @@
+/* 会话导航及任务看板入口。
+ * Created on 2026-11-30
+ * @author: https://github.com/Linmoqian
+ */
 import { useMemo, useState } from "react";
 import { Input, Button } from "antd";
 import { ArrowUpRight, ChevronRight, Plus, Search } from "lucide-react";
@@ -99,7 +103,7 @@ export function SessionSidebar({
         >
           <span className="session-sidebar__taskboard-icon"><img src={yundianPalace} alt="" /></span>
           <span className="session-sidebar__taskboard-copy">
-            <strong>云殿</strong>
+            <strong>任务看板</strong>
           </span>
           <ArrowUpRight className="session-sidebar__taskboard-arrow" size={15} aria-hidden="true" />
         </button>

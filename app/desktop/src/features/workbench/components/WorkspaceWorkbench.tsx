@@ -1,5 +1,5 @@
 /* LianAgent 的固定工作台标签与工具扩展中心，接入 Yunfeng 任务列表。
- * Created on 2026-10-17
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import { Button, Checkbox, Dropdown, Modal, Tabs } from "antd";
@@ -37,13 +37,16 @@ export function WorkspaceWorkbench({ tasks, onOpen, onUtility, infoRef }: {
         if (key === "manage") setManage(true); else { setTools((current) => [...current, key]); setActive("task"); }
       } }}><button className={shell.iconButton} type="button" aria-label="添加或管理工具"><Plus size={16} /></button></Dropdown>
     </div>
-    <div className={styles.rail} data-workbench-rail>{tabDefinitions.map((tab) => <button key={tab.id} className={shell.iconButton} type="button" title={tab.label} aria-label={`查看${tab.label}`} onClick={() => { setActive(tab.id); onUtility(tab.id === "task" ? "board" : tab.id === "terminal" ? "tool-terminal" : `workbench-${tab.id}`, tab.id === "task" ? "云殿" : tab.label); }}><tab.icon size={17} /></button>)}</div>
+    <div className={styles.rail} data-workbench-rail>{tabDefinitions.map((tab) => {
+      const title = tab.id === "task" ? "任务看板" : tab.label;
+      return <button key={tab.id} className={shell.iconButton} type="button" title={title} aria-label={`查看${title}`} onClick={() => { setActive(tab.id); onUtility(tab.id === "task" ? "board" : tab.id === "terminal" ? "tool-terminal" : `workbench-${tab.id}`, title); }}><tab.icon size={17} /></button>;
+    })}</div>
     <div ref={infoRef} hidden={active !== "task"} />
     {shareError && <p role="alert" className={styles.hint}>{shareError}</p>}
     <div className={styles.terminalStage} data-workbench-content hidden={active !== "terminal"}>{active === "terminal" && <button className={shell.iconButton} type="button" aria-label="在中央打开终端" onClick={() => { onUtility("tool-terminal", "终端"); setActive("task"); }}><Maximize2 size={14} /></button>}{terminalOpened && <Suspense fallback={<p role="status">正在加载终端…</p>}><TerminalPanel visible={active === "terminal"} /></Suspense>}</div>
     <motion.div data-workbench-content key={active} initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={SESSION_ENTER}>
       {active === "task" && <>
-        <div className={styles.sectionTitle}><strong>当前任务</strong><button className={shell.iconButton} type="button" aria-label="打开云殿" onClick={() => onUtility("board", "云殿")}><Maximize2 size={14} /></button></div>
+        <div className={styles.sectionTitle}><strong>当前任务</strong><button className={shell.iconButton} type="button" aria-label="打开任务看板" onClick={() => onUtility("board", "任务看板")}><Maximize2 size={14} /></button></div>
         {tasks.filter((task) => !task.isLegacy).slice(0, 6).map((task) => <button key={task.id} className={shell.navButton} type="button" onClick={() => onOpen(task)}><ListTodo size={14} /><span>{task.title}</span></button>)}
         {!tasks.some((task) => !task.isLegacy) && <p className={styles.hint}>还没有任务，从新建会话开始。</p>}
         {tools.map((id) => {
