@@ -45,6 +45,7 @@
 ## 设计（design/）
 
 - [团队协作流程](design/team-collaboration-workflow.md)涵盖建队、成员添加、邀请、受邀节点加入和成员关系调整。
+- [团队共享上下文与运行时](design/team-context-and-runtimes.md)涵盖上下文积木、Agent 插件、设备与实体机器人 MCP，以及运行时传输。
 - [机器人遥测适配器](design/robot-telemetry-adapters.md)：网线与 Wi‑Fi 接入设备网关，读取机械臂关节和车辆坐标。
 - [yunfeng-mobile-backend.md](./design/yunfeng-mobile-backend.md)：移动后端（配对 / RustDesk sidecar）设计
 - [yunfeng-mobile-roadmap.md](./design/yunfeng-mobile-roadmap.md)：移动端功能补齐计划
