@@ -20,3 +20,12 @@
 圆形表示入口、事件或结束，菱形表示判断和分流，矩形表示模块和处理步骤。图例随各张图保留，箭头说明事实、命令和回执的方向。
 
 修改架构时同步更新源图和 PNG，在 Codex 内置浏览器打开对应的可编辑画布，与工程师一起核对中文、节点与连线。图中的设计关系需与相应机制设计保持一致。
+
+## Codex Tauri 开发调试插件
+
+| 图 | PNG | 可编辑源文件 |
+| --- | --- | --- |
+| Tauri 开发闭环 | [预览](codex-tauri-dev-loop.png) | [Excalidraw](codex-tauri-dev-loop.excalidraw) |
+| 调试插件的分层与证据流 | [预览](codex-tauri-dev-plugin.png) | [Excalidraw](codex-tauri-dev-plugin.excalidraw) |
+
+能力设计、性能口径和官方资料见[插件设计稿](../design/2026-11-30-codex-tauri-dev-plugin.md)。
