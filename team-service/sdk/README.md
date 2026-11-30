@@ -58,7 +58,31 @@ await assistant.sendMessage("实验结果已整理");
 
 普通设备操作先核对身份、设备类型和服务授权，再读取新鲜遥测；运动前要求连接正常、非急停状态、遥测时间不超过 2 秒（允许时钟领先 1 秒），执行必须获得适配器确认。`robotControl` 默认关闭且只能用于机器人，动作还必须出现在登记的 capabilities 中。`robotAuthorize` 只返回授权结果，不执行设备动作。
 
-`emergencyStop()` 是持有硬件适配器的本地失效保护，直接调用适配器，不等待网络授权或普通运动队列；它不是免认证的远程接口。硬件适配器仍须处理连接超时、断线停车、限速、限位、坐标转换、取消与设备安全联锁。软件授权和遥测检查不能替代硬件保护。当前验收只覆盖真实节点授权与测试适配器边界，尚未连接车辆、无人机或机械臂实物。
+`emergencyStop()` 是持有硬件适配器的本地失效保护，直接调用适配器，不等待网络授权或普通运动队列；它不是免认证的远程接口。硬件适配器仍须处理连接超时、断线停车、限速、限位、坐标转换、取消与设备安全联锁。软件授权和遥测检查不能替代硬件保护。新增的网关适配器用于读取遥测，现有控制型适配器继续使用原运动和急停链路。
+
+### 通过设备网关读取遥测
+
+```ts
+import { connectMember, createArmTelemetryAdapter, createHttpRobotTelemetrySource, RoboticArm } from "@yunfeng/team-sdk";
+
+const service = connectMember(teamNodeAddress, memberToken);
+const source = createHttpRobotTelemetrySource({
+  medium: "ethernet", // 无线部署选 "wifi"
+  endpoint: gatewayTelemetryUrl,
+  bearerToken: gatewayToken, // 仅用于 HTTPS，可省略
+});
+const arm = new RoboticArm(memberId, service, createArmTelemetryAdapter({ deviceId, source }));
+
+await arm.connect();
+try {
+  const snapshot = await arm.readTelemetry();
+  console.log(snapshot.joints);
+} finally {
+  await arm.disconnect();
+}
+```
+
+车辆使用 `VehicleRobot` 和 `createVehicleTelemetryAdapter`，从 `snapshot.coordinates` 读取参考系和米制坐标。接入已有非标准 HTTP 响应时，通过 `decode` 映射字段。已有其他网关客户端可实现 `RobotTelemetrySource`。测试支持 `YUNFENG_TEAM_NODE_BIN` 指定团队节点二进制的绝对路径。 [遥测接口](../../docs/api/2026-11-30-robot-telemetry.md)
 
 ## 核心验证
 
