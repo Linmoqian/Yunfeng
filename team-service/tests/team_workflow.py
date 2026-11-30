@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-# 使用真实隔离节点模拟建队、四类成员、接受邀请和调整组织关系。
+# 使用真实隔离节点模拟团队协作与运行时样本包传输。
 # Created on 2026-11-30
 # @author: https://github.com/Linmoqian
 import argparse
+import base64
 import contextlib
+import hashlib
+import io
 import json
 import os
 import pathlib
@@ -13,6 +16,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+import zipfile
 
 
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -247,6 +251,39 @@ def organization(nodes, members):
     relation_on_all(nodes, guest.id, None)
 
 
+def runtime_package(host, recipient, team_id, kind):
+    manifest = {"formatVersion": 1, "packageId": str(uuid.uuid4()), "teamId": team_id,
+                "kind": kind, "sourceMemberId": host.id, "targetMemberId": recipient.id,
+                "targetNodeId": recipient.id, "environment": {"os": "fixture", "arch": "fixture",
+                "runtimeAbi": "sample-v1"}}
+    entries = {
+        "manifest.json": json.dumps(manifest).encode(),
+        "config/runtime.json": b'{"mode":"sample"}',
+        "plugins/example/plugin.json": b'{"id":"example","version":"1"}',
+        "resources/README.md": b"Sample resource for the transfer test.\n",
+    }
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as package:
+        for name, content in entries.items():
+            package.writestr(name, content)
+    payload = buffer.getvalue()
+    digest = hashlib.sha256(payload).hexdigest()
+    name = f"{kind}.zip"
+    files = host.call("share", name=name, data=base64.b64encode(payload).decode())["files"]
+    shared = next(file for file in files if file["name"] == name)
+    wait_for(lambda: any(file["id"] == shared["id"] for file in recipient.call("snapshot")["files"]),
+             "运行时样本包未跨团队节点到达")
+    response = recipient.call("file", id=shared["id"])
+    received = base64.b64decode(response["data"], validate=True)
+    require(received == payload and response["sha256"] == shared["sha256"] == digest,
+            "运行时样本包摘要或内容不一致")
+    with zipfile.ZipFile(io.BytesIO(received)) as package:
+        require(set(package.namelist()) == entries.keys(), "运行时样本包条目不一致")
+        require(all(package.read(name) == content for name, content in entries.items()),
+                "运行时样本包资源不一致")
+    return {"kind": kind, "sizeBytes": len(payload), "digestVerified": True}
+
+
 def exercise(binary, directory):
     with contextlib.ExitStack() as stack:
         nodes = []
@@ -281,6 +318,8 @@ def exercise(binary, directory):
         reject(403, lambda: neighbor.call("member", member=members["agent"]))
         member_functions(nodes, members)
         organization(nodes, members)
+        runtime_packages = [runtime_package(host, guest, team["id"], kind)
+                            for kind in ("agent-runtime", "robot-runtime")]
 
     return {
         "status": "passed",
@@ -299,6 +338,7 @@ def exercise(binary, directory):
             "robot": "telemetryAuthorizedAndJointsDenied",
         },
         "explicitSyncRequests": 0,
+        "sharedRuntimeFixtures": runtime_packages,
     }
 
 
