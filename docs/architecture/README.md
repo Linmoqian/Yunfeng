@@ -6,7 +6,7 @@
 
 | 图 | PNG | 可编辑源文件 |
 | --- | --- | --- |
-| 产品概念与双模式 | [预览](agent-product-concepts.png) | [Excalidraw](agent-product-concepts.excalidraw) |
+| 产品概念、双模式与任务看板 | [预览](agent-product-concepts.png) | [Excalidraw](agent-product-concepts.excalidraw) |
 | 科研任务全程示例 | [预览](agent-runtime-overview.png) | [Excalidraw](agent-runtime-overview.excalidraw) |
 | 科研资料、引用与写作 | [预览](agent-research-literature-writing.png) | [Excalidraw](agent-research-literature-writing.excalidraw) |
 | 科研系统分层与外部接入 | [预览](agent-system-layers.png) | [Excalidraw](agent-system-layers.excalidraw) |
