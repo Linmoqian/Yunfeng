@@ -1,5 +1,5 @@
 /* 通用对话日志，科研正文与待确认计划通过独立呈现组件接入。
- * Created on 2026-10-19
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import ReactMarkdown from "react-markdown";
@@ -11,6 +11,7 @@ import { Capsule, Details, MapleCloudLoading } from "../../../components/common"
 import { ConversationLoading } from "./ConversationLoading";
 import { ThinkingActivity } from "./ThinkingActivity";
 import { ResearchApprovalPlan, ResearchMessage } from "./ResearchMessage";
+import styles from "./ConversationLog.module.css";
 import {
   type ConversationItem,
   type ConversationRole,
@@ -195,7 +196,11 @@ export const ConversationLog = forwardRef<HTMLDivElement, ConversationLogProps>(
                 </Details>
               </div>
             ) : null}
-            {item.text ? research && item.role === "assistant" ? <ResearchMessage text={item.text} /> : <ConversationMarkdown text={item.text} streaming={item.role === "assistant" && item.streaming} /> : null}
+            {item.text && (item.role === "assistant" ? (
+              <div className={styles.reply}>
+                {research ? <ResearchMessage text={item.text} /> : <ConversationMarkdown text={item.text} streaming={item.streaming} />}
+              </div>
+            ) : <ConversationMarkdown text={item.text} />)}
             {item.role === "user" && item.status && item.status !== "sent" ? (
               <span className={`conversation-message__delivery conversation-message__delivery--${item.status}`}>
                 <span className={`message-dot message-dot--${item.status}`} aria-hidden="true" />
