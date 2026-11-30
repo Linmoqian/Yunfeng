@@ -1,5 +1,5 @@
 /* 论文写作沿用 Yunfeng 浅白、淡紫与圆角 token。
- * Created on 2026-10-16
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 .document { display: flex; flex-direction: column; min-width: 0; gap: 16px; overflow: auto; padding: 20px; height: 100%; box-sizing: border-box; color: var(--yf-text-primary); container-type: inline-size; }
@@ -40,4 +40,13 @@
 .figure > img { width: 100%; }
 .figure img, .preview img { max-width: 100%; max-height: 420px; object-fit: contain; border-radius: var(--yf-radius-md); }
 .figure small { color: var(--yf-text-secondary); }
+.sourcePane { display: flex; flex: 1; flex-direction: column; min-height: 0; background: var(--yf-bg-canvas); }
+.sourceBar { display: flex; align-items: center; gap: 4px; min-height: 36px; padding-inline: 8px; border-bottom: 1px solid var(--yf-border-divider); }
+.sourceTab { flex: 1; overflow: hidden; padding-inline: 6px; color: var(--yf-text-secondary); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.sourcePdf { flex: 1; min-height: 0; }
+.sourcePdf[hidden] { display: none; }
+.sourcePdf object { display: block; min-height: 100%; max-height: 100%; }
+.sourcePdf p { padding-inline: 12px; }
+.sourceText { padding: 12px; overflow: auto; }
+.sourceText pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 @container (max-width: 380px) { .canvas { padding: 14px; } .actions { width: 100%; } }

@@ -1,8 +1,8 @@
 /* 三栏与会话标签组装；已打开会话保持挂载，切换不打断流或清空草稿。
- * Created on 2026-10-17
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { ModelCatalog, ModelSelection, SessionSnapshot, TaskState } from "../../../services/taskService";
 import { sessionToLegacySummary, taskToSummary, type TaskSummary } from "../taskPresentation";
 import { useWorkspaceTabs, type WorkspaceTab } from "../hooks/useWorkspaceTabs";
@@ -24,6 +24,8 @@ import { PaperWritingContext, usePaperWriting } from "../hooks/usePaperWriting";
 import { PaperNavigation } from "./PaperNavigation";
 import { PaperMaterials } from "./PaperMaterials";
 import { PaperWriting } from "./PaperWriting";
+import { PaperSourcePane } from "./PaperSourcePane";
+import type { PaperSource } from "./paperSource";
 import { isResearchTool, RESEARCH_TOOLS } from "../research-tools/model";
 
 const TaskFocusPanel = lazy(() => import("../TaskFocusPanel").then((module) => ({ default: module.TaskFocusPanel })));
@@ -44,6 +46,7 @@ interface WorkspaceViewProps {
 export function WorkspaceView(props: WorkspaceViewProps) {
   const tabs = useWorkspaceTabs();
   const paper = usePaperWriting();
+  const sourceTrigger = useRef<{ source: PaperSource; element: HTMLElement } | null>(null);
   const researchId = tabs.active.replace(/^tool-/, "");
   const research = isResearchTool(researchId) ? RESEARCH_TOOLS.find((tool) => tool.id === researchId) : undefined;
   useEffect(() => { if (isResearchTool(researchId)) paper.open(researchId); }, [researchId]);
@@ -83,6 +86,10 @@ export function WorkspaceView(props: WorkspaceViewProps) {
   function close(id: string) { const next = tabs.close(id); if (next !== "home") activate(next); else props.onClear(); }
   function reopen() { const tab = tabs.reopen(); if (tab) { const task = props.summaries.find((item) => item.id === tab.entityId || item.sessionId === tab.entityId); if (task) props.onOpen(task); } }
   function openUtility(id: string, title: string) { setTeamOpen(false); tabs.open({ id, title, kind: "utility" }); }
+  function reviewPaperSource(source: PaperSource | null, trigger = document.activeElement) {
+    sourceTrigger.current = source && trigger instanceof HTMLElement ? { source, element: trigger } : null;
+    paper.setReading(source);
+  }
   useEffect(() => {
     const shortcuts = (event: KeyboardEvent) => {
       if ((!event.metaKey && !event.ctrlKey) || props.settings.open || event.isComposing) return;
@@ -102,7 +109,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
     const session = props.sessions.find((item) => item.id === tab.entityId);
     if (tab.kind === "utility") {
       if (tab.id === "board") return tabs.active === tab.id && !teamOpen ? <TaskboardPage embedded /> : null;
-      if (isResearchTool(tab.id.replace(/^tool-/, ""))) return tabs.active === tab.id ? <PaperWriting /> : null;
+      if (isResearchTool(tab.id.replace(/^tool-/, ""))) return tabs.active === tab.id ? <PaperWriting onReviewSource={reviewPaperSource} /> : null;
       return <WorkspaceUtility id={tab.id} title={tab.title} />;
     }
     if (tab.kind !== "draft" && !task && !session) return props.navigationLoading ? <ConversationLoading /> : <div className={shell.notice} role="status">
@@ -115,9 +122,16 @@ export function WorkspaceView(props: WorkspaceViewProps) {
       onTaskUpdated={props.onTaskUpdated}
       onTaskCreated={(created, text) => { tabs.replace(tab.id, { id: `task-${created.id}`, title: created.title, kind: "task", entityId: created.id }); props.onTaskCreated(created, text); }} />;
   }
-  return <WorkspaceLoadingProvider><PaperWritingContext.Provider value={paper}>
+  return <WorkspaceLoadingProvider><PaperWritingContext.Provider value={{ ...paper, setReading: reviewPaperSource }}>
     <WorkspaceShell team={teamOpen}
-      toolPanels={!teamOpen && research ? { leftTitle: research.left, rightTitle: research.right, left: <PaperNavigation onBack={() => { tabs.setActive("home"); props.onClear(); }} onTool={(id) => openUtility(`tool-${id}`, RESEARCH_TOOLS.find((tool) => tool.id === id)!.label)} />, right: <PaperMaterials /> } : undefined}
+      toolPanels={!teamOpen && research ? {
+        leftTitle: research.left, rightTitle: research.right,
+        left: <PaperNavigation onBack={() => { tabs.setActive("home"); props.onClear(); }} onTool={(id) => openUtility(`tool-${id}`, RESEARCH_TOOLS.find((tool) => tool.id === id)!.label)} />,
+        right: <PaperMaterials />,
+        review: paper.reading ? { source: paper.reading, content: <PaperSourcePane key={`${paper.reading.kind}:${paper.reading.id}`}
+          source={paper.reading} trigger={sourceTrigger.current?.source === paper.reading ? sourceTrigger.current.element : null}
+          onClose={() => reviewPaperSource(null)} /> } : undefined,
+      } : undefined}
       navigation={<><div className={shell.dockStage} hidden={teamOpen}><WorkspaceNavigation loading={props.navigationLoading && !props.tasks.length && !props.sessions.length} error={props.navigationError} onRetry={props.onReconnect} tasks={props.summaries} activeId={props.currentTaskId ?? props.currentSessionId ?? undefined}
         search={props.search} onSearch={props.onSearch} onOpen={openTask} onNew={startNew} onUtility={openUtility} onTeam={() => setTeamOpen(true)} onSettings={props.onSettings} onRename={props.onRename} onArchive={props.onArchive} onReopen={props.onReopen} archived={props.archived} onArchivedChange={props.onArchivedChange} /></div>
         <div className={shell.dockStage} hidden={!teamOpen}><TeamContacts state={team} onBack={() => setTeamOpen(false)} /></div></>}
