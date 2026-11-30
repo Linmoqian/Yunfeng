@@ -1,5 +1,7 @@
 # 记忆
 
+![候选记忆的确认、版本、检索和撤回](../../architecture/agent-memory.png)
+
 状态为评审提案。任务在执行时记录事实与候选经验，评审后将可复用内容纳入项目知识或个人偏好。Runtime 结合当前目标、访问范围和证据新鲜度读取这些内容，并在来源失效或工程师撤回时停止使用。
 
 当前科研反思使用 `MemoryService` 按作业引用写入候选 episode，结果和验收保存在 TaskStore。现有服务支持项目或全局作用域、候选和确认，以及遗忘。通用 `touch` 路径使用次数达到阈值会自动确认。下文的晋升、版本、撤销和检索策略待评审与实现。[科研反思源码](../../../server/src/research/core.ts) · [MemoryService 源码](../../../server/src/plugins/memory/service.ts) · [现有记忆接口](../../api/backend-api.md)

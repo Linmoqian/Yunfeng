@@ -46,6 +46,7 @@
 
 - [全天候个人 Agent 设计稿](design/2026-11-30-personal-agent.md)：值守、长程任务、自主探索、Agent 接口及验收提案。
 - [全天候 Agent 机制设计](design/agent-runtime/README.md)：Hook 自动触发、唤起、上下文压缩、记忆、流程、目标和 Agent 接口。
+- [全天候 Agent 架构图](architecture/README.md)：任务全程、系统分层、故障恢复和七项机制的 PNG 与可编辑源图。
 - [yunfeng-mobile-backend.md](./design/yunfeng-mobile-backend.md)：移动后端（配对 / RustDesk sidecar）设计
 - [yunfeng-mobile-roadmap.md](./design/yunfeng-mobile-roadmap.md)：移动端功能补齐计划
 - [yunfeng-mobile-taskboard-mobile.md](./design/yunfeng-mobile-taskboard-mobile.md)：任务看板移动端适配计划

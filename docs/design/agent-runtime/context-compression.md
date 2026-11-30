@@ -1,5 +1,7 @@
 # 上下文压缩
 
+![上下文压缩，从检查点到当前推理输入](../../architecture/agent-context-compression.png)
+
 状态为评审提案。适用于持续运行、事件唤醒和暂停恢复后的模型调用。Runtime 每轮从 TaskStore 检查点和最新观察组装上下文，以增量摘要压缩较早的过程。结构化检查点记录可恢复状态，摘要帮助模型理解已有进展，原始证据通过授权入口按需读取。
 
 现有科研 `buildContext` 会从任务观察、最近作业结果、触发通知与记忆组装事实。科研推理按阶段使用 Pi 临时内存会话，开发任务转发 Pi 会话压缩事件。本稿的预算、摘要校验与降级流程均待实现。[科研上下文源码](../../../server/src/research/context.ts) · [Pi 与科研 Runtime 的职责](../../development/2026-10-18-research-architecture.md) · [开发任务事件桥](../../../server/src/task/task-runtime.ts)

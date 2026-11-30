@@ -1,0 +1,22 @@
+# Yunfeng 全天候 Agent 架构图
+
+这组图用于评审已提出的运行机制。任务全程以训练对照、独立验收和论文证据为示例。图中新增机制标为设计提案，依据[产品设计](../design/2026-11-30-personal-agent.md)和[七项机制设计](../design/agent-runtime/README.md)。
+
+![全天候 Agent 任务全程](agent-runtime-overview.png)
+
+| 图 | PNG | 可编辑源文件 |
+| --- | --- | --- |
+| 任务全程总图 | [预览](agent-runtime-overview.png) | [Excalidraw](agent-runtime-overview.excalidraw) |
+| 系统分层与外部接入 | [预览](agent-system-layers.png) | [Excalidraw](agent-system-layers.excalidraw) |
+| 故障恢复与作业对账 | [预览](agent-failure-recovery.png) | [Excalidraw](agent-failure-recovery.excalidraw) |
+| Hook 自动触发 | [预览](agent-hook-trigger.png) | [Excalidraw](agent-hook-trigger.excalidraw) |
+| Agent 唤起 | [预览](agent-wake-up.png) | [Excalidraw](agent-wake-up.excalidraw) |
+| 上下文压缩 | [预览](agent-context-compression.png) | [Excalidraw](agent-context-compression.excalidraw) |
+| 记忆 | [预览](agent-memory.png) | [Excalidraw](agent-memory.excalidraw) |
+| 执行流程 | [预览](agent-workflow.png) | [Excalidraw](agent-workflow.excalidraw) |
+| 目标树与验收 | [预览](agent-goals.png) | [Excalidraw](agent-goals.excalidraw) |
+| 各类 Agent 接口 | [预览](agent-interfaces.png) | [Excalidraw](agent-interfaces.excalidraw) |
+
+圆形表示入口、事件或结束，菱形表示判断和分流，矩形表示模块和处理步骤。图例随各张图保留，箭头说明事实、命令和回执的方向。
+
+修改架构时同步更新源图和 PNG，在 Codex 内置浏览器打开对应的可编辑画布，与工程师一起核对中文、节点与连线。图中的设计关系需与相应机制设计保持一致。
