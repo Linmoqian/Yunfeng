@@ -1,5 +1,5 @@
 //! 协作 IPC 边界：数据库工作交给现有阻塞池，一次只接纳一个操作。
-//! Created on 2026-10-13
+//! Created on 2026-11-30
 //! @author: https://github.com/Linmoqian
 mod backend;
 pub mod model;
@@ -28,6 +28,12 @@ pub enum NodeInput {
     Disconnect {},
     #[serde(rename = "nodeRefresh")]
     Refresh {},
+    #[serde(rename = "nodeInvite")]
+    Invite {},
+    #[serde(rename = "nodeJoin")]
+    Join {
+        invitation: yunfeng_team::node::types::Invitation,
+    },
 }
 use std::{
     path::PathBuf,

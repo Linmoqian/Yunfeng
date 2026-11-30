@@ -1,10 +1,7 @@
 /* 成员铭牌与资料表单；使用现有字体、浅色边界和轻量胶囊。
- * Created on 2026-10-17
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
-.list { min-width: 0; }
-.heading { display: flex; justify-content: space-between; align-items: center; padding: 0 6px 4px; color: var(--yf-text-tertiary); font-size: 11px; }
-.heading button, .editButton:global(.ant-btn) { color: var(--yf-text-tertiary); }
 .member { display: flex; align-items: center; min-width: 0; border: 1px solid var(--yf-border-divider); border-radius: 13px; background: var(--yf-bg-canvas); }
 .member[data-disabled="true"] .copy { opacity: .55; }
 .card { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; padding: 9px 7px; border: 0; border-radius: 12px; background: transparent; color: var(--yf-text-primary); text-align: left; cursor: pointer; font: inherit; transition: background 140ms ease; }
@@ -35,7 +32,6 @@
 .actions { display: flex; justify-content: flex-end; gap: 6px; }
 .actions button { border-radius: 999px; font-size: 12px; }
 .error { margin: 0; font-size: 12px; color: var(--yf-semantic-error); }
-.legacy { display: block; padding: 8px; font-size: 12px; }
 .organization { min-width: 0; container-type: inline-size; }
 .graphToolbar { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
 .graphToolbar > :global(.ant-select) { flex: 1; min-width: 0; font-size: 12px; }
@@ -71,7 +67,7 @@
 .memberStatus[data-status="working"] .statusSignal i:nth-child(2) { height: 10px; }
 .memberStatus[data-status="idle"] .statusSignal i { opacity: .5; }
 @container (max-width: 230px) { .branches .memberStatus { min-width: 0; width: 16px; padding-inline: 1px; border-color: transparent; } .branches .memberStatus > span:last-child { display: none; } }
-@media (pointer: coarse) { .card, .editButton:global(.ant-btn), .heading button, .focusButton:global(.ant-btn), .relationControls > :global(.ant-btn), .detailHeading :global(.ant-btn) { min-height: 44px; min-width: 44px; } }
+@media (pointer: coarse) { .card, .focusButton:global(.ant-btn), .relationControls > :global(.ant-btn), .detailHeading :global(.ant-btn) { min-height: 44px; min-width: 44px; } }
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
 /* 拖放视觉由共用交互库维护；关系、权限与提交仍由团队模块决定。 */
 .dragSlot { composes: slot target from "../../../components/common/interaction/drag.module.css"; }

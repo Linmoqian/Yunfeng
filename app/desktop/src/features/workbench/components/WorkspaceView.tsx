@@ -120,7 +120,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
       toolPanels={!teamOpen && research ? { leftTitle: research.left, rightTitle: research.right, left: <PaperNavigation onBack={() => { tabs.setActive("home"); props.onClear(); }} onTool={(id) => openUtility(`tool-${id}`, RESEARCH_TOOLS.find((tool) => tool.id === id)!.label)} />, right: <PaperMaterials /> } : undefined}
       navigation={<><div className={shell.dockStage} hidden={teamOpen}><WorkspaceNavigation loading={props.navigationLoading && !props.tasks.length && !props.sessions.length} error={props.navigationError} onRetry={props.onReconnect} tasks={props.summaries} activeId={props.currentTaskId ?? props.currentSessionId ?? undefined}
         search={props.search} onSearch={props.onSearch} onOpen={openTask} onNew={startNew} onUtility={openUtility} onTeam={() => setTeamOpen(true)} onSettings={props.onSettings} onRename={props.onRename} onArchive={props.onArchive} onReopen={props.onReopen} archived={props.archived} onArchivedChange={props.onArchivedChange} /></div>
-        <div className={shell.dockStage} hidden={!teamOpen}><TeamContacts state={team} onBack={() => setTeamOpen(false)} /></div></>}
+        <div className={shell.dockStage} hidden={!teamOpen}><TeamContacts state={team} /></div></>}
       workbench={<><div className={shell.dockStage} hidden={teamOpen}><WorkspaceWorkbench tasks={props.summaries} onOpen={openTask} onUtility={openUtility} infoRef={setInfoContainer} /></div>
         <div className={shell.dockStage} hidden={!teamOpen}><TeamWorkbench state={team} /></div></>}>
       {teamOpen ? <TeamChat state={team} onBack={() => setTeamOpen(false)} /> : <>

@@ -1,5 +1,5 @@
 //! 按已确认的节点绑定路由现有协作操作；本地数据库与节点数据各自保持原有权威。
-//! Created on 2026-10-17
+//! Created on 2026-11-30
 //! @author: https://github.com/Linmoqian
 use super::{
     model::{Action, Error, Result},
@@ -43,12 +43,19 @@ impl Backend {
                 Some(binding) => binding.refresh(),
                 None => self.local(Action::Snapshot {}, path),
             },
+            Input::Node(NodeInput::Invite {}) => self.require_node()?.invite(),
+            Input::Node(NodeInput::Join { invitation }) => self.require_node()?.join(invitation),
             Input::Local(action) => match &self.binding {
                 Some(binding) => binding.action(action),
                 None => self.local(action, path),
             },
             _ => Err(Error::new("COLLAB_INPUT", "协作操作无效")),
         }
+    }
+    fn require_node(&self) -> Result<&node::Binding> {
+        self.binding
+            .as_ref()
+            .ok_or_else(|| Error::new("COLLAB_NO_NODE", "请先连接团队节点"))
     }
     fn local(&mut self, action: Action, path: &Path) -> Result<Value> {
         if self.local.is_none() {

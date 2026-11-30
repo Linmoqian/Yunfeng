@@ -1,5 +1,5 @@
 /* Rust 本地协作 IPC 契约；不提供浏览器内存实现。
- * Created on 2026-10-14
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import { invoke } from "@tauri-apps/api/core";
@@ -10,6 +10,7 @@ export type { MemberCard, MemberProfile, MemberKind, MemberAccess } from "../../
 
 export interface CollaborationLink { title: string; url: string }
 export interface LocalTeam { id: string; name: string; owner: string; members: string[] }
+export interface TeamInvitation { address: string; team: string; ticket: string }
 export interface CollaborationSnapshot {
   connection?: { id: string; name: string; address: string; peerFailures: number };
   presence?: MemberPresence[];
@@ -27,6 +28,7 @@ export interface CollaborationSnapshot {
 export type CollaborationAction =
   | { action: "nodeConnect"; address: string; directory?: string }
   | { action: "nodeDisconnect" | "nodeRefresh" }
+  | { action: "nodeJoin"; invitation: TeamInvitation }
   | { action: "presence"; status: MemberActivity }
   | { action: "relation"; relation: { memberId: string; parentId: string | null } }
   | { action: "snapshot" | "leave" }
@@ -39,6 +41,10 @@ export type CollaborationAction =
 /** 调用主窗口的协作能力；失败返回 Rust 稳定错误，不保存前端副本。 */
 export function collaborationAction(input: CollaborationAction): Promise<CollaborationSnapshot> {
   return invoke<CollaborationSnapshot>("collaboration_action", { input });
+}
+/** 生成当前团队的邀请，单独返回票据。 */
+export function createTeamInvitation(): Promise<TeamInvitation> {
+  return invoke<TeamInvitation>("collaboration_action", { input: { action: "nodeInvite" } });
 }
 export function collaborationError(error: unknown): string {
   if (error && typeof error === "object" && "code" in error && typeof error.code === "string" && (error.code.startsWith("COLLAB_") || error.code.startsWith("NODE_")) && "message" in error && typeof error.message === "string") return error.code === "COLLAB_CANCELLED" ? "" : error.message;

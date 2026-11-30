@@ -1,16 +1,17 @@
-/* 团队通讯录与渐进展开的本地设置；表单草稿保留在页面状态中。
- * Created on 2026-10-17
+/* 团队通讯录和新建入口，成员清单与关系图共用 Rust 快照。
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import { App, Button, Input } from "antd";
-import { ArrowLeft, ChevronRight, Fingerprint, LogOut, Radio, RotateCw, Users } from "lucide-react";
+import { ChevronRight, LogOut, Plus, Radio, RotateCw, UserPlus, Users } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useId, useState, type ReactNode } from "react";
 import type { TeamWorkspace } from "../hooks/useTeamWorkspace";
-import styles from "./TeamWorkspace.module.css";
+import { kindLabels, MemberEditor } from "./MemberEditor";
+import { MemberStatus } from "./MemberStatus";
+import { TeamInviteDialog, TeamJoinDialog } from "./TeamInvitationDialog";
 import { TeamNodeConnection } from "./TeamNodeConnection";
-import { TeamMemberList } from "./TeamMemberList";
-import shell from "./WorkspaceShell.module.css";
+import styles from "./TeamWorkspace.module.css";
 
 function TeamSection({ title, icon, initialOpen = false, children }: { title: string; icon: ReactNode; initialOpen?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(initialOpen);
@@ -21,29 +22,79 @@ function TeamSection({ title, icon, initialOpen = false, children }: { title: st
   </section>;
 }
 
-export function TeamContacts({ state, onBack }: { state: TeamWorkspace; onBack: () => void }) {
-  const { modal } = App.useApp();
+function TeamSetup({ state }: { state: TeamWorkspace }) {
   const [name, setName] = useState("");
   const [owner, setOwner] = useState("");
+  const [joining, setJoining] = useState(false);
   const unavailable = !state.available || state.busy;
-  return <div className={styles.contacts} aria-label="团队通讯录">
-    <button type="button" className={shell.navButton} onClick={onBack}><ArrowLeft size={15} /><span>返回工作区</span></button>
-    {!state.available && <p className={styles.notice} role="status">请在 Yunfeng 桌面应用中使用团队功能。</p>}
-    {!state.team ? <>
-      <TeamSection title={state.connection ? "创建节点团队" : "创建本地团队"} icon={<Users size={15} />} initialOpen><form className={styles.fields} onSubmit={(event) => { event.preventDefault(); if (!unavailable && name.trim() && (state.connection || owner.trim())) void state.create(name, owner); }}>
+  const canCreate = !unavailable && !!name.trim() && (Boolean(state.connection) || !!owner.trim());
+  return <>
+    <TeamSection title="新建团队" icon={<Users size={15} />} initialOpen>
+      <form className={styles.fields} onSubmit={(event) => {
+        event.preventDefault();
+        if (canCreate) void state.create(name.trim(), owner.trim());
+      }}>
         <label>团队名称<Input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder="例如：研究小组" /></label>
-        {!state.connection && <label>你的名称<Input value={owner} onChange={(event) => setOwner(event.target.value)} maxLength={80} placeholder="团队中显示的名称" /></label>}
-        <Button className={styles.createButton} htmlType="submit" type="primary" size="small" loading={state.busy} disabled={unavailable || !name.trim() || (!state.connection && !owner.trim())}>创建团队</Button>
-      </form></TeamSection>
-      {!state.connection && !!state.snapshot?.savedTeams.length && <TeamSection title="本地团队" icon={<Users size={15} />} initialOpen>{state.snapshot.savedTeams.map((team) => <Button key={team.id} type="text" block disabled={unavailable} className={styles.savedTeam} onClick={() => void state.activate(team.id)}>{team.name}<ChevronRight size={13} /></Button>)}</TeamSection>}
-    </> : <>
-      <div className={styles.teamName}><span className={styles.avatar}><Users size={17} /></span><strong>{state.team.name}</strong><span className={styles.count}>{state.participants?.length ?? state.team.members.length}</span></div>
-      <TeamMemberList key={`${state.snapshot?.installationId}:${state.team.id}`} state={state} />
-      <div className={styles.actions}><Button type="text" size="small" disabled={unavailable} icon={<RotateCw size={14} />} onClick={() => void state.reload()}>刷新</Button>
-        {!state.connection && <Button type="text" size="small" disabled={unavailable} icon={<LogOut size={14} />} onClick={() => modal.confirm({ title: "关闭本地团队？", content: "消息和公告会保留，可以从本地团队列表恢复。", okText: "关闭团队", cancelText: "取消", onOk: async () => { if (!await state.leave()) throw new Error("关闭失败，请查看行内提示"); } })}>关闭团队</Button>}
+        {!state.connection && <label>你的名称<Input value={owner} onChange={(event) => setOwner(event.target.value)} maxLength={80} /></label>}
+        <Button className={styles.createButton} htmlType="submit" type="primary" size="small" disabled={!canCreate}>创建团队</Button>
+      </form>
+    </TeamSection>
+    <Button className={styles.joinButton} block size="small" disabled={unavailable} icon={<UserPlus size={14} />} onClick={() => setJoining(true)}>接受邀请</Button>
+    {joining && <TeamJoinDialog state={state} close={() => setJoining(false)} />}
+    {!state.connection && !!state.snapshot?.savedTeams.length && <TeamSection title="本地团队" icon={<Users size={15} />} initialOpen>
+      {state.snapshot.savedTeams.map((team) => <Button key={team.id} type="text" block disabled={unavailable} className={styles.savedTeam} onClick={() => void state.activate(team.id)}>{team.name}<ChevronRight size={13} /></Button>)}
+    </TeamSection>}
+  </>;
+}
+
+function TeamRoster({ state }: { state: TeamWorkspace }) {
+  const { modal } = App.useApp();
+  const [adding, setAdding] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  const disabled = !state.available || state.busy;
+  const count = state.participants.length || state.team?.members.length || 0;
+  const presence = new Map(state.presence.map((item) => [item.memberId, item]));
+  return <>
+    <section className={styles.roster} aria-label="团队成员">
+      <h2>成员 <span>{count}</span></h2>
+      <div className={styles.rosterActions}>
+        <Button size="small" disabled={disabled} icon={<Plus size={14} />} onClick={() => setAdding(true)}>添加成员</Button>
+        {state.connection && <Button size="small" type="text" disabled={disabled || state.connectionLost} icon={<UserPlus size={14} />} onClick={() => setInviting(true)}>邀请节点</Button>}
       </div>
-    </>}
-    <TeamSection title="节点连接" icon={<Radio size={15} />}><TeamNodeConnection state={state} /></TeamSection>
-    {state.snapshot && <TeamSection title={state.connection ? "节点标识" : "本机安装标识"} icon={<Fingerprint size={15} />}><p className={styles.identifier}>{state.snapshot.installationId}</p><p className={styles.hint}>此标识不用于配对认证。</p></TeamSection>}
+      <ul className={styles.rosterList}>
+        {state.participants.map(({ id, profile }) => <li className={styles.rosterRow} key={id}>
+          <span className={styles.rosterIdentity}><strong title={profile.name}>{profile.name}</strong><small>{kindLabels[profile.kind]}</small></span>
+          <MemberStatus enabled={profile.enabled} presence={presence.get(id)} />
+        </li>)}
+        {!state.participants.length && state.team?.members.map((name) => <li className={styles.rosterRow} key={name}>{name}</li>)}
+      </ul>
+    </section>
+    <div className={styles.actions}>
+      <Button type="text" size="small" disabled={disabled} icon={<RotateCw size={14} />} onClick={() => void state.reload()}>刷新</Button>
+      {!state.connection && <Button type="text" size="small" disabled={disabled} icon={<LogOut size={14} />} onClick={() => modal.confirm({
+        title: "关闭本地团队？",
+        content: "消息和公告会保留，可以从本地团队列表恢复。",
+        okText: "关闭团队",
+        cancelText: "取消",
+        onOk: async () => { if (!await state.leave()) throw new Error("关闭失败，请查看行内提示"); },
+      })}>关闭团队</Button>}
+    </div>
+    {adding && <MemberEditor member={null} save={state.saveMember} close={() => setAdding(false)} />}
+    {inviting && <TeamInviteDialog state={state} close={() => setInviting(false)} />}
+  </>;
+}
+
+export function TeamContacts({ state }: { state: TeamWorkspace }) {
+  const sessionKey = `${state.snapshot?.installationId}:${state.team?.id}`;
+  return <div className={styles.contacts} aria-label="团队通讯录">
+    {!state.available && <p className={styles.hint} role="status">请在 Yunfeng 桌面应用中使用团队功能。</p>}
+    {state.team ? <TeamRoster key={sessionKey} state={state} /> : <TeamSetup state={state} />}
+    <TeamSection title="节点连接" icon={<Radio size={15} />}>
+      <TeamNodeConnection state={state} />
+      {state.snapshot && <details className={styles.nodeIdentity}>
+        <summary>{state.connection ? "节点标识" : "本机安装标识"}</summary>
+        <p className={styles.identifier}>{state.snapshot.installationId}</p>
+      </details>}
+    </TeamSection>
   </div>;
 }

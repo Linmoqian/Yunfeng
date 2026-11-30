@@ -1,5 +1,5 @@
 /* 团队页的字体、轻量表单、独立告示牌与克制动效；复用 Yunfeng 主题令牌。
- * Created on 2026-10-17
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 .contacts, .chat, .workbench { font-family: var(--font-body); font-size: 13px; line-height: 1.6; -webkit-user-select: none; user-select: none; }
@@ -21,20 +21,27 @@
 .hint { margin: 4px 0 10px; color: var(--yf-text-tertiary); font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
 .identifier { margin: 4px 0 8px; font-family: var(--font-mono); font-size: 11px; color: var(--yf-text-secondary); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .savedTeam:global(.ant-btn) { justify-content: space-between; border-radius: 8px; font-size: 12px; }
-.teamName { display: flex; align-items: center; gap: 9px; padding: 10px 6px 4px; }
-.teamName strong { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
-.avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 12px; background: color-mix(in srgb, var(--yf-brand-primary) 7%, var(--yf-bg-canvas)); color: var(--yf-brand-primary); }
-.count, .member small { color: var(--yf-text-tertiary); font-size: 11px; }
-.member { display: flex; align-items: center; gap: 9px; padding: 6px 10px; min-width: 0; }
-.member > span:nth-child(2) { flex: 1; overflow-wrap: anywhere; }
-.memberDot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--yf-brand-primary); opacity: 0.5; }
+.joinButton:global(.ant-btn) { min-height: 32px; border-radius: 9px; }
+.roster { display: flex; flex-direction: column; gap: 7px; }
+.roster h2 { display: flex; align-items: center; justify-content: space-between; margin: 2px 0 0; color: var(--yf-text-primary); font-size: 13px; font-weight: 600; }
+.roster h2 span { color: var(--yf-text-tertiary); font-size: 11px; font-weight: 400; }
+.rosterActions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.rosterActions :global(.ant-btn) { border-radius: 8px; font-size: 12px; }
+.rosterList { display: flex; flex-direction: column; margin: 3px 0 0; padding: 0; list-style: none; }
+.rosterRow { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; padding: 6px 0; border-bottom: 1px solid var(--yf-border-divider); }
+.rosterIdentity { display: grid; min-width: 0; }
+.rosterIdentity strong { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.rosterIdentity small { color: var(--yf-text-tertiary); font-size: 11px; }
+.nodeIdentity { margin-top: 8px; color: var(--yf-text-secondary); font-size: 11px; }
+.nodeIdentity summary { cursor: pointer; width: fit-content; }
+.nodeIdentity summary:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: 2px; }
+.invitation { display: grid; gap: 8px; margin-block: 12px; }
+.invitation > p { margin: 0; }
 .actions { display: flex; justify-content: flex-end; gap: 4px; padding-bottom: 6px; }
 .actions :global(.ant-btn) { color: var(--yf-text-secondary); font-size: 12px; }
 .chat { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 .toolbar { display: flex; align-items: center; flex: none; gap: 10px; min-height: 55px; padding: 0 82px 0 20px; border-bottom: 1px solid var(--yf-border-divider); }
-.toolbar h2 { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; color: var(--yf-text-primary); font-family: var(--font-body); font-size: 14px; font-weight: 600; }
-.toolbar h2 > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.toolbar h2 > svg { flex: none; color: var(--yf-text-secondary); }
+.toolbar h2 { overflow: hidden; min-width: 0; margin: 0; color: var(--yf-text-primary); font-family: var(--font-body); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .localStatus { display: inline-flex; align-items: center; gap: 5px; flex: none; margin-left: auto; padding: 2px 8px; border: 1px solid var(--yf-border-divider); border-radius: 999px; color: var(--yf-text-tertiary); font-size: 11px; white-space: nowrap; }
 .localStatus > span, .boardFooter > span { width: 4px; height: 4px; border-radius: 50%; background: var(--yf-text-tertiary); }
 .notice { flex: none; margin: 10px 18px 0; padding: 8px 12px; border: 1px solid var(--yf-border-divider); border-radius: 12px; color: var(--yf-text-secondary); background: var(--yf-bg-surface); font-size: 12px; overflow-wrap: anywhere; }
@@ -46,10 +53,7 @@
 .empty { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 32px 12px 56px; text-align: center; }
 .emptyIcon { display: grid; place-items: center; width: 58px; height: 58px; margin-bottom: 8px; border: 1px solid color-mix(in srgb, var(--yf-brand-primary) 10%, var(--yf-border-divider)); border-radius: 21px; background: color-mix(in srgb, var(--yf-brand-primary) 4%, var(--yf-bg-canvas)); color: var(--yf-brand-primary); }
 .empty h3 { margin: 0; font-family: var(--font-body); font-size: 17px; font-weight: 500; letter-spacing: 0.02em; }
-.empty p { margin: 0; color: var(--yf-text-secondary); font-size: 13px; }
-.empty small { margin-top: 5px; color: var(--yf-text-tertiary); font-size: 11px; }
 .composer textarea:disabled { cursor: default; color: var(--yf-text-tertiary); }
-.composerHint { display: inline-flex; align-items: center; gap: 5px; color: var(--yf-text-tertiary); font-size: 11px; }
 .submit:global(.ant-btn) { margin-left: auto; }
 .workbench { padding: 12px 16px; }
 .noticeBoard { overflow: hidden; padding: 16px; margin: 2px 0 16px; border: 1px solid color-mix(in srgb, var(--yf-brand-primary) 12%, var(--yf-border-divider)); border-radius: 18px; background: linear-gradient(145deg, color-mix(in srgb, var(--yf-brand-primary) 4%, var(--yf-bg-canvas)), var(--yf-bg-canvas) 70%); box-shadow: 0 2px 8px color-mix(in srgb, var(--yf-shadow-color) 20%, transparent); }
@@ -71,7 +75,7 @@
 .boardActions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
 .boardActions :global(.ant-btn) { border-radius: 999px; font-size: 12px; box-shadow: none; }
 @media (max-width: 650px) { .toolbar { padding-left: 12px; gap: 6px; } .localStatus { font-size: 10px; padding-inline: 6px; } .chatLog { padding-inline: 14px; } }
-@media (pointer: coarse) { .sectionToggle { min-height: 44px; } .boardHeader > button, .actions :global(.ant-btn), .boardActions :global(.ant-btn), .createButton:global(.ant-btn) { min-height: 44px; min-width: 44px; } }
+@media (pointer: coarse) { .sectionToggle { min-height: 44px; } .boardHeader > button, .actions :global(.ant-btn), .boardActions :global(.ant-btn), .createButton:global(.ant-btn), .joinButton:global(.ant-btn), .rosterActions :global(.ant-btn) { min-height: 44px; min-width: 44px; } }
 @media (prefers-reduced-motion: reduce) { .sectionToggle, .chevron { transition: none; } }
 
 .nodeConnection { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
@@ -79,11 +83,10 @@
 .nodeConnection small { font-family: var(--font-mono); color: var(--yf-text-tertiary); font-size: 11px; overflow-wrap: anywhere; }
 .nodeConnection :global(.ant-btn) { font-size: 12px; border-radius: 999px; }
 .viewToggle { display: inline-flex; align-items: center; flex: none; gap: 5px; margin-left: auto; padding: 4px 8px; border: 0; border-radius: 999px; font: inherit; font-size: 11px; color: var(--yf-text-secondary); background: transparent; cursor: pointer; transition: background 160ms ease, color 160ms ease; }
-.viewToggle:hover, .viewToggle[aria-pressed="true"] { color: var(--yf-brand-primary); background: var(--yf-bg-surface); }
+.viewToggle:hover, .viewToggle[data-graph="true"] { color: var(--yf-brand-primary); background: var(--yf-bg-surface); }
 .viewToggle:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: 2px; }
 .viewToggle + .localStatus { margin-left: 0; }
 .organizationCanvas { display: flex; flex: 1; min-height: 0; overflow: auto; padding: 36px 24px; }
 .organizationContent { width: 100%; max-width: 620px; margin: auto; }
-.organizationContent > .hint { margin: 16px 0 0; text-align: center; }
 @media (max-width: 650px) { .viewToggle > span { display: none; } .organizationCanvas { padding: 20px 14px; } }
 @media (prefers-reduced-motion: reduce) { .viewToggle { transition: none; } }
