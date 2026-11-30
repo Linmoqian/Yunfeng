@@ -15,6 +15,7 @@ npm create tauri-app@latest
     - Ant Design
 
 - 样式使用 Ant Design Design Token + CSS Modules，不引入 Ant Design Icons 和 Tailwind CSS
+- UI/UX 的设计稿、原型、交互方案、实现和验收均须遵循[页面精简规范](docs/development/frontend.md#页面精简)。先明确用户进入后的第一步和主操作，只在默认视图展示当前任务需要的信息。
 - 自定义标题栏等桌面专属组件自行封装
 - 状态管理使用 Redux Toolkit：
 
@@ -88,7 +89,7 @@ npm create tauri-app@latest
 
 本次接入规范与技能文档；专题中 `.githooks/` 和 `.pi/agents/` 的说明适用于已配置这些设施的项目，Yunfeng 当前使用已有提交检查与宿主子代理能力。
 
-桌面开发与原生验收加载 `.agents/skills/yunfeng-native-control/SKILL.md` 和 `hot-reload`；界面与交互变更加载 `.agents/skills/yunfeng-ui-simplification/SKILL.md`。参考 LianAgent 的技能已按本项目入口与组件适配，先复用现有实例，热重载后核对原生进程数。
+开展 UI/UX 设计、修改界面或验收交互时，加载[云枫界面精简 Skill](.agents/skills/yunfeng-ui-simplification/SKILL.md)。桌面开发与原生验收加载 `.agents/skills/yunfeng-native-control/SKILL.md` 和 `hot-reload`。参考 LianAgent 的技能已按本项目入口与组件适配，先复用现有实例，热重载后核对原生进程数。
 
 
 ### 身份与交流
