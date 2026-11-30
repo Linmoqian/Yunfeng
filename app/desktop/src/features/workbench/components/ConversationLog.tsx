@@ -1,5 +1,5 @@
 /* 通用对话日志，科研正文与待确认计划通过独立呈现组件接入。
- * Created on 2026-10-19
+ * Created on 2026-12-01
  * @author: https://github.com/Linmoqian
  */
 import ReactMarkdown from "react-markdown";
@@ -20,6 +20,7 @@ export type { ConversationItem, ConversationRole, MessageStatus } from "../conve
 
 import { ToolFeedback } from "./ToolFeedback";
 import type { ToolCallInfo } from "../toolFeedback";
+import { getToolChange } from "../toolChange";
 
 export type { ToolCallInfo, ApprovalInfo };
 
@@ -36,6 +37,7 @@ interface ApprovalInfo {
 
 interface ConversationLogProps {
   research?: boolean;
+  cwd?: string;
   activity?: ReactNode;
   items: ConversationItem[];
   toolCalls: ToolCallInfo[];
@@ -161,12 +163,13 @@ function ApprovalCard({
 }
 
 export const ConversationLog = forwardRef<HTMLDivElement, ConversationLogProps>(function ConversationLog(
-  { items, research, activity, toolCalls, loading, running, streamStatus, approvals, busyCommand, hasTask, showThinking, onCopy, onFork, onResend, onApproval, streamError },
+  { items, research, cwd, activity, toolCalls, loading, running, streamStatus, approvals, busyCommand, hasTask, showThinking, onCopy, onFork, onResend, onApproval, streamError },
   ref,
 ) {
   const visibleItems = items.filter((item) => item.role !== "tool");
   const historicalIds = new Set(visibleItems.flatMap((item) => item.toolCalls?.map((call) => call.callId) ?? []));
   const liveById = new Map(toolCalls.map((call) => [call.callId, call]));
+  const latestChangeId = research ? undefined : [...toolCalls].reverse().find((call) => getToolChange(call))?.callId;
   const toolRunning = toolCalls.some((call) => !call.finishedAt);
   const replying = items.some((item) => item.streaming && item.text);
   const thinkingActive = Boolean(running && !research && !toolRunning && !replying);
@@ -219,9 +222,9 @@ export const ConversationLog = forwardRef<HTMLDivElement, ConversationLogProps>(
             ) : null}
           </div>
         </article>}
-        {item.toolCalls?.length ? <ToolFeedback calls={item.toolCalls.map((call) => {
+        {item.toolCalls?.length ? <ToolFeedback cwd={cwd} latestChangeId={latestChangeId} calls={item.toolCalls.map((call) => {
           const live = liveById.get(call.callId);
-          return live && (live.finishedAt || call.outcome === "unknown") ? { ...call, ...live } : call;
+          return live && (live.finishedAt || call.outcome === "unknown") ? { ...call, ...live, args: call.args ?? live.args } : call;
         })} /> : null}
         </Fragment>
       ))}
@@ -232,7 +235,7 @@ export const ConversationLog = forwardRef<HTMLDivElement, ConversationLogProps>(
         <MapleCloudLoading compact />
         {toolRunning ? "正在调用工具" : "正在回复"}
       </Capsule> : null}
-      <ToolFeedback calls={toolCalls.filter((call) => !historicalIds.has(call.callId))} />
+      <ToolFeedback cwd={cwd} latestChangeId={latestChangeId} calls={toolCalls.filter((call) => !historicalIds.has(call.callId))} />
 
       {approvals.map((approval) => (
         <ApprovalCard

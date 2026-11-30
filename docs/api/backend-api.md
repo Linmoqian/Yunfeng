@@ -568,6 +568,8 @@ server-rpc 通过官方 RpcCommand 透传，额外支持：`cycle_model`、`get_
 
 SSE 行格式：`id: <seq>\ndata: <json>\n\n`
 
+开发 Agent 的 `tool_started.data.args` 对 `edit` 和 `write` 保留文件路径。长 `write` 参数附有裁切后的 `content`、`contentTruncated` 和原始 `writtenLineCount`。成功的 `edit` 回执可从 `tool_finished.data.result.details` 读取 Pi 生成的 `diff` 和 `firstChangedLine`，预览裁切时附 `diffTruncated`。这些字段用于展示工具实际确认的改动，旧会话可从已有工具结果恢复差异。
+
 ---
 
 ## 4. Sessions API

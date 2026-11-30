@@ -1,6 +1,6 @@
 // TaskRuntime：把 pi 运行时会话适配到任务领域。
 // 负责状态机、命令执行、事件映射与审批。不直接依赖前端实现。
-// Created on 2026-10-16
+// Created on 2026-12-01
 // @author: https://github.com/Linmoqian
 
 import { beginRound, measureRound, roundSummary } from "./round-changes.js";
@@ -9,6 +9,7 @@ import type { AgentSessionWrapper } from "../rpc-manager.js";
 import { getPluginRegistry } from "../plugin/instance.js";
 import type { TaskEventHub } from "./task-event-hub.js";
 import type { TaskStore } from "./task-store.js";
+import { summarizeArgs, summarizeToolArgs, summarizeToolResult } from "./tool-feedback-summary.js";
 import {
   registerInterventionHandler,
   type ConfirmRequest,
@@ -70,24 +71,6 @@ export function isTaskCommand(value: Record<string, unknown>): value is TaskComm
 }
 
 const RUNNING_STATUSES: ReadonlySet<TaskStatus> = new Set(["running", "waiting_approval"]);
-
-/** 工具参数/输出摘要：限制负载长度，避免事件日志膨胀。 */
-function summarizeArgs(value: unknown, truncate?: boolean): unknown {
-  if (value === undefined) return undefined;
-  let text: string;
-  try {
-    text = typeof value === "string" ? value : JSON.stringify(value);
-  } catch {
-    text = String(value);
-  }
-  if (text.length > 2000) {
-    return `${text.slice(0, 2000)}…[截断，共 ${text.length} 字符]`;
-  }
-  if (truncate && text.length > 400) {
-    return `${text.slice(0, 400)}…[截断]`;
-  }
-  return value;
-}
 
 export class TaskRuntime {
   private readonly changeWork = new Map<string, Promise<unknown>>();
@@ -436,7 +419,7 @@ export class TaskRuntime {
           void this.hub.emit(taskId, "tool_started", {
             callId: event.toolCallId,
             name: event.toolName,
-            args: summarizeArgs(event.args),
+            args: summarizeToolArgs(event.toolName, event.args),
             startedAt: new Date().toISOString(),
           });
           break;
@@ -450,11 +433,12 @@ export class TaskRuntime {
           break;
         }
         case "tool_execution_end": {
+          const isError = Boolean((event as { isError?: boolean }).isError);
           void this.hub.emit(taskId, "tool_finished", {
             callId: event.toolCallId,
             name: event.toolName,
-            isError: Boolean((event as { isError?: boolean }).isError),
-            result: summarizeArgs(event.result, true),
+            isError,
+            result: summarizeToolResult(event.toolName, event.result, isError),
           });
           break;
         }

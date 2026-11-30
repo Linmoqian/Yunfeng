@@ -1,11 +1,11 @@
 /* 将既有工具事件折叠为有界回执；补发、重复与乱序事件不重复展示或回退状态。
- * Created on 2026-10-19
+ * Created on 2026-12-01
  * @author: https://github.com/Linmoqian
  */
 import type { TaskStreamEvent } from "../../services/taskService";
 
 export interface ToolCallInfo {
-  callId: string; name: string; jobId?: string; args?: unknown; result?: unknown;
+  callId: string; name: string; jobId?: string; args?: unknown; result?: unknown; details?: unknown;
   startedAt?: string; finishedAt?: string; elapsedMs?: number; isError?: boolean;
   outcome?: "succeeded" | "failed" | "cancelled" | "unknown";
   seq?: number;
@@ -27,7 +27,7 @@ export function reduceToolFeedback(current: ToolCallInfo[], event: TaskStreamEve
   const finished = event.type === "tool_finished";
   const next: ToolCallInfo = { ...previous, callId: data.callId, name: data.name ?? previous?.name ?? "工具", seq: event.seq,
     ...(data.jobId ? { jobId: data.jobId } : {}), ...(data.startedAt ? { startedAt: data.startedAt } : {}),
-    ...(event.type === "tool_started" ? { args: data.args } : {}),
+    ...(event.type === "tool_started" && data.args !== undefined ? { args: data.args } : {}),
     ...(event.type === "tool_updated" ? { result: (event.data as { partialResult?: unknown }).partialResult } : {}),
     ...(finished ? { finishedAt: data.finishedAt ?? event.occurredAt ?? "unknown", isError: data.isError, result: data.result,
       elapsedMs: typeof data.elapsedMs === "number" && Number.isFinite(data.elapsedMs) && data.elapsedMs >= 0 ? data.elapsedMs : undefined,

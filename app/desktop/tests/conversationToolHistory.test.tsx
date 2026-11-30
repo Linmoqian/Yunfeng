@@ -1,5 +1,5 @@
 /* 会话恢复工具调用、结果和实时回执，不重复显示或推断结果。
- * Created on 2026-10-28
+ * Created on 2026-12-01
  * @author: https://github.com/Linmoqian
  */
 import { cleanup, render, screen, within } from "@testing-library/react";
@@ -28,4 +28,16 @@ test("从历史消息恢复调用顺序、参数、失败结果，并与实时�
   await userEvent.click(screen.getByRole("button", { name: /终端.*失败/ }));
   expect(screen.getByText("超时")).toBeTruthy();
   expect(screen.getByText(/echo test/)).toBeTruthy();
+});
+
+test("恢复已确认修改的 Pi 差异并以项目相对路径显示", async () => {
+  const items = normalizeConversationMessages([
+    { role: "assistant", content: [{ type: "toolCall", id: "edit-1", name: "edit", arguments: { path: "D:/shop/src/cart.ts" } }] },
+    { role: "toolResult", toolCallId: "edit-1", isError: false, content: [{ type: "text", text: "已写入" }], details: { firstChangedLine: 12, diff: "-12 oldCount\n+12 newCount" } },
+  ]);
+  render(<ConversationLog items={items} cwd="D:/shop" toolCalls={[]} loading={false} streamStatus="idle" approvals={[]} streamError={null} busyCommand={null} hasTask showThinking={false} onCopy={vi.fn()} onFork={vi.fn()} onResend={vi.fn()} onApproval={vi.fn()} />);
+  const row = screen.getByRole("button", { name: /修改 src\/cart.ts 第 12 行/ });
+  expect(screen.queryByLabelText("代码改动")).toBeNull();
+  await userEvent.click(row);
+  expect(within(screen.getByLabelText("代码改动")).getByText("newCount")).toBeTruthy();
 });

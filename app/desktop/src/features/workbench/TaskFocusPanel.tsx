@@ -1,5 +1,5 @@
 // 会话聚焦编排，科研展示由独立 Runtime 卡片承载。
-// Created on 2026-10-18
+// Created on 2026-12-01
 // @author: https://github.com/Linmoqian
 import { App } from "antd";
 import { motion, useReducedMotion } from "motion/react";
@@ -224,6 +224,7 @@ export function TaskFocusPanel({ draft = false, task, legacySession, sessions, o
           : draft && !conversation.length ? <ConversationWelcome mode={workMode} onModeChange={setWorkMode} /> : <ConversationLog
             ref={conversationLogRef}
             research={activeTask?.mode === "research"}
+            cwd={activeTask?.cwd}
             activity={activeTask?.mode === "research" ? <ResearchActivity key={activeTask.id} task={activeTask} /> : undefined}
             items={researchConversation(conversation, activeTask?.mode)}
             toolCalls={toolCalls}

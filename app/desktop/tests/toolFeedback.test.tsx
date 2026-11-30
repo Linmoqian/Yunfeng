@@ -1,5 +1,5 @@
 /* 结构化回执回归：补发去重、乱序不回退、错误不折叠、技术输出不直出。
- * Created on 2026-10-19
+ * Created on 2026-12-01
  * @author: https://github.com/Linmoqian
  */
 import { cleanup, render, screen } from "@testing-library/react";
@@ -38,4 +38,25 @@ test("工具回执保留错误状态，参数与结果只在展开后显示", as
   expect(screen.getByText("123 ms")).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: /读取.*已完成/ }));
   expect(screen.getByText("private-output")).toBeTruthy();
+});
+
+test("最新的已确认修改自动展开，切换到写入回执时只展示写入内容", async () => {
+  let calls = reduceToolFeedback([], { ...event("tool_started", 1), data: { callId: "call", name: "edit", args: { path: "D:/shop/src/Cart.tsx" } } });
+  const { rerender } = render(<ToolFeedback calls={calls} cwd={"d:\\shop"} latestChangeId="call" />);
+  expect(screen.getByText("src/Cart.tsx")).toBeTruthy();
+  expect(screen.queryByLabelText("代码改动")).toBeNull();
+
+  calls = reduceToolFeedback(calls, { ...event("tool_finished", 2), data: { callId: "call", name: "edit", result: { details: { diff: " 41 context\n-42   oldValue\n+42   newValue", firstChangedLine: 42 } } } });
+  rerender(<ToolFeedback calls={calls} latestChangeId="call" />);
+  expect(screen.getByText("第 42 行")).toBeTruthy();
+  expect(screen.getByText("+1")).toBeTruthy();
+  expect(screen.getByText("−1")).toBeTruthy();
+  expect(screen.getByLabelText("代码改动").textContent).toContain("  newValue");
+
+  rerender(<ToolFeedback calls={[...calls, { callId: "write", name: "write", finishedAt: "now", outcome: "succeeded", args: { path: "output.ts", content: "first\nsecond\n" } }]} latestChangeId="write" />);
+  expect(screen.queryByLabelText("代码改动")).toBeNull();
+  expect(screen.getByLabelText("写入内容").textContent).toContain("second");
+  expect(screen.getByText("2 行")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: /修改.*第 42 行/ }));
+  expect(screen.getByLabelText("代码改动")).toBeTruthy();
 });
