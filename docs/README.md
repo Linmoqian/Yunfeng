@@ -45,6 +45,7 @@
 ## 设计（design/）
 
 - [全天候个人 Agent 设计稿](design/2026-11-30-personal-agent.md)：值守、长程任务、自主探索、Agent 接口及验收提案。
+- [桌面工作台设计预览](design/workbench-preview/README.md)：项目任务看板、正文阅读与右栏就地审阅。
 - [全天候 Agent 机制设计](design/agent-runtime/README.md)：Hook 自动触发、唤起、上下文压缩、记忆、流程、目标和 Agent 接口。
 - [全天候 Agent 架构图](architecture/README.md)：任务全程、系统分层、故障恢复和七项机制的 PNG 与可编辑源图。
 - [Codex Tauri 调试插件设计稿](design/2026-11-30-codex-tauri-dev-plugin.md)：开发全流程、日志、截图、交互、性能口径及官方资料。
