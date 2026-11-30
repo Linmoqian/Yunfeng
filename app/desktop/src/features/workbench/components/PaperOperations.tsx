@@ -1,5 +1,5 @@
-/* 文稿导入、提纲与 Markdown 导出操作。
- * Created on 2026-10-14
+/* 文稿导入、提纲、编译与导出操作。
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import { Button, Dropdown, Modal, Tooltip } from "antd";
@@ -13,6 +13,7 @@ import { paperError } from "../services/paperAssets";
 import { OUTLINES } from "../research-tools/model";
 import { withCitations } from "../research-tools/documentEditing";
 import { openComponentWindow } from "../services/componentSharing";
+import { academicDraftNotices } from "../research-tools/academicDraft";
 export function PaperOperations({ independent, focused, onFocus, onError }: { independent: boolean; focused: boolean; onFocus: () => void; onError: (text: string) => void }) {
   const paper = usePaperContext();
   const input = useRef<HTMLInputElement>(null);
@@ -35,12 +36,25 @@ export function PaperOperations({ independent, focused, onFocus, onError }: { in
     document.body.append(anchor); anchor.click(); anchor.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   function template() { paper.insert(OUTLINES[paper.active]); paper.setView("编辑"); }
+  function checkDraft() {
+    const items = academicDraftNotices(paper.value.name, paper.value.body, paper.workspace.references ?? []);
+    modal.info({ title: "学术稿件检查", okText: "关闭", content: <div>
+      {items.length ? <ul>{items.map((item) => <li key={item}>{item}</li>)}</ul> : <p>标题、摘要、引用索引和图注通过基础检查。</p>}
+      <p>提交前请人工核对主张与原始证据、目标期刊模板、作者声明和匿名要求。</p>
+    </div> });
+  }
   async function exportNative(format: string) {
     setExporting(true); setNotice("");
     try {
-      if (!isTauri()) throw new Error("导出需要 Tauri 原生应用");
-      const saved = await invoke<boolean>("paper_export_pdf", { tool: paper.active, format });
-      setNotice(saved ? "文稿已保存" : "已取消导出");
+      if (!isTauri()) throw new Error("请在桌面应用中编译和导出");
+      const academic = format === "academic-pdf";
+      const saved = await invoke<boolean>("paper_export_pdf", {
+        tool: paper.active,
+        format: academic ? "pdf" : format,
+        ...(academic ? { profile: "academic" } : {}),
+      });
+      const success = academic ? "学术通用稿 PDF 已保存" : "文稿已保存";
+      setNotice(saved ? success : "已取消导出");
     } catch (reason) { setNotice(paperError(reason)); }
     finally { setExporting(false); }
   }
@@ -50,6 +64,7 @@ export function PaperOperations({ independent, focused, onFocus, onError }: { in
       else modal.confirm({ title: "导入将替换当前文稿", okText: "选择文件", cancelText: "取消", onOk: () => input.current?.click() });
     } else if (key === "save") void paper.saveNow();
     else if (key === "outline") template();
+    else if (key === "check") checkDraft();
     else if (key === "copy") void navigator.clipboard.writeText(paper.value.body).catch(() => onError("复制失败"));
     else if (key === "window") void openComponentWindow("writing").catch(() => onError("独立窗口打开失败"));
     else if (key === "focus") onFocus();
@@ -60,7 +75,9 @@ export function PaperOperations({ independent, focused, onFocus, onError }: { in
     {contextHolder}
     <Dropdown trigger={["click"]} menu={{ items: [
       { key: "import", label: "导入文稿" },
-      { key: "export", label: "导出", disabled: !paper.value.body || paper.syncing || Boolean(paper.error), children: [{ key: "md", label: "Markdown" }, { key: "pdf", label: "PDF" }, { key: "docx", label: "Word" }, { key: "zip", label: "完整文稿包" }] },
+      { key: "academic-pdf", label: "编译 PDF · 学术通用稿", disabled: !paper.value.body.trim() || paper.syncing || Boolean(paper.error) },
+      ...(paper.active === "writing" ? [{ key: "check", label: "学术稿件检查", disabled: !paper.value.body.trim() }] : []),
+      { key: "export", label: "导出", disabled: !paper.value.body || paper.syncing || Boolean(paper.error), children: [{ key: "md", label: "Markdown" }, { key: "pdf", label: "基础 PDF" }, { key: "docx", label: "Word" }, { key: "zip", label: "完整文稿包" }] },
       { key: "save", label: "保存文稿" }, { key: "outline", label: "插入提纲" }, { key: "copy", label: "复制文稿", disabled: !paper.value.body },
       { type: "divider" }, ...(!independent ? [{ key: "window", label: "独立窗口" }] : []), { key: "focus", label: focused ? "退出专注写作" : "专注写作" },
     ], onClick: ({ key }) => act(key) }}><Tooltip title="文稿操作"><Button type="text" aria-label="文稿操作" disabled={disabled || exporting} loading={importing || exporting} icon={<MoreHorizontal size={18} strokeWidth={1.5} />} /></Tooltip></Dropdown>

@@ -1,9 +1,10 @@
 //! Tauri 组件状态与独立窗口边界；子窗口只访问所属组件。
-//! Created on 2026-10-16
+//! Created on 2026-11-30
 //! @author: https://github.com/Linmoqian
 pub(crate) mod agent;
 mod assets;
 mod document_export;
+mod document_tools;
 pub mod export;
 mod focus;
 pub(crate) mod focus_command;
@@ -11,6 +12,7 @@ mod interaction;
 pub(crate) mod interaction_command;
 mod model;
 mod pdf;
+mod pdf_compiler;
 mod persistence;
 mod research;
 use model::{authorize, error, title, Error, Snapshot, Store};
@@ -43,10 +45,20 @@ impl Runtime {
 pub async fn paper_asset_action(
     window: WebviewWindow,
     runtime: State<'_, Runtime>,
+    exporting: State<'_, export::ExportRuntime>,
     request: assets::Request,
 ) -> Result<Value, Error> {
     authorize(window.label(), "writing")?;
     let path = runtime.1.clone();
+    if let assets::Request::ConvertDocument { id, bytes } = request {
+        let permit = exporting.acquire()?;
+        return tauri::async_runtime::spawn_blocking(move || {
+            let _permit = permit;
+            document_tools::convert(&path, id, bytes)
+        })
+        .await
+        .map_err(|_| error("CONVERSION_FAILED", "文献转换任务失败"))?;
+    }
     tauri::async_runtime::spawn_blocking(move || assets::execute(&path, request))
         .await
         .map_err(|_| error("STORAGE_ERROR", "图片素材任务失败"))?
@@ -155,6 +167,12 @@ fn set_window(app: &tauri::AppHandle, component: &str, open: bool) -> Result<(),
     )
     .min_inner_size(420.0, 360.0)
     .decorations(false);
+    #[cfg(windows)]
+    let builder = if component == "writing" {
+        builder.disable_drag_drop_handler()
+    } else {
+        builder
+    };
     #[cfg(target_os = "macos")]
     let builder = builder
         .decorations(true)
