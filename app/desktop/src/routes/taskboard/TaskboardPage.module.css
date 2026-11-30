@@ -101,12 +101,6 @@
   filter: brightness(0) invert(1);
 }
 
-.root:global(.taskboard-route) :global(.task-editor-tools) {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .root:global(.taskboard-route) :global(.board-toolbar) {
   flex: 0 0 auto;
   flex-wrap: wrap;

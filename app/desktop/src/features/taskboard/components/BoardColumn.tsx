@@ -1,4 +1,4 @@
-/* 任务状态列、列内新增和拖放。
+/* 任务状态列与卡片拖放。
  * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
@@ -46,13 +46,6 @@ const COLUMN_STATUS_ICONS: Record<TaskStatus, TaskboardIconName> = {
   canceled: "statusBlocked",
 };
 
-const COLUMN_ADD_ICONS: Partial<Record<TaskStatus, TaskboardIconName>> = {
-  todo: "columnAddTodo",
-  in_progress: "columnAddProgress",
-  in_review: "columnAddReview",
-  blocked: "columnAddBlocked",
-};
-
 export function statusIconSource(status: TaskStatus) {
   return taskboardIconSource(STATUS_ICONS[status]);
 }
@@ -79,7 +72,6 @@ interface BoardColumnProps {
   contextMenuTaskId: string | null;
   availableLabels: string[];
   currentUser: ActorIdentity;
-  onCreate: (status: TaskStatus) => void;
   onEdit: (task: Task) => void;
   onUpdate: (task: Task, changes: Partial<TaskDraft>) => Promise<Task>;
   onComplete: (task: Task) => void;
@@ -106,7 +98,6 @@ export function BoardColumn({
   contextMenuTaskId,
   availableLabels,
   currentUser,
-  onCreate,
   onEdit,
   onUpdate,
   onComplete,
@@ -185,17 +176,6 @@ export function BoardColumn({
             <ColumnStatusIcon status={status} />
           </span>
           <h2 id={`column-${status}`}>{details.label}</h2>
-        </div>
-        <div className="column-actions">
-          <button
-            type="button"
-            className="icon-button add-task-button"
-            onClick={() => onCreate(status)}
-            aria-label={`在${details.label}中新建任务`}
-            title={`添加到${details.label}`}
-          >
-            <TaskboardIcon name={COLUMN_ADD_ICONS[status] ?? "columnAdd"} />
-          </button>
         </div>
       </header>
 

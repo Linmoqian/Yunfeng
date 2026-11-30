@@ -1,3 +1,7 @@
+/* 任务看板的次要状态和对应卡片列表。
+ * Created on 2026-11-30
+ * @author: https://github.com/Linmoqian
+ */
 import { useEffect, useState } from "react";
 import type { DragEvent } from "react";
 import type { ActorIdentity, Task, TaskDraft, TaskStatus } from "../types";
@@ -9,7 +13,6 @@ import {
 import { STATUS_DETAILS } from "./BoardColumn";
 import { LinearIcon } from "./LinearIcon";
 import { TaskCard } from "./TaskCard";
-import { TaskboardIcon } from "./TaskboardIcon";
 
 interface OtherTasksPanelProps {
   open: boolean;
@@ -27,7 +30,6 @@ interface OtherTasksPanelProps {
   availableLabels: string[];
   currentUser: ActorIdentity;
   onStatusChange: (status: SecondaryTaskStatus) => void;
-  onCreate: (status: SecondaryTaskStatus) => void;
   onEdit: (task: Task) => void;
   onUpdate: (task: Task, changes: Partial<TaskDraft>) => Promise<Task>;
   onContextMenu: (task: Task, position: { x: number; y: number }) => void;
@@ -54,7 +56,6 @@ export function OtherTasksPanel({
   availableLabels,
   currentUser,
   onStatusChange,
-  onCreate,
   onEdit,
   onUpdate,
   onContextMenu,
@@ -138,16 +139,6 @@ export function OtherTasksPanel({
           );
         })}
       </div>
-
-      <button
-        className="other-tasks-add"
-        type="button"
-        aria-label={`在${STATUS_DETAILS[activeStatus].label}中新建议题`}
-        title={`添加到${STATUS_DETAILS[activeStatus].label}`}
-        onClick={() => onCreate(activeStatus)}
-      >
-        <TaskboardIcon name="sidebarAdd" />
-      </button>
 
       <div
         className="other-tasks-list"

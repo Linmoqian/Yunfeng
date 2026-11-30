@@ -864,9 +864,7 @@ kbd {
 
 .header-actions,
 .toolbar-tools,
-.view-tabs,
-.column-actions,
-.dialog-actions {
+.view-tabs {
   display: flex;
   align-items: center;
 }
@@ -1897,9 +1895,7 @@ kbd {
 .column-heading,
 .card-topline,
 .card-properties,
-.property-row,
-.codex-link-row,
-.dialog-context {
+.codex-link-row {
   display: flex;
   align-items: center;
 }
@@ -1957,26 +1953,6 @@ kbd {
   color: var(--text-tertiary);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-}
-
-.column-actions {
-  gap: 2px;
-  opacity: 1;
-}
-
-.column-actions .icon-button {
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
-}
-
-.column-actions .icon-button svg {
-  width: 14px;
-  height: 14px;
-}
-
-.add-task-button svg {
-  stroke-width: 1.4;
 }
 
 .column-list {
@@ -5958,222 +5934,14 @@ kbd {
   color: var(--text-primary);
 }
 
-.task-dialog {
-  width: min(750px, calc(100vw - 32px));
-  max-height: min(760px, calc(var(--yf-viewport-height) - 32px));
-  padding: 0;
-  overflow: visible;
-  border: 0.5px solid var(--border);
-  border-radius: 22px;
-  background: var(--surface);
-  color: var(--text-primary);
-  box-shadow: 0 9px 48px rgba(0, 0, 0, 0.08), 0 6px 24px rgba(0, 0, 0, 0.1), 0 1px 1px rgba(0, 0, 0, 0.04);
-}
-
-.task-dialog::backdrop {
-  background: rgba(13, 14, 16, 0.32);
-  backdrop-filter: blur(1px);
-}
-
-.task-dialog.is-expanded {
-  width: calc(100vw - 40px);
-  height: calc(var(--yf-viewport-height) - 40px);
-  max-height: none;
-}
-
-.task-dialog.is-expanded .task-form {
-  min-height: 0;
-  height: 100%;
-}
-
-.task-form {
-  display: flex;
-  flex-direction: column;
-  min-height: 302px;
-  max-height: inherit;
-}
-
-.dialog-header,
-.dialog-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.dialog-header {
-  height: 50px;
-  padding: 0 18px 0 20px;
-}
-
-.dialog-context {
-  gap: 8px;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.dialog-context strong {
-  color: var(--text-primary);
-  font-weight: 580;
-}
-
-.dialog-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .dialog-close,
 .dialog-expand {
   width: 28px;
   height: 28px;
 }
 
-.form-body {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 198px;
-  padding: 7px 20px 10px;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-color: var(--scrollbar-thumb) transparent;
-  scrollbar-width: thin;
-}
-
-.task-form-dock {
-  position: relative;
-  z-index: 2;
-  flex: 0 0 auto;
-  min-width: 0;
-  border-radius: 0 0 22px 22px;
-  background: var(--surface);
-}
-
-.task-form-dock > .property-row {
-  padding: 4px 20px 0;
-}
-
-.task-form-dock > .form-error {
-  margin-right: 20px;
-  margin-left: 20px;
-}
-
-.task-form-dock .composer-popover {
-  top: auto;
-  bottom: 32px;
-}
-
-.composer-title,
-.composer-description {
-  display: block;
-}
-
-.composer-title input,
-.composer-description textarea {
-  width: 100%;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--text-primary);
-}
-
-.composer-title input {
-  height: 34px;
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 28.8px;
-}
-
-.composer-description textarea {
-  min-height: 100px;
-  margin-top: 2px;
-  padding: 6px 0 12px;
-  resize: none;
-  font-size: 15px;
-  font-weight: 450;
-  line-height: 24px;
-}
-
-.inline-media-description {
-  min-height: 118px;
-  margin-top: 2px;
-  padding: 6px 0 12px;
-}
-
-.inline-media-description textarea {
-  min-height: 24px;
-  margin: 0;
-  padding: 0;
-}
-
-.inline-media-description > textarea:only-child {
-  min-height: 100px;
-}
-
-.composer-title input::placeholder,
-.composer-description textarea::placeholder,
-.property-control input::placeholder,
 .codex-link-row input::placeholder {
   color: var(--text-tertiary);
-}
-
-.property-row {
-  position: relative;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding-top: 4px;
-}
-
-.property-control {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  flex: 0 1 auto;
-  height: 24px;
-  min-width: 0;
-  gap: 5px;
-  padding: 0 9px;
-  border: 0.5px solid var(--border-strong);
-  border-radius: 9999px;
-  background: var(--surface);
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.property-control:hover {
-  background: var(--surface-hover);
-  color: var(--text-primary);
-}
-
-.property-control svg {
-  width: 14px;
-  height: 14px;
-  fill: currentColor;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.15;
-}
-
-.property-control select,
-.property-control input {
-  min-width: 0;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: inherit;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.property-control select {
-  max-width: 150px;
 }
 
 .property-dot {
@@ -6313,10 +6081,6 @@ kbd {
   margin-top: 8px;
 }
 
-.composer-description + .pending-attachments {
-  padding: 0 2px;
-}
-
 .inline-media-composer {
   width: 100%;
 }
@@ -6421,28 +6185,7 @@ kbd {
   border-left: var(--border-hairline) solid var(--border);
 }
 
-.form-error {
-  margin-top: 10px;
-  padding: 6px 8px;
-  border: var(--border-hairline) solid color-mix(in srgb, var(--danger) 30%, var(--border));
-  border-radius: 5px;
-  background: var(--danger-soft);
-  color: var(--danger);
-  font-size: 10px;
-}
-
-.dialog-footer {
-  height: 54px;
-  padding: 0 20px;
-  background: transparent;
-}
-
-.dialog-actions {
-  gap: 8px;
-}
-
-.keyboard-note,
-.dialog-updated {
+.keyboard-note {
   color: var(--text-tertiary);
   font-size: 10px;
 }
@@ -6586,8 +6329,7 @@ kbd {
 }
 
 .label-options button,
-.more-popover button,
-.due-popover button {
+.more-popover button {
   display: flex;
   align-items: center;
   width: 100%;
@@ -6603,8 +6345,7 @@ kbd {
 }
 
 .label-options button:hover,
-.more-popover button:hover,
-.due-popover button:hover {
+.more-popover button:hover {
   background: var(--surface-hover);
 }
 
@@ -6616,8 +6357,7 @@ kbd {
 }
 
 .label-options button span,
-.more-popover button strong,
-.due-popover button strong {
+.more-popover button strong {
   flex: 1;
   overflow: hidden;
   font-weight: 500;
@@ -6648,15 +6388,6 @@ kbd {
   font-size: 11px;
 }
 
-.due-popover {
-  width: 228px;
-  padding: 6px;
-}
-
-.due-popover button > span {
-  color: var(--text-tertiary);
-}
-
 .custom-date-row {
   display: flex;
   align-items: center;
@@ -6672,36 +6403,6 @@ kbd {
 .custom-date-row span { flex: 1; }
 .custom-date-row input { width: 116px; border: 0; background: transparent; color: inherit; font-size: 11px; }
 
-.recurrence-popover {
-  width: 292px;
-  padding: 10px;
-}
-
-.recurrence-popover > label {
-  display: grid;
-  grid-template-columns: 110px 1fr;
-  align-items: center;
-  min-height: 38px;
-  gap: 8px;
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.recurrence-popover input,
-.recurrence-popover select {
-  min-width: 0;
-  height: 28px;
-  border: 0.5px solid var(--border-strong);
-  border-radius: 7px;
-  background: var(--surface);
-  color: var(--text-primary);
-}
-
-.recurrence-controls { display: grid; grid-template-columns: 54px 1fr; gap: 6px; }
-.recurrence-controls input { width: 54px; padding: 0 7px; }
-.recurrence-controls select { width: 100%; }
-
-.recurrence-save,
 .destructive-menu-row {
   width: 100%;
   height: 30px;
@@ -6716,50 +6417,6 @@ kbd {
 .destructive-menu-row {
   background: transparent !important;
   color: var(--danger) !important;
-}
-
-.composer-attach-icon {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0.5px solid var(--border-strong);
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--text-secondary);
-}
-
-.composer-attach-icon svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.35;
-}
-
-.composer-attach-icon span {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  display: grid;
-  place-items: center;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 3px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: white;
-  font-size: 9px;
-}
-
-.dialog-footer .button.primary {
-  height: 28px;
-  padding: 0 14px;
-  border-radius: 9999px;
 }
 
 .toast {
@@ -8656,13 +8313,8 @@ kbd {
     width: 100%;
   }
 
-  .dialog-updated,
   .keyboard-note {
     display: none;
-  }
-
-  .dialog-footer {
-    justify-content: flex-end;
   }
 
   .issue-detail-layout {
@@ -8720,7 +8372,6 @@ kbd {
 }
 
 @media (hover: none) {
-  .column-actions,
   .comment-actions,
   .attachment-actions,
   .ai-chat-history-delete {
@@ -9483,42 +9134,10 @@ kbd {
 .board-column.status-in_review .column-header { color: var(--accent); }
 .board-column.status-blocked .column-header { color: #e5484d; }
 
-.column-actions {
-  color: inherit;
-}
-
 .task-count {
   color: var(--text-quaternary);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-}
-
-.column-actions {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.column-actions .icon-button {
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
-  background: transparent;
-  color: inherit;
-}
-
-.column-actions .icon-button:hover {
-  background: var(--surface-hover);
-  color: var(--text-secondary);
-}
-
-.column-actions .icon-button svg {
-  width: 12px;
-  height: 12px;
-}
-
-.column-actions .taskboard-icon {
-  width: 20px;
-  height: 20px;
 }
 
 .column-list {
@@ -10215,39 +9834,6 @@ kbd {
 
 .other-tasks-tab-count {
   color: var(--text-tertiary);
-}
-
-.other-tasks-add {
-  display: grid;
-  place-items: center;
-  flex: 0 0 24px;
-  width: calc(100% - 16px);
-  height: 24px;
-  margin: 0 8px 8px;
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
-  background: #eaeaeb;
-  color: var(--text-quaternary);
-}
-
-:root[data-theme="dark"] .other-tasks-add {
-  background: var(--surface-muted);
-}
-
-.other-tasks-add:hover {
-  background: var(--surface-active);
-  color: var(--text-secondary);
-}
-
-.other-tasks-add svg {
-  width: 11px;
-  height: 11px;
-}
-
-.other-tasks-add .taskboard-icon {
-  width: 20px;
-  height: 20px;
 }
 
 .other-tasks-list {

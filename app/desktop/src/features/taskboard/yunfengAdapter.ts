@@ -225,9 +225,12 @@ export async function adapterCreateTask(
 ): Promise<Task> {
   const projects = await listYunfengProjects();
   const project = projects.find((p) => p.id === projectId);
-  const cwd = project?.workspacePath ?? "/";
+  const cwd = project?.workspacePath;
+  if (!cwd && projectId !== GLOBAL_PROJECT_ID) {
+    throw new Error("该项目缺少工作目录，切换到已有工作目录的项目后再创建。");
+  }
   const { createTask } = await import("../../services/taskService");
-  const { task } = await createTask(cwd, draft.title);
+  const { task } = await createTask(cwd ?? "", draft.title);
   return toDashiTask(task, 0);
 }
 
