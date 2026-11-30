@@ -1,5 +1,5 @@
-//! PDF 导出 IPC；保存路径只由原生对话框产生，最多接纳一个导出。
-//! Created on 2026-10-14
+//! 文稿编译与导出 IPC；保存路径由原生对话框选择。
+//! Created on 2026-11-30
 //! @author: https://github.com/Linmoqian
 use super::{
     model::{authorize, error, Error},
@@ -17,10 +17,18 @@ impl Default for ExportRuntime {
         Self(Arc::new(AtomicBool::new(false)))
     }
 }
-struct Permit(Arc<AtomicBool>);
+pub(super) struct Permit(Arc<AtomicBool>);
 impl Drop for Permit {
     fn drop(&mut self) {
         self.0.store(false, Ordering::Release);
+    }
+}
+impl ExportRuntime {
+    pub(super) fn acquire(&self) -> Result<Permit, Error> {
+        self.0
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .map_err(|_| error("EXPORT_BUSY", "已有文稿转换或导出，请等待完成"))?;
+        Ok(Permit(Arc::clone(&self.0)))
     }
 }
 #[tauri::command]
@@ -30,6 +38,7 @@ pub async fn paper_export_pdf(
     exporting: State<'_, ExportRuntime>,
     tool: Option<String>,
     format: Option<String>,
+    profile: Option<pdf::Profile>,
 ) -> Result<bool, Error> {
     authorize(window.label(), "writing")?;
     let tool = tool.unwrap_or_else(|| "writing".into());
@@ -40,11 +49,10 @@ pub async fn paper_export_pdf(
     if !["pdf", "md", "zip", "docx"].contains(&format.as_str()) {
         return Err(error("INVALID_STATE", "导出格式无效"));
     }
-    exporting
-        .0
-        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-        .map_err(|_| error("EXPORT_BUSY", "已有 PDF 导出，请等待完成"))?;
-    let permit = Permit(exporting.0.clone());
+    if profile.is_some() && format != "pdf" {
+        return Err(error("INVALID_STATE", "排版模板只用于 PDF"));
+    }
+    let permit = exporting.acquire()?;
     let store = runtime.0.clone();
     let path = runtime.1.clone();
     tauri::async_runtime::spawn_blocking(move || {
@@ -80,7 +88,7 @@ pub async fn paper_export_pdf(
             .into_path()
             .map_err(|_| error("EXPORT_FAILED", "请选择本地保存位置"))?;
         let bytes = if format == "pdf" {
-            pdf::render(&path, &document)?
+            pdf::render(&path, &document, profile.unwrap_or_default())?
         } else {
             super::document_export::render(&path, &snapshot, &tool, &format)?
         };
