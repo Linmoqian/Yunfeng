@@ -1,5 +1,5 @@
 /* 会话中的工具调用行：直接呈现状态，按需查看实际参数与结果。
- * Created on 2026-10-28
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import { Check, ChevronRight, CircleAlert, LoaderCircle, Wrench } from "lucide-react";
@@ -7,7 +7,7 @@ import { useState } from "react";
 import type { ToolCallInfo } from "../toolFeedback";
 import styles from "./ToolFeedback.module.css";
 
-const names: Record<string, string> = { read: "读取", modify: "修改", terminal: "终端", horizon: "视界", edit: "修改", write: "写入", bash: "终端" };
+const names: Record<string, string> = { read: "读取", modify: "修改", terminal: "终端", horizon: "视界", edit: "修改", write: "写入", bash: "终端", research_acceptance: "验收" };
 function receipt(call: ToolCallInfo) {
   const outcome = !call.finishedAt ? "running" : call.outcome ?? (call.isError ? "failed" : "succeeded");
   const label = { running: "运行中", succeeded: "已完成", failed: "失败", cancelled: "已取消", unknown: "结果待核对" }[outcome];

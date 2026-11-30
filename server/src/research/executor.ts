@@ -1,13 +1,14 @@
 /* 有界实验作业执行器：无 shell，完成事件、超时与退出回收。
- * Created on 2026-10-19
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
-import { traceExecution, type FeedbackSink } from "./tool-feedback.js";
+import { traceAcceptance, traceExecution, type FeedbackSink } from "./tool-feedback.js";
 import { runCommand } from "./terminal.js";
 import { withToolScope, toolArbiter } from "./tool-arbiter.js";
 import { readText, modifyText } from "./text-tools.js";
 import { evaluate } from "./project.js";
 import { writeExecutionFiles } from "./execution-files.js";
+import { nativeResearchFiles } from "./native-files.js";
 import { searchLiterature } from "./literature/search.js";
 import type { Plan, Result } from "./types.js";
 import type { ResearchPatch } from "./components.js";
@@ -26,6 +27,10 @@ export class JobExecutor {
         result = await withToolScope({ signal: controller.signal, authorize }, async () => {
           let output = "";
           let evaluation: Result["evaluation"];
+          const condition = plan.success_condition;
+          const nativeVersion = process.env.YUNFENG_RESEARCH_NATIVE;
+          // 批量宿主在写入前预检验收条件，且在同一请求内验收。保留这一边界。
+          const combinedAcceptance = nativeVersion === "2" || nativeVersion === "3";
           for (let index = 0; index < plan.steps.length; index++) {
             const step = plan.steps[index]!;
             controller.signal.throwIfAborted();
@@ -52,13 +57,21 @@ export class JobExecutor {
               } else {
                 const files = [step];
                 while (files.length < 8 && plan.steps[index + 1]?.action === "write_file") files.push(plan.steps[++index] as typeof step);
-                evaluation = await writeExecutionFiles(cwd, files, controller.signal, index === plan.steps.length - 1 ? plan.success_condition : undefined);
+                evaluation = await writeExecutionFiles(cwd, files, controller.signal, combinedAcceptance && index === plan.steps.length - 1 ? condition : undefined);
                 output += files.map((file) => `已写入 ${file.path}\n`).join("");
               }
             });
           }
           controller.signal.throwIfAborted();
-          evaluation ??= await evaluate(cwd, plan.success_condition);
+          evaluation ??= condition
+            ? await traceAcceptance(id, controller.signal, feedback, async () => {
+              // 旧宿主的逐项写入在验收通道出错时直接结束作业。
+              const legacy = nativeVersion === "1" && plan.steps.at(-1)?.action === "write_file" ? nativeResearchFiles() : undefined;
+              const result = await (legacy ? legacy.evaluate(cwd, condition) : evaluate(cwd, condition));
+              controller.signal.throwIfAborted();
+              return result;
+            })
+            : await evaluate(cwd);
           return { job_id: id, status: evaluation.passed ? "succeeded" as const : "failed" as const, output, evaluation };
         });
       } catch (error) {

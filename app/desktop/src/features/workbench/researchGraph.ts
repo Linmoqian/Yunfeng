@@ -4,12 +4,11 @@
  */
 import type { ResearchDecisionState } from "../../services/taskService";
 
-export const researchNodeStatus = { pending: "待执行", running: "进行中", succeeded: "验收通过", failed: "未通过", blocked: "受阻" };
 export type ResearchGraphItem = {
   presentation?: import("../../services/taskService").NodePresentation;
   id: string; parent?: string; objective: string;
   kind: "mission" | "group" | "explore" | "execute";
-  status: keyof typeof researchNodeStatus; current: boolean;
+  status: ResearchDecisionState["nodes"][number]["status"]; current: boolean;
   position: { x: number; y: number };
 };
 

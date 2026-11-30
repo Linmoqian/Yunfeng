@@ -33,10 +33,15 @@
 @media (pointer: coarse) { .toolbar :global(.ant-btn) { min-width: 44px; min-height: 44px; } }
 
 .nodeShell > [data-kind] > button { padding-block: 7px; }
-.nodeShell > [data-kind] > button > span:last-child {
+.nodeShell > [data-kind] > button > span:nth-child(2) {
   color: var(--yf-text-secondary);
   font-size: 12px;
 }
+.nodeShell > [data-kind]:not([data-kind="mission"]) > button > span:nth-child(2) { -webkit-line-clamp: 1; }
+.nodeState { color: var(--yf-text-secondary); font-size: 12px; font-weight: 600; line-height: 1.35; white-space: nowrap; }
+.nodeState[data-branch="running"], .acceptance[data-acceptance="checking"], .acceptance[data-acceptance="retrying"] { color: var(--yf-brand-primary); }
+.nodeState[data-branch="completed"], .acceptance[data-acceptance="passed"] { color: var(--yf-semantic-success); }
+.acceptance[data-acceptance="failed"] { color: var(--yf-semantic-error); }
 .nodeShell > [data-kind="mission"] { border-radius: 50%; background: var(--research-graph-tint); }
 .nodeShell > [data-kind="mission"] > button { padding-inline: 28px; text-align: center; }
 .nodeShell > [data-kind="group"] { background: var(--research-graph-tint); }

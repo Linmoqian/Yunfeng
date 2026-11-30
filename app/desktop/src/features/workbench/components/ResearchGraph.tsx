@@ -2,7 +2,8 @@
  * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useResearchGraphSummaries } from "../hooks/useResearchGraphSummaries";
 import { useResearchGraphComponent } from "../hooks/useResearchGraphComponent";
 import { Capsule } from "./Capsule";
@@ -13,17 +14,24 @@ import "@xyflow/react/dist/style.css";
 import type { TaskState } from "../../../services/taskService";
 import type { RelevanceControl } from "./ResearchRelevance";
 import { ResearchNodeCapsules } from "./ResearchNodeCapsules";
+import { ResearchBranchDetails } from "./ResearchBranchDetails";
 import { researchNodeInfo, type NodeInfo } from "../researchNodeInfo";
-import { layoutResearchGraph, researchNodeText, researchNodeStatus, type ResearchGraphItem } from "../researchGraph";
+import { layoutResearchGraph, researchNodeText, type ResearchGraphItem } from "../researchGraph";
 import styles from "./ResearchGraph.module.css";
 import { BranchNode } from "../../../components/common/BranchNode";
 
 type GraphNode = Node<ResearchGraphItem & { agent?: boolean; expanded: boolean; info: NodeInfo; relevance: RelevanceControl; onInspect: (id: string) => void }, "research">;
 function ResearchNode({ data }: NodeProps<GraphNode>) {
   const text = researchNodeText(data);
+  const { branch, acceptance } = data.info;
+  const stateLabel = acceptance ? `${branch.label} · ${acceptance.label}` : branch.label;
   return <div className={styles.nodeShell}>
     <BranchNode title={text.title} summary={text.summary} status={data.status} current={data.current} agent={data.agent} kind={data.kind} expanded={data.expanded}
-      label={`${text.title} · ${data.kind === "mission" ? "研究目标" : data.kind === "group" ? "分组" : researchNodeStatus[data.status]}`} onClick={() => data.onInspect(data.id)}>
+      label={`${text.title} · ${data.kind === "mission" ? "研究目标" : stateLabel}`}
+      meta={data.kind !== "mission" && <span className={styles.nodeState} data-branch={branch.status} aria-hidden="true">
+        {branch.label}
+        {acceptance && <span className={styles.acceptance} data-acceptance={acceptance.status}> · {acceptance.label}</span>}
+      </span>} onClick={() => data.onInspect(data.id)}>
       <ResearchNodeCapsules expanded={data.expanded} info={data.info} relevance={data.relevance} />
       <Handle id="in-left" type="target" position={Position.Left} />
       <Handle id="out-right" type="source" position={Position.Right} />
@@ -41,12 +49,17 @@ const nodeKinds = [
 ] as const;
 // 保留只读节点的命中区域；展开由节点按钮处理，避免重复切换。
 const keepNodeHitArea = () => {};
-export function ResearchGraph({ task, onClose }: { task: TaskState; onClose: () => void }) {
+export function ResearchGraph({ task, onClose, detailsContainer, acceptingJobId }: {
+  task: TaskState; onClose: () => void; detailsContainer?: HTMLElement | null; acceptingJobId?: string;
+}) {
   const decision = task.autonomy?.decision;
   const summaries = useResearchGraphSummaries(task.id, task.lastEventSeq, decision, task.autonomy?.phase);
   const [inspected, setInspected] = useState<string | null>(null);
   const flow = useRef<ReactFlowInstance<GraphNode>>(null);
   const graph = useMemo(() => decision ? layoutResearchGraph(decision) : null, [decision]);
+  useEffect(() => {
+    if (inspected && !graph?.items.some((item) => item.id === inspected)) setInspected(null);
+  }, [graph, inspected]);
   const edges = useMemo<Edge[]>(() => graph?.items.flatMap((item) => {
     if (!item.parent) return [];
     const color = item.current ? "var(--yf-brand-primary)" : "var(--research-graph-edge)";
@@ -66,7 +79,7 @@ export function ResearchGraph({ task, onClose }: { task: TaskState; onClose: () 
   const names = useMemo(() => Object.fromEntries(graph?.items.map((item) => [item.id, researchNodeText(item).title]) ?? []), [graph]);
   const nodes = useMemo(() => graph?.items.map((item): GraphNode => ({
     id: item.id, type: "research", position: item.position,
-    data: { ...item, agent: control.agentTarget === item.id, expanded: inspected === item.id, info: researchNodeInfo(task, item.id),
+    data: { ...item, agent: control.agentTarget === item.id, expanded: inspected === item.id, info: researchNodeInfo(task, item.id, acceptingJobId),
       onInspect: (id) => setInspected((previous) => previous === id ? null : id),
       relevance: { task: task.id, node: item.id, revision: task.lastEventSeq, names, inspect: (id) => {
         setInspected(id);
@@ -74,10 +87,15 @@ export function ResearchGraph({ task, onClose }: { task: TaskState; onClose: () 
         if (target && flow.current) void flow.current.setCenter(target.position.x + 110, target.position.y + 40, { zoom: flow.current.getZoom() });
       } },
     },
-  })) ?? [], [graph, control.agentTarget, inspected, task, names]);
+  })) ?? [], [graph, control.agentTarget, inspected, task, names, acceptingJobId]);
+  const selected = nodes.find((node) => node.id === inspected);
+  function clearInspection(restoreFocus: boolean) {
+    if (restoreFocus) control.root.current?.querySelector<HTMLButtonElement>('[data-expanded="true"] > button')?.focus({ preventScroll: true });
+    setInspected(null);
+  }
   return <section ref={control.root} className={styles.graph} aria-label="科研分支关系图" onKeyDown={(event) => {
     if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
-    if (inspected) setInspected(null); else onClose();
+    if (selected) clearInspection(true); else onClose();
   }}>
     <header className={styles.toolbar}><span>研究关系图谱<span className={styles.count}>{decision?.nodes.length ?? 0} 个分支节点</span></span>{summaries.busy && <Capsule>整理节点</Capsule>}{(control.agentTarget || control.yielded) && <Capsule value={control.agentTarget ?? "yielded"}>{control.yielded ? "已让出控制" : "云枫聚焦"}</Capsule>}<div>
       {summaries.error && <Button type="text" size="small" title="节点概述暂未生成，检查模型配置后重试" aria-label="重试节点概述" icon={<RefreshCw size={15} />} onClick={summaries.retry} />}
@@ -89,7 +107,7 @@ export function ResearchGraph({ task, onClose }: { task: TaskState; onClose: () 
     <div className={styles.canvas}>
       {graph ? <ReactFlow<GraphNode> nodes={nodes} edges={edges} nodeTypes={nodeTypes}
         onMoveStart={(event) => { if (event) control.yieldControl(); }}
-        onNodeClick={keepNodeHitArea} onPaneClick={() => setInspected(null)}
+        onNodeClick={keepNodeHitArea} onPaneClick={() => clearInspection(false)}
         onInit={(instance) => { flow.current = instance; }} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false}
         fitView fitViewOptions={fitOptions} elementsSelectable={false} zoomOnDoubleClick={false} minZoom={0.15} maxZoom={1.5} proOptions={options} />
         : <div className={styles.empty}>目标树尚未生成，Agent 规划后会自动呈现。</div>}
@@ -98,5 +116,10 @@ export function ResearchGraph({ task, onClose }: { task: TaskState; onClose: () 
     {graph && <ul className={styles.legend} aria-label="节点类型">
       {nodeKinds.map(([kind, label]) => <li key={kind} data-kind={kind}><span aria-hidden="true" />{label}</li>)}
     </ul>}
+    {selected && detailsContainer && createPortal(
+      <ResearchBranchDetails task={task} nodeId={selected.id} branch={selected.data.info.branch}
+        acceptance={selected.data.info.acceptance} onClear={() => clearInspection(true)} />,
+      detailsContainer,
+    )}
   </section>;
 }

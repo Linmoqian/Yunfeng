@@ -5,7 +5,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { layoutResearchGraph, researchNodeText } from "../src/features/workbench/researchGraph.ts";
-import type { ResearchDecisionState } from "../src/services/taskService.ts";
+import { researchNodeInfo } from "../src/features/workbench/researchNodeInfo.ts";
+import type { ResearchDecisionState, TaskState } from "../src/services/taskService.ts";
 const node = (id: string, parent = "mission", kind: "group" | "execute" = "execute"): ResearchDecisionState["nodes"][number] => ({ id, parent, kind, objective: id, priority: 0.7, confidence: 0.8, cost: 0.1, expected_gain: 0.9, status: "pending", attempts: 0 });
 const decision = (nodes: ResearchDecisionState["nodes"]): ResearchDecisionState => ({ mission: { id: "mission", objective: "研究目标" }, nodes, horizon: [], budget: { limit: 10, spent: 1 }, reason: "" });
 
@@ -49,4 +50,22 @@ test("节点展示 Agent 总结，生成前不拆分或截取执行指令", () =
   const state = decision([{ ...node("exp"), objective: "先写 config.json，再运行脚本，必须遵守完整权限约束", presentation }]);
   assert.deepEqual(researchNodeText(layoutResearchGraph(state).items.find((item) => item.id === "exp")!), presentation);
   assert.deepEqual(researchNodeText({ kind: "execute", objective: "压缩实验：长操作指令不可用于摘要" }), { title: "实验任务", summary: "等待 Agent 总结" });
+});
+
+test("验收开始使用本作业回执，重新验收须有上一作业的验收记录", () => {
+  const phase = { ...node("exp"), status: "running" as const, jobId: "job-new", attempts: 2 };
+  const tree = decision([phase]);
+  const autonomy = { phase: "WAITING", jobId: "job-new", decision: tree } as TaskState["autonomy"];
+  const task = { autonomy } as TaskState;
+  assert.equal(researchNodeInfo(task, "exp", "job-old").acceptance, undefined);
+  assert.equal(researchNodeInfo(task, "exp", "job-new").acceptance?.label, "验收中");
+  tree.nodes[0]!.result = { job_id: "job-old", status: "failed", evaluation: { passed: false, reason: "实测未达标" } };
+  assert.equal(researchNodeInfo(task, "exp", "job-new").acceptance?.label, "正在重新验收");
+  autonomy!.result = { job_id: "job-new", status: "failed", output: "执行失败" };
+  assert.equal(researchNodeInfo(task, "exp", "job-new").branch.label, "未完成");
+  assert.equal(researchNodeInfo(task, "exp", "job-new").acceptance, undefined);
+  autonomy!.result.evaluation = { passed: false, reason: "实测未达标" };
+  assert.equal(researchNodeInfo(task, "exp", "job-new").acceptance?.label, "验收失败");
+  autonomy!.result.evaluation.reason = "缺少验收条件";
+  assert.equal(researchNodeInfo(task, "exp").acceptance, undefined);
 });

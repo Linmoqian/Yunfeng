@@ -1,5 +1,5 @@
 /* 三栏与会话标签组装；已打开会话保持挂载，切换不打断流或清空草稿。
- * Created on 2026-10-17
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -50,6 +50,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
   const [teamOpen, setTeamOpen] = useState(false);
   const team = useTeamWorkspace(teamOpen);
   const [infoContainer, setInfoContainer] = useState<HTMLDivElement | null>(null);
+  const [researchDetailsContainer, setResearchDetailsContainer] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     if (props.currentTaskId) {
       const task = props.tasks.find((item) => item.id === props.currentTaskId);
@@ -111,6 +112,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
     return <TaskFocusPanel draft={tab.kind === "draft"} task={tab.kind === "task" ? task : undefined} legacySession={tab.kind === "session" ? session : undefined}
       sessions={props.sessions} modelCatalog={props.modelCatalog} modelSelection={props.modelSelection}
       infoContainer={tabs.active === tab.id && !teamOpen ? infoContainer : null} showInfo={tabs.active === tab.id && !teamOpen}
+      researchDetailsContainer={researchDetailsContainer}
       initialMessage={props.initialMessage?.taskId === task?.id ? props.initialMessage?.text : undefined}
       onTaskUpdated={props.onTaskUpdated}
       onTaskCreated={(created, text) => { tabs.replace(tab.id, { id: `task-${created.id}`, title: created.title, kind: "task", entityId: created.id }); props.onTaskCreated(created, text); }} />;
@@ -121,7 +123,10 @@ export function WorkspaceView(props: WorkspaceViewProps) {
       navigation={<><div className={shell.dockStage} hidden={teamOpen}><WorkspaceNavigation loading={props.navigationLoading && !props.tasks.length && !props.sessions.length} error={props.navigationError} onRetry={props.onReconnect} tasks={props.summaries} activeId={props.currentTaskId ?? props.currentSessionId ?? undefined}
         search={props.search} onSearch={props.onSearch} onOpen={openTask} onNew={startNew} onUtility={openUtility} onTeam={() => setTeamOpen(true)} onSettings={props.onSettings} onRename={props.onRename} onArchive={props.onArchive} onReopen={props.onReopen} archived={props.archived} onArchivedChange={props.onArchivedChange} /></div>
         <div className={shell.dockStage} hidden={!teamOpen}><TeamContacts state={team} onBack={() => setTeamOpen(false)} /></div></>}
-      workbench={<><div className={shell.dockStage} hidden={teamOpen}><WorkspaceWorkbench tasks={props.summaries} onOpen={openTask} onUtility={openUtility} infoRef={setInfoContainer} /></div>
+      workbench={<><div className={shell.dockStage} hidden={teamOpen}>
+        <div ref={setResearchDetailsContainer} className={shell.researchDetails} />
+        <div className={shell.dockStage}><WorkspaceWorkbench tasks={props.summaries} onOpen={openTask} onUtility={openUtility} infoRef={setInfoContainer} /></div>
+      </div>
         <div className={shell.dockStage} hidden={!teamOpen}><TeamWorkbench state={team} /></div></>}>
       {teamOpen ? <TeamChat state={team} onBack={() => setTeamOpen(false)} /> : <>
         <WorkspaceTabs tabs={tabs} onActivate={activate} onClose={close} onNew={startNew} onReopen={reopen} resolveTitle={resolveTitle} />

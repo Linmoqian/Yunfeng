@@ -40,11 +40,12 @@ interface TaskFocusPanelProps {
   modelCatalog?: ModelCatalog;
   modelSelection?: ModelSelection | null;
   infoContainer?: HTMLElement | null;
+  researchDetailsContainer?: HTMLElement | null;
   showInfo?: boolean;
 }
 
 /** 单任务聚焦面板：编排会话流、工具、审批、运行控制、配置与 Git 改动。 */
-export function TaskFocusPanel({ draft = false, task, legacySession, sessions, onTaskUpdated, onTaskCreated, initialMessage, modelCatalog, modelSelection, infoContainer, showInfo = true }: TaskFocusPanelProps) {
+export function TaskFocusPanel({ draft = false, task, legacySession, sessions, onTaskUpdated, onTaskCreated, initialMessage, modelCatalog, modelSelection, infoContainer, researchDetailsContainer, showInfo = true }: TaskFocusPanelProps) {
   const { message } = App.useApp();
   const reduced = useReducedMotion();
   const [sending, setSending] = useState(false);
@@ -220,7 +221,10 @@ export function TaskFocusPanel({ draft = false, task, legacySession, sessions, o
     >
       <div className="focus-panel__body">
         <section className="conversation-section" aria-label={activeTask?.mode === "research" && graphTaskId === activeTask.id ? "研究分支" : "对话"}>
-          {activeTask?.mode === "research" && graphTaskId === activeTask.id ? <ResearchGraph key={activeTask.id} task={activeTask} onClose={() => { setGraphTaskId(null); document.getElementById(`research-graph-${activeTask.id}`)?.focus(); }} />
+          {activeTask?.mode === "research" && graphTaskId === activeTask.id ? <ResearchGraph key={activeTask.id} task={activeTask}
+            detailsContainer={showInfo ? researchDetailsContainer : null}
+            acceptingJobId={toolCalls.find((call) => call.name === "research_acceptance" && !call.finishedAt && call.jobId === activeTask.autonomy?.jobId)?.jobId}
+            onClose={() => { setGraphTaskId(null); document.getElementById(`research-graph-${activeTask.id}`)?.focus(); }} />
           : draft && !conversation.length ? <ConversationWelcome mode={workMode} onModeChange={setWorkMode} /> : <ConversationLog
             ref={conversationLogRef}
             research={activeTask?.mode === "research"}
