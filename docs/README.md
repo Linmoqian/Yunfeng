@@ -44,10 +44,11 @@
 
 ## 设计（design/）
 
+- [全天候个人 Agent 设计稿](design/2026-11-30-personal-agent.md)：值守、长程任务、自主探索、Agent 接口及验收提案。
 - [yunfeng-mobile-backend.md](./design/yunfeng-mobile-backend.md)：移动后端（配对 / RustDesk sidecar）设计
 - [yunfeng-mobile-roadmap.md](./design/yunfeng-mobile-roadmap.md)：移动端功能补齐计划
 - [yunfeng-mobile-taskboard-mobile.md](./design/yunfeng-mobile-taskboard-mobile.md)：任务看板移动端适配计划
-- [plugin-system.md](./design/plugin-system.md)、[ui-language.md](./design/ui-language.md)
+- [插件设计](design/plugin-system.md)、[早期工作台视觉与交互提案](design/ui-language.md)
 - [共享 UI](../packages/ui/README.md)、[设计变量](../packages/design-tokens/README.md)：桌面与移动共用组件、动效和品牌资源，CLI 共用语义色；桌面 [ThemeProvider](../app/desktop/src/theme/ThemeProvider.tsx)映射 Ant Design。
 
 ## 历史对话与迁移记录
