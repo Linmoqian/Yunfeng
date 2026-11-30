@@ -13,11 +13,14 @@ import shell from "./WorkspaceShell.module.css";
 import styles from "./UtilityPanels.module.css";
 import { isSharedComponent, openComponentWindow, sharingError } from "../services/componentSharing";
 import { SharedUtility } from "./SharedUtility";
+import { RESEARCH_MATERIAL_MIME } from "../research-tools/researchMaterials";
+import { usePaperDrop } from "../hooks/usePaperDrop";
 const TerminalPanel = lazy(() => import("./TerminalPanel").then((module) => ({ default: module.TerminalPanel })));
 
-export function WorkspaceWorkbench({ tasks, onOpen, onUtility, infoRef }: {
+export function WorkspaceWorkbench({ tasks, onOpen, onUtility, infoRef, onPaperMaterialDrop }: {
   tasks: TaskSummary[]; onOpen: (task: TaskSummary) => void; onUtility: (id: string, title: string) => void;
   infoRef: (node: HTMLDivElement | null) => void;
+  onPaperMaterialDrop?: (transfer: DataTransfer) => void | Promise<void>;
 }) {
   const [active, setActive] = useState("task");
   const [tools, setTools] = useState<string[]>(["resources", "writing"]);
@@ -26,6 +29,10 @@ export function WorkspaceWorkbench({ tasks, onOpen, onUtility, infoRef }: {
   const [shareError, setShareError] = useState("");
   const [terminalOpened, setTerminalOpened] = useState(false);
   const reduced = useReducedMotion();
+  const paperDrop = usePaperDrop(
+    (transfer) => Boolean(onPaperMaterialDrop) && transfer.types.includes(RESEARCH_MATERIAL_MIME),
+    (transfer) => { void onPaperMaterialDrop?.(transfer); },
+  );
   const tabDefinitions = [
     { id: "task", label: "任务", icon: ListTodo },
     { id: "files", label: "文件", icon: FolderOpen }, { id: "devices", label: "设备", icon: MonitorSmartphone },
@@ -53,7 +60,7 @@ export function WorkspaceWorkbench({ tasks, onOpen, onUtility, infoRef }: {
           const tool = WORKBENCH_TOOLS.find((item) => item.id === id);
           if (!tool) return null;
           const closed = collapsed.includes(id);
-          return <section className={styles.toolCard} key={id}>
+          return <section className={styles.toolCard} key={id} aria-label={tool.label} {...(id === "writing" ? paperDrop : {})}>
             <header className={styles.toolHeader}>
               <button type="button" className={shell.iconButton} aria-label={`${closed ? "展开" : "收起"}${tool.label}`} aria-expanded={!closed} onClick={() => setCollapsed((current) => closed ? current.filter((item) => item !== id) : [...current, id])}>{closed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}</button>
               <button type="button" className={styles.toolTitle} aria-label={`打开${tool.label}`} title={`打开${tool.label}`} onClick={() => onUtility(`tool-${id}`, tool.label)}><tool.icon size={15} /><span>{tool.label}</span></button>
