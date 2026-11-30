@@ -1,0 +1,208 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1486 1472" width="2972" height="2944" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">团队协作全程</title>
+  <desc id="svg-desc">节点 A 建队并生成邀请，节点 B 接受后加入，成员关系由成员的托管节点修改。</desc>
+  <rect id="background" x="0" y="0" width="1486" height="1472" fill="white" />
+  <ellipse cx="189.5" cy="251.5" rx="97.5" ry="97.5" id="node-owner" fill="#f3f4fb" stroke="#a3aad5" stroke-width="2" />
+  <rect x="434.5" y="179.5" width="248" height="144" rx="18" id="node-create" fill="#f0ebfc" stroke="#b4a1d7" stroke-width="2" />
+  <rect x="803.5" y="179.5" width="248" height="144" rx="18" id="node-members" fill="#f0ebfc" stroke="#b4a1d7" stroke-width="2" />
+  <rect x="1172.5" y="179.5" width="248" height="144" rx="18" id="node-invite" fill="#f0ebfc" stroke="#b4a1d7" stroke-width="2" />
+  <rect x="1172.5" y="449" width="248" height="144" rx="18" id="node-join" fill="#f0ebfc" stroke="#b4a1d7" stroke-width="2" />
+  <rect x="803.5" y="449" width="248" height="144" rx="18" id="node-exchange" fill="#f6effb" stroke="#c6a8d7" stroke-width="2" />
+  <rect x="434.5" y="449" width="248" height="144" rx="18" id="node-select" fill="#f6effb" stroke="#c6a8d7" stroke-width="2" />
+  <rect x="65.5" y="449" width="248" height="144" rx="18" id="node-edit" fill="#f0ebfc" stroke="#b4a1d7" stroke-width="2" />
+  <polygon points="189.5,693 323,808 189.5,923 56,808" id="node-validate" fill="#fff6e6" stroke="#d7b582" stroke-width="2" />
+  <rect x="434.5" y="736" width="248" height="144" rx="18" id="node-reject" fill="#fff0ef" stroke="#d0a19c" stroke-width="2" />
+  <rect x="1172.5" y="736" width="248" height="144" rx="18" id="node-invitationError" fill="#fff0ef" stroke="#d0a19c" stroke-width="2" />
+  <rect x="65.5" y="1057" width="248" height="144" rx="18" id="node-saved" fill="#f0ebfc" stroke="#b4a1d7" stroke-width="2" />
+  <ellipse cx="558.5" cy="1129" rx="106" ry="106" id="node-refresh" fill="#edf7f4" stroke="#91b9ae" stroke-width="2" />
+  <rect x="56" y="1277" width="1374" height="98" rx="14" id="notes-panel" fill="#f7f6fb" stroke="#e7e2f1" stroke-width="2" />
+  <ellipse cx="66" cy="1406" rx="10" ry="10" id="legend-shape-event" fill="#f3f4fb" stroke="#a3aad5" stroke-width="2" />
+  <polygon points="253,1396 263,1406 253,1416 243,1406" id="legend-shape-decision" fill="#fff6e6" stroke="#d7b582" stroke-width="2" />
+  <rect x="381" y="1396" width="20" height="20" rx="5" id="legend-shape-step" fill="#f0ebfc" stroke="#b4a1d7" stroke-width="2" />
+  <g id="edge-owner-create" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="295,251.5 426.5,251.5" />
+    <polyline points="416.9,256.87 426.5,251.5 416.9,246.13" />
+  </g>
+  <g id="edge-create-members" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="690.5,251.5 795.5,251.5" />
+    <polyline points="785.9,256.87 795.5,251.5 785.9,246.13" />
+  </g>
+  <g id="edge-members-invite" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="1059.5,251.5 1164.5,251.5" />
+    <polyline points="1154.9,256.87 1164.5,251.5 1154.9,246.13" />
+  </g>
+  <g id="edge-invite-join" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="1296.5,331.5 1296.5,441" />
+    <polyline points="1291.13,431.4 1296.5,441 1301.87,431.4" />
+  </g>
+  <g id="edge-join-exchange" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="1164.5,521 1059.5,521" />
+    <polyline points="1069.1,515.63 1059.5,521 1069.1,526.37" />
+  </g>
+  <g id="edge-join-invitationError" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="1296.5,601 1296.5,728" />
+    <polyline points="1291.13,718.4 1296.5,728 1301.87,718.4" />
+  </g>
+  <g id="edge-exchange-select" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="795.5,521 690.5,521" />
+    <polyline points="700.1,515.63 690.5,521 700.1,526.37" />
+  </g>
+  <g id="edge-select-edit" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="426.5,521 321.5,521" />
+    <polyline points="331.1,515.63 321.5,521 331.1,526.37" />
+  </g>
+  <g id="edge-edit-validate" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="189.5,601 189.5,685" />
+    <polyline points="184.13,675.4 189.5,685 194.87,675.4" />
+  </g>
+  <g id="edge-validate-reject" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="331,808 426.5,808" />
+    <polyline points="416.9,813.37 426.5,808 416.9,802.63" />
+  </g>
+  <g id="edge-validate-saved" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="189.5,931 189.5,1049" />
+    <polyline points="184.13,1039.4 189.5,1049 194.87,1039.4" />
+  </g>
+  <g id="edge-saved-refresh" fill="none" stroke="#5a8a83" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="321.5,1129 444.5,1129" />
+    <polyline points="434.9,1134.37 444.5,1129 434.9,1123.63" />
+  </g>
+  <text id="proposal" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="700" text-anchor="start">
+    <tspan x="56" y="37">YUNFENG  /  团队工作流</tspan>
+  </text>
+  <text id="title" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="38" font-weight="700" text-anchor="start">
+    <tspan x="56" y="81">团队协作全程</tspan>
+  </text>
+  <text id="subtitle" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" text-anchor="start">
+    <tspan x="56" y="121">节点 A 建队并生成邀请，节点 B 接受后加入，成员关系由成员的托管节点修改。</tspan>
+  </text>
+  <text id="heading-owner" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" text-anchor="middle">
+    <tspan x="189.5" y="240.4">团队管理者</tspan>
+  </text>
+  <text id="content-owner" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" text-anchor="middle">
+    <tspan x="189.5" y="273.84">工作区或节点脚本</tspan>
+  </text>
+  <text id="heading-create" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="558.5" y="228.1">新建团队</tspan>
+  </text>
+  <text id="content-create" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="558.5" y="264.82">节点 A 持久化团队</tspan>
+    <tspan x="558.5" y="287.86">建立宿主成员</tspan>
+  </text>
+  <text id="heading-members" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="927.5" y="227.6">添加成员</tspan>
+  </text>
+  <text id="content-members" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="927.5" y="264.82">人类、Agent、程序</tspan>
+    <tspan x="927.5" y="287.36">实体机器人</tspan>
+  </text>
+  <text id="heading-invite" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="1296.5" y="227.6">生成邀请</tspan>
+  </text>
+  <text id="content-invite" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="1296.5" y="264.82">节点 A 签发票据</tspan>
+    <tspan x="1296.5" y="287.86">十分钟有效</tspan>
+  </text>
+  <text id="heading-join" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="1296.5" y="497.1">受邀节点接受</tspan>
+  </text>
+  <text id="content-join" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="1296.5" y="534.32">节点 B 提交票据</tspan>
+    <tspan x="1296.5" y="557.86">节点 A 校验并接纳</tspan>
+  </text>
+  <text id="heading-exchange" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="927.5" y="497.1">交换团队状态</tspan>
+  </text>
+  <text id="content-exchange" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="927.5" y="534.32">已配对节点同步</tspan>
+    <tspan x="927.5" y="556.86">成员与组织关系</tspan>
+  </text>
+  <text id="heading-select" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="558.5" y="497.1">选择成员</tspan>
+  </text>
+  <text id="content-select" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="558.5" y="533.82">从成员卡进入</tspan>
+    <tspan x="558.5" y="557.86">编辑直属上级</tspan>
+  </text>
+  <text id="heading-edit" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="189.5" y="497.6">调整成员关系</tspan>
+  </text>
+  <text id="content-edit" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="189.5" y="534.32">托管节点设置直属上级</tspan>
+    <tspan x="189.5" y="557.36">解除后成为独立成员</tspan>
+  </text>
+  <text id="heading-validate" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" text-anchor="middle">
+    <tspan x="189.5" y="787.94">关系有效？</tspan>
+  </text>
+  <text id="content-validate" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" text-anchor="middle">
+    <tspan x="189.5" y="819.6">宿主和同队校验</tspan>
+    <tspan x="189.5" y="839.58">拒绝自指与循环</tspan>
+  </text>
+  <text id="heading-reject" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="558.5" y="784.6">拒绝变更</tspan>
+  </text>
+  <text id="content-reject" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="558.5" y="821.32">保留原有关系</tspan>
+    <tspan x="558.5" y="843.86">返回失败原因</tspan>
+  </text>
+  <text id="heading-invitationError" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="1296.5" y="784.1">邀请未受理</tspan>
+  </text>
+  <text id="content-invitationError" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="1296.5" y="821.32">返回过期或接受失败</tspan>
+    <tspan x="1296.5" y="844.36">邀请方侧团队保留</tspan>
+  </text>
+  <text id="heading-saved" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="189.5" y="1105.1">保存并同步</tspan>
+  </text>
+  <text id="content-saved" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="189.5" y="1142.32">SQLite 提交新关系</tspan>
+    <tspan x="189.5" y="1165.36">节点交换更新</tspan>
+  </text>
+  <text id="heading-refresh" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" text-anchor="middle">
+    <tspan x="558.5" y="1118.4">查看团队快照</tspan>
+  </text>
+  <text id="content-refresh" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" text-anchor="middle">
+    <tspan x="558.5" y="1151.34">核对成员与直属上级</tspan>
+  </text>
+  <text id="label-3" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">
+    <tspan x="1309.5" y="387.75">转交票据</tspan>
+  </text>
+  <text id="label-4" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="middle">
+    <tspan x="1112" y="504.5">成功</tspan>
+  </text>
+  <text id="label-5" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">
+    <tspan x="1309.5" y="666">失败</tspan>
+  </text>
+  <text id="label-9" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="middle">
+    <tspan x="378.75" y="792">无效</tspan>
+  </text>
+  <text id="label-10" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">
+    <tspan x="202.5" y="992">有效</tspan>
+  </text>
+  <text id="note-heading-0" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="700" text-anchor="start">
+    <tspan x="79" y="1310">模拟</tspan>
+  </text>
+  <text id="note-0" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" text-anchor="start">
+    <tspan x="140" y="1311">脚本启动多个独立的 Rust 节点，为四类测试成员使用临时 SQLite。</tspan>
+  </text>
+  <text id="note-heading-1" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="700" text-anchor="start">
+    <tspan x="79" y="1341.5">界面</tspan>
+  </text>
+  <text id="note-1" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" text-anchor="start">
+    <tspan x="140" y="1342.5">团队工作区展示状态，Rust 节点校验邀请、托管权限和组织关系。</tspan>
+  </text>
+  <text id="legend-text-event" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">
+    <tspan x="85" y="1409">入口、事件或结束</tspan>
+  </text>
+  <text id="legend-text-decision" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">
+    <tspan x="272" y="1408.5">判断与分流</tspan>
+  </text>
+  <text id="legend-text-step" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">
+    <tspan x="410" y="1408.5">模块或处理步骤</tspan>
+  </text>
+  <text id="evidence" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">
+    <tspan x="56" y="1440">依据  /  团队节点契约与桌面协作接口</tspan>
+  </text>
+</svg>
