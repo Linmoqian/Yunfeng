@@ -1,0 +1,122 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 972" width="2120" height="1944" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">科研关系图谱</title>
+  <desc id="svg-desc">示例  ·  按目标归属从左向右阅读，相关分支上下分组</desc>
+  <rect id="background" x="0" y="0" width="1060" height="972" fill="white" />
+  <ellipse cx="180" cy="440" rx="97.5" ry="97.5" id="node-mission" fill="#f3f4fb" stroke="#a3aad5" stroke-width="2" />
+  <rect x="406" y="226" width="248" height="104" rx="18" id="node-size" fill="#f6effb" stroke="#c6a8d7" stroke-width="2" />
+  <rect x="756" y="145" width="248" height="104" rx="18" id="node-size-explore" fill="#f0ebfc" stroke="#b4a1d7" stroke-width="2" />
+  <polygon points="780.5,162 789,170.5 780.5,179 772,170.5" id="badge-size-explore" fill="#ffffff" stroke="#b4a1d7" stroke-width="2" />
+  <rect x="756" y="307" width="248" height="104" rx="18" id="node-size-run" fill="#edf7f4" stroke="#91b9ae" stroke-width="2" />
+  <rect x="406" y="550" width="248" height="104" rx="18" id="node-integrity" fill="#f6effb" stroke="#c6a8d7" stroke-width="2" />
+  <rect x="756" y="469" width="248" height="104" rx="18" id="node-integrity-explore" fill="#f0ebfc" stroke="#b4a1d7" stroke-width="2" />
+  <polygon points="780.5,486 789,494.5 780.5,503 772,494.5" id="badge-integrity-explore" fill="#ffffff" stroke="#b4a1d7" stroke-width="2" />
+  <rect x="756" y="631" width="248" height="104" rx="18" id="node-integrity-run" fill="#edf7f4" stroke="#91b9ae" stroke-width="2" />
+  <rect x="56" y="777" width="948" height="98" rx="14" id="notes-panel" fill="#f7f6fb" stroke="#e7e2f1" stroke-width="2" />
+  <ellipse cx="66" cy="906" rx="10" ry="10" id="legend-shape-mission" fill="#f3f4fb" stroke="#a3aad5" stroke-width="2" />
+  <rect x="178" y="896" width="20" height="20" rx="5" id="legend-shape-group" fill="#f6effb" stroke="#c6a8d7" stroke-width="2" />
+  <polygon points="310,896 320,906 310,916 300,906" id="legend-shape-explore" fill="#f0ebfc" stroke="#b4a1d7" stroke-width="2" />
+  <rect x="422" y="896" width="20" height="20" rx="5" id="legend-shape-experiment" fill="#edf7f4" stroke="#91b9ae" stroke-width="2" />
+  <g id="edge-mission-size" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="285.5,440 341.75,440 341.75,278 398,278" />
+    <polyline points="388.4,283.37 398,278 388.4,272.63" />
+  </g>
+  <g id="edge-mission-integrity" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="285.5,440 341.75,440 341.75,602 398,602" />
+    <polyline points="388.4,607.37 398,602 388.4,596.63" />
+  </g>
+  <g id="edge-size-size-explore" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="662,278 705,278 705,197 748,197" />
+    <polyline points="738.4,202.37 748,197 738.4,191.63" />
+  </g>
+  <g id="edge-size-size-run" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="662,278 705,278 705,359 748,359" />
+    <polyline points="738.4,364.37 748,359 738.4,353.63" />
+  </g>
+  <g id="edge-integrity-integrity-explore" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="662,602 705,602 705,521 748,521" />
+    <polyline points="738.4,526.37 748,521 738.4,515.63" />
+  </g>
+  <g id="edge-integrity-integrity-run" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="662,602 705,602 705,683 748,683" />
+    <polyline points="738.4,688.37 748,683 738.4,677.63" />
+  </g>
+  <text id="proposal" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="700" text-anchor="start">
+    <tspan x="56" y="37">YUNFENG  /  科研模式</tspan>
+  </text>
+  <text id="title" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="38" font-weight="700" text-anchor="start">
+    <tspan x="56" y="80.5">科研关系图谱</tspan>
+  </text>
+  <text id="subtitle" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" text-anchor="start">
+    <tspan x="56" y="121">示例  ·  按目标归属从左向右阅读，相关分支上下分组</tspan>
+  </text>
+  <text id="heading-mission" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" text-anchor="middle">
+    <tspan x="180" y="428.9">研究目标</tspan>
+  </text>
+  <text id="content-mission" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" text-anchor="middle">
+    <tspan x="180" y="463.84">文件压缩方案对比</tspan>
+  </text>
+  <text id="heading-size" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="530" y="265.62">体积评估</tspan>
+  </text>
+  <text id="content-size" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="530" y="303.34">比较不同压缩策略</tspan>
+  </text>
+  <text id="heading-size-explore" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="880" y="184.62">筛选压缩算法</tspan>
+  </text>
+  <text id="content-size-explore" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="880" y="221.84">探索候选参数</tspan>
+  </text>
+  <text id="heading-size-run" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="880" y="346.62">比较压缩体积</tspan>
+  </text>
+  <text id="content-size-run" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="880" y="384.34">记录压缩前后大小</tspan>
+  </text>
+  <text id="heading-integrity" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="530" y="589.62">一致性评估</tspan>
+  </text>
+  <text id="content-integrity" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="530" y="626.34">核对还原后的内容</tspan>
+  </text>
+  <text id="heading-integrity-explore" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="880" y="508.62">制定解压校验</tspan>
+  </text>
+  <text id="content-integrity-explore" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="880" y="545.84">探索候选检验方法</tspan>
+  </text>
+  <text id="heading-integrity-run" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="880" y="671.12">核对文件指纹</tspan>
+  </text>
+  <text id="content-integrity-run" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="880" y="708.34">比较原文件与还原文件</tspan>
+  </text>
+  <text id="note-heading-0" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="700" text-anchor="start">
+    <tspan x="79" y="810.5">父子关系</tspan>
+  </text>
+  <text id="note-0" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" text-anchor="start">
+    <tspan x="177" y="810.5">箭头表示后端记录的目标归属，分支内各节点按实际父关系排列。</tspan>
+  </text>
+  <text id="note-heading-1" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="700" text-anchor="start">
+    <tspan x="79" y="842">探索节点</tspan>
+  </text>
+  <text id="note-1" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" text-anchor="start">
+    <tspan x="177" y="842.5">菱形用于辨认探索任务，位置与其兄弟节点的执行顺序无关。</tspan>
+  </text>
+  <text id="legend-text-mission" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">
+    <tspan x="85" y="909">研究目标</tspan>
+  </text>
+  <text id="legend-text-group" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">
+    <tspan x="207" y="908.5">目标分组</tspan>
+  </text>
+  <text id="legend-text-explore" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">
+    <tspan x="329" y="909">探索标记</tspan>
+  </text>
+  <text id="legend-text-experiment" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">
+    <tspan x="451" y="908.5">实验任务</tspan>
+  </text>
+  <text id="evidence" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">
+    <tspan x="56" y="940">依据  /  Yunfeng 科研决策快照中的 parent 关系</tspan>
+  </text>
+</svg>
