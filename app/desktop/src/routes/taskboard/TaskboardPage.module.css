@@ -1,35 +1,353 @@
-.backButton {
-  position: fixed;
-  z-index: 130;
-  top: 14px;
-  left: 244px;
-  display: inline-flex;
-  align-items: center;
+/* 按任务看板实际可用空间布置页头、工具栏和议题列。
+ * Created on 2026-11-30
+ * @author: https://github.com/Linmoqian
+ */
+.root:global(.taskboard-route) {
+  container: taskboard-frame / inline-size;
+  min-width: 0;
+  min-height: 0;
+}
+
+.root:global(.taskboard-route) :global(.app-shell) {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+.root:global(.taskboard-route) :global(.app-shell > .workspace) {
+  height: 100%;
+  min-height: 0;
+}
+
+.root:global(.taskboard-route) :global(.workspace-header) {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 50px;
+  gap: 8px;
+  padding: 7px clamp(10px, 2cqi, 20px);
+  padding-inline-start: calc(clamp(10px, 2cqi, 20px) + var(--codex-titlebar-left-inset, 0px));
+}
+
+.root:global(.taskboard-route) :global(.workspace-drag-region) {
+  min-width: 0;
+}
+
+.root:global(.taskboard-route) :global(.workspace-kicker) {
+  gap: 4px;
+}
+
+.root:global(.taskboard-route) :global(.detail-back-button.board-workspace-back) {
+  flex: none;
+  margin: 0;
+}
+
+.root:global(.taskboard-route) :global(.header-project-button) {
+  max-width: 100%;
+  height: 34px;
+  margin: 0;
+  padding-inline: 7px;
+}
+
+.root:global(.taskboard-route) :global(.header-project-button .project-name) {
+  min-width: 0;
+  max-width: min(44cqi, 420px);
+}
+
+.root:global(.taskboard-route) :global(.header-actions) {
   gap: 6px;
+}
+
+.root:global(.taskboard-route) :global(.board-connection) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.root:global(.taskboard-route) :global(.board-theme-toggle) {
+  flex: none;
+  width: 34px;
+  height: 34px;
+}
+
+.root:global(.taskboard-route) :global(.header-create-button) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: auto;
   min-height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--yf-border-default);
-  border-radius: var(--yf-radius-pill);
-  background: color-mix(in srgb, var(--yf-bg-elevated) 92%, transparent);
-  box-shadow: var(--yf-shadow-sm);
-  color: var(--yf-text-secondary);
-  cursor: pointer;
-  font: inherit;
+  gap: 5px;
+  padding-inline: 9px;
+  border-color: var(--yf-brand-primary);
+  background: var(--yf-brand-primary);
+  color: var(--yf-brand-on-primary);
+  font-size: 12px;
+  white-space: nowrap;
 }
 
-.backButton:hover {
-  border-color: color-mix(in srgb, var(--yf-brand-primary) 45%, var(--yf-border-default));
-  background: color-mix(in srgb, var(--yf-brand-primary) 6%, var(--yf-bg-elevated));
-  color: var(--yf-brand-primary);
+.root:global(.taskboard-route) :global(.header-create-button:hover) {
+  border-color: var(--yf-brand-hover);
+  background: var(--yf-brand-hover);
+  color: var(--yf-brand-on-primary);
 }
 
-@media (max-width: 840px) {
-  .backButton {
-    top: 6px;
-    left: 10px;
+.root:global(.taskboard-route) :global(.header-create-button > img) {
+  width: 14px;
+  height: 14px;
+  filter: brightness(0) invert(1);
+}
+
+.root:global(.taskboard-route) :global(.task-editor-tools) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.root:global(.taskboard-route) :global(.board-toolbar) {
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 48px;
+  gap: 7px 12px;
+  padding: 7px clamp(10px, 2cqi, 20px);
+  overflow: visible;
+}
+
+.root:global(.taskboard-route) :global(.board-toolbar .view-tabs) {
+  flex-wrap: wrap;
+  height: auto;
+  max-width: 100%;
+  gap: 2px;
+  padding: 2px;
+  overflow: visible;
+}
+
+.root:global(.taskboard-route) :global(.board-toolbar .view-tab) {
+  width: auto;
+  padding-inline: 10px;
+}
+
+.root:global(.taskboard-route) :global(.board-toolbar .view-tab:focus-visible) {
+  outline: 2px solid var(--yf-brand-primary);
+  outline-offset: -2px;
+}
+
+.root:global(.taskboard-route) :global(.toolbar-tools) {
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 4px;
+}
+
+.root:global(.taskboard-route) :global(.toolbar-tools .search-field),
+.root:global(.taskboard-route) :global(.toolbar-tools .search-field:is(:focus-within, .has-value)) {
+  width: min(180px, 36cqi);
+  border-color: var(--yf-border-divider);
+  background: var(--yf-bg-canvas);
+}
+
+.root:global(.taskboard-route) :global(.toolbar-tools .search-field input) {
+  min-width: 0;
+  opacity: 1;
+}
+
+.root:global(.taskboard-route) :global(.workspace > .issue-board-layout) {
+  display: flex;
+  flex: 1 1 auto;
+  padding: 14px clamp(10px, 2cqi, 20px) 16px;
+  gap: 12px;
+}
+
+.root:global(.taskboard-route) :global(.board-scroll) {
+  container: taskboard-columns / inline-size;
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: none;
+}
+
+.root:global(.taskboard-route) :global(.board),
+.root:global(.taskboard-route) :global(.loading-board) {
+  display: grid;
+  grid-template-columns: repeat(var(--main-column-count, 4), minmax(0, 1fr));
+  width: 100%;
+  min-width: 0;
+  gap: 12px;
+}
+
+.root:global(.taskboard-route) :global(.loading-board) {
+  min-height: 0;
+  padding: 0;
+  scroll-snap-type: none;
+}
+
+.root:global(.taskboard-route) :global(.board-column) {
+  min-width: 0;
+  scroll-snap-align: none;
+}
+
+.root:global(.taskboard-route) :global(.column-header) {
+  flex-basis: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding-inline: 10px;
+}
+
+.root:global(.taskboard-route) :global(.column-list) {
+  gap: 8px;
+  padding: 8px;
+}
+
+.root:global(.taskboard-route) :global(.column-empty) {
+  flex: 0 0 auto;
+  min-height: 66px;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+}
+
+.root:global(.taskboard-route) :global(.task-card-main) {
+  min-width: 0;
+  min-height: 0;
+  gap: 7px;
+  padding: 11px;
+}
+
+.root:global(.taskboard-route) :global(.task-card-main .card-topline) {
+  height: auto;
+  min-height: 0;
+  gap: 6px;
+}
+
+.root:global(.taskboard-route) :global(.task-card-main .card-topline h3) {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.root:global(.taskboard-route) :global(.task-card-main .task-card-complete) {
+  display: inline-flex;
+  flex: none;
+  width: auto;
+  min-height: 22px;
+  margin: 0;
+}
+
+.root:global(.taskboard-route) :global(.other-tasks-panel) {
+  inset: 0 0 0 auto;
+  width: min(340px, 100%);
+  min-width: 0;
+  border: 1px solid var(--yf-border-divider);
+  border-radius: var(--yf-radius-lg) 0 0 var(--yf-radius-lg);
+  background: var(--yf-bg-elevated);
+  box-shadow: var(--yf-shadow-lg);
+  transform: translateX(100%);
+}
+
+.root:global(.taskboard-route) :global(.other-tasks-panel.is-open) {
+  transform: translateX(0);
+}
+
+@container taskboard-frame (width >= 1290px) {
+  .root:global(.taskboard-route) :global(.has-other-tasks > .other-tasks-panel) {
+    position: relative;
+    inset: auto;
+    flex: 0 0 min(320px, 24cqi);
+    width: min(320px, 24cqi);
+    border-radius: var(--yf-radius-lg);
+    box-shadow: none;
+  }
+}
+
+/* 窄列按可用宽度换行，合用同一个纵向滚动区。 */
+@container taskboard-columns (width < 920px) {
+  .root:global(.taskboard-route) :global(.board) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    height: auto;
   }
 
-  .backButton span {
+  .root:global(.taskboard-route) :global(.board-column) {
+    height: auto;
+  }
+
+  .root:global(.taskboard-route) :global(.column-list) {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+}
+
+@container taskboard-columns (width < 480px) {
+  .root:global(.taskboard-route) :global(.board) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container taskboard-frame (width < 960px) {
+  .root:global(.taskboard-route) :global(.loading-board) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .root:global(.taskboard-route) :global(.issue-detail-layout) {
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 260px);
+    gap: 24px;
+    padding: 24px 20px 48px;
+  }
+}
+
+@container taskboard-frame (width < 740px) {
+  .root:global(.taskboard-route) :global(.issue-detail-layout) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px 12px 36px;
+  }
+
+  .root:global(.taskboard-route) :global(.issue-properties) {
+    position: static;
+    order: -1;
+    width: 100%;
+    margin: 0;
+  }
+}
+
+@container taskboard-frame (width < 580px) {
+  .root:global(.taskboard-route) :global(.project-automation-trigger) {
+    justify-content: center;
+    width: 34px;
+    padding: 0;
+  }
+
+  .root:global(.taskboard-route) :global(.project-automation-trigger > span) {
     display: none;
+  }
+
+  .root:global(.taskboard-route) :global(.toolbar-tools) {
+    width: 100%;
+    margin: 0;
+  }
+
+  .root:global(.taskboard-route) :global(.toolbar-tools .search-field) {
+    flex: 1 1 100px;
+  }
+}
+
+@container taskboard-frame (width < 500px) {
+  .root:global(.taskboard-route) :global(.loading-board) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (pointer: coarse) {
+  .root:global(.taskboard-route) :global(.header-create-button),
+  .root:global(.taskboard-route) :global(.board-toolbar :is(.view-tab, .search-field, .task-filter-trigger, .other-tasks-trigger)) {
+    min-height: 44px;
   }
 }

@@ -1,3 +1,7 @@
+/* 任务卡片的标题、状态信息和操作。
+ * Created on 2026-11-30
+ * @author: https://github.com/Linmoqian
+ */
 import { useState } from "react";
 import { attachmentContentUrl } from "../api";
 import {
@@ -335,6 +339,7 @@ export function TaskCard({
   const showsProperties = !processingCard
     && (hasProperties || showsInlineParticipants || showsConversation);
   const propertyDisabled = savingProperty !== null;
+  const cardTitle = <h3 id={`task-${task.id}-title`}>{task.title}</h3>;
 
   function updateProperty(changes: Partial<TaskDraft>, property: NonNullable<typeof savingProperty>) {
     setSavingProperty(property);
@@ -372,9 +377,11 @@ export function TaskCard({
       />
 
       <div className="card-topline">
-        <span className="card-reference">
-          <span className="task-identifier">ID: {task.identifier}</span>
-        </span>
+        {variant === "main" ? cardTitle : (
+          <span className="card-reference">
+            <span className="task-identifier">{task.identifier}</span>
+          </span>
+        )}
         {presentation.unread && <span className="task-unread-dot" aria-label="有未读更新" />}
         {task.status === "in_review" && onComplete && (
           <button
@@ -405,7 +412,7 @@ export function TaskCard({
         )}
       </div>
 
-      <h3 id={`task-${task.id}-title`}>{task.title}</h3>
+      {variant === "sidebar" && cardTitle}
 
       {image && (
         <TaskCardMedia key={image} src={image} />
