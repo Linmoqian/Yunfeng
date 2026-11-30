@@ -2,6 +2,7 @@
  * Created on 2026-10-18
  * @author: https://github.com/Linmoqian
  */
+import type { MemoryService } from "../plugins/memory/service.js";
 import type { TaskState } from "../task/types.js";
 import { observeProject, readProjectFiles } from "./project.js";
 import type { State } from "./types.js";
@@ -32,13 +33,21 @@ export function observedPaths(task: TaskState): string[] {
     "README.md", "package.json",
   ])].slice(0, 8);
 }
-export async function buildContext(task: TaskState, memory: unknown[]): Promise<State> {
+export async function buildContext(task: TaskState, memory: MemoryService): Promise<State> {
   const checkpoint = task.autonomy!;
   const triggers = checkpoint.trigger?.signals ?? [];
   const result = checkpoint.result ?? checkpoint.lastResult;
-  const state = await observeProject(task.cwd, observedPaths(task), memory, [...triggers, ...(result ? [result] : [])]);
+  // 旧版 confirmed 未记录确认来源，人工确认和使用次数晋升的条目均留在人工查阅入口。
+  const eligibleMemory = memory.list({ confidence: "confirmed", projectKey: task.cwd }).filter((item) =>
+    item.source === "user_explicit" && (
+      (item.scope === "project" && item.projectKey === task.cwd)
+      || (item.scope === "global" && item.kind === "preference" && item.projectKey === undefined)
+    ),
+  );
+  eligibleMemory.sort((left, right) => Number(right.scope === "project") - Number(left.scope === "project"));
+  const state = await observeProject(task.cwd, observedPaths(task), eligibleMemory.slice(0, 8), [...triggers, ...(result ? [result] : [])]);
   state.facts.push({ key: "task.status", value: task.status, timestamp: new Date().toISOString(), source: "TaskStore" });
-  state.constraints.push("Hook 是变更通知；动作价值由 Decision Layer 判断，未知状态须重新观察");
+  state.constraints.push("Hook 通知触发事实回读，动作价值由决策层判断，未知状态须重新观察", "记忆用于参考，执行以当前权限和任务事实为准，结果以实测验收为准");
   return state;
 }
 /** 通知去重之后再次核对事实，事件排队期间已观察过的内容不触发模型。 */
