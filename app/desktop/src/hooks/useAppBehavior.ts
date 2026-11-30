@@ -1,5 +1,7 @@
-// 全局应用行为：隐藏视觉滚动条（保留滚轮/触控板/键盘滚动）、
-// 禁用浏览器默认右键菜单（桌面应用常用自定义菜单，本项目为 Web 亦保持一致）。
+/* 保留应用的菜单、滚动和受控文件拖放行为。
+ * Created on 2026-11-30
+ * @author: https://github.com/Linmoqian
+ */
 
 import { useEffect } from "react";
 
@@ -9,6 +11,21 @@ export function useAppBehavior(): void {
     const preventContextMenu = (event: MouseEvent) => event.preventDefault();
     window.addEventListener("contextmenu", preventContextMenu);
     return () => window.removeEventListener("contextmenu", preventContextMenu);
+  }, []);
+
+  useEffect(() => {
+    // WebView2 交还文件拖放后，只有组件的有效投放区能接收文件。
+    const keepWorkspace = (event: DragEvent) => {
+      if (event.defaultPrevented || !event.dataTransfer?.types.includes("Files")) return;
+      event.preventDefault();
+      if (event.type === "dragover") event.dataTransfer.dropEffect = "none";
+    };
+    window.addEventListener("dragover", keepWorkspace);
+    window.addEventListener("drop", keepWorkspace);
+    return () => {
+      window.removeEventListener("dragover", keepWorkspace);
+      window.removeEventListener("drop", keepWorkspace);
+    };
   }, []);
 
   useEffect(() => {

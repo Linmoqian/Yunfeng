@@ -23,7 +23,7 @@ export function PaperSourcePane({ source, trigger, onClose }: {
   const filename = asset?.name ?? `${selectedTitle}.pdf`;
   const storedUrl = assetId ? paper.materials.urls[assetId] : undefined;
   const downloadUrl = storedUrl?.startsWith("data:application/pdf;base64,") ? storedUrl : undefined;
-  const [showCitation, setShowCitation] = useState(false);
+  const [view, setView] = useState<"pdf" | "citation" | "converted">("pdf");
   const closeButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -42,18 +42,20 @@ export function PaperSourcePane({ source, trigger, onClose }: {
     if (event.key === "Escape" && !event.defaultPrevented) { event.stopPropagation(); close(); }
   }}>
     <header className={styles.sourceBar}>
-      <span className={styles.sourceTab} title={assetId ? filename : selectedTitle}>{assetId && !showCitation ? filename : selectedTitle}</span>
+      <span className={styles.sourceTab} title={assetId ? filename : selectedTitle}>{assetId && view === "pdf" ? filename : selectedTitle}</span>
       {assetId && <Dropdown trigger={["click"]} menu={{ items: [
-        { key: "citation", label: showCitation ? "返回 PDF 原文" : "查看引用记录", onClick: () => setShowCitation((current) => !current) },
+        ...(view !== "pdf" ? [{ key: "original", label: "返回 PDF 原文", onClick: () => setView("pdf") }] : []),
+        ...(view !== "citation" ? [{ key: "citation", label: "查看引用记录", onClick: () => setView("citation") }] : []),
+        ...(selectedReference?.text && view !== "converted" ? [{ key: "converted", label: "查看转换全文", onClick: () => setView("converted") }] : []),
         { key: "pdf", disabled: !downloadUrl, label: downloadUrl ? <a href={downloadUrl} download={filename}>下载 PDF 原件</a> : "下载 PDF 原件" },
       ] }}><Button type="text" size="small" icon={<Ellipsis size={16} />} aria-label="来源更多操作" /></Dropdown>}
       <Button ref={closeButton} type="text" size="small" icon={<X size={15} />} aria-label="关闭来源审阅" onClick={close} />
     </header>
-    {assetId && <div className={styles.sourcePdf} hidden={showCitation}><ReferencePdf id={assetId} title={selectedTitle} page={evidencePage} /></div>}
-    {(!assetId || showCitation) && <div className={styles.sourceText}>
-      {selectedReference?.citation && <p>{selectedReference.citation}</p>}
-      {selectedReference?.url && /^https?:\/\//i.test(selectedReference.url) && <p><a href={selectedReference.url} target="_blank" rel="noopener noreferrer">打开文献链接</a></p>}
-      <pre>{(showCitation ? selectedReference?.notes : selectedReference?.text || selectedReference?.notes) || selectedFile?.content || "没有可显示的笔记或全文。"}</pre>
+    {assetId && <div className={styles.sourcePdf} hidden={view !== "pdf"}><ReferencePdf id={assetId} title={selectedTitle} page={evidencePage} /></div>}
+    {(!assetId || view !== "pdf") && <div className={styles.sourceText}>
+      {view !== "converted" && selectedReference?.citation && <p>{selectedReference.citation}</p>}
+      {view !== "converted" && selectedReference?.url && /^https?:\/\//i.test(selectedReference.url) && <p><a href={selectedReference.url} target="_blank" rel="noopener noreferrer">打开文献链接</a></p>}
+      <pre>{(view === "citation" ? selectedReference?.notes : selectedReference?.text || selectedReference?.notes) || selectedFile?.content || "没有可显示的笔记或全文。"}</pre>
     </div>}
   </section>;
 }

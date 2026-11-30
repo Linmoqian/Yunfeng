@@ -49,4 +49,68 @@
 .sourcePdf p { padding-inline: 12px; }
 .sourceText { padding: 12px; overflow: auto; }
 .sourceText pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.materials { flex: 1; gap: 8px; padding: 11px 12px; }
+.materials > * { flex-shrink: 0; }
+.materialToolbar { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.materialDrop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 6px 4px;
+  color: var(--yf-text-secondary);
+  background: transparent;
+  border: 1px dashed var(--yf-border-default);
+  border-radius: var(--yf-radius-sm);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 140ms, border-color 140ms, color 140ms;
+}
+.materialDrop:not(:disabled):hover, .materials[data-drag-over] > .materialDrop {
+  background: color-mix(in srgb, var(--yf-brand-primary) 8%, var(--yf-bg-canvas));
+  border-color: var(--yf-brand-primary);
+  color: var(--yf-text-primary);
+}
+.materialDrop:disabled { cursor: default; opacity: .65; }
+.materialCard {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  gap: 4px;
+  padding: 4px 5px;
+  border: 1px solid var(--yf-border-divider);
+  border-radius: var(--yf-radius-sm);
+  background: var(--yf-bg-canvas);
+  transition: border-color 140ms;
+}
+.materialCard:hover, .materialCard:focus-within { border-color: var(--yf-border-default); }
+.materialThumb {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: 0 0 40px;
+  height: 36px;
+  width: 40px;
+  border-radius: var(--yf-radius-xs);
+  color: var(--yf-brand-primary);
+  background: var(--yf-bg-secondary);
+}
+.materialThumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.materialThumb span { display: grid; place-items: center; width: 100%; height: 100%; }
+.materialCopy { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; text-align: start; }
+.materialCopy :is(strong, small) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.materialCopy strong { font-size: 12px; line-height: 1.45; font-weight: 600; }
+.materialCopy small { color: var(--yf-text-secondary); font-size: 11px; line-height: 1.3; }
+.figurePreview { display: flex; align-items: center; min-width: 0; gap: 6px; flex: 1; padding: 0; border: 0; border-radius: var(--yf-radius-xs); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.figurePreview:focus-visible, .materialDrop:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: 1px; }
+.figureViewer { display: grid; place-items: center; margin-block: 8px; padding: 8px; background: var(--yf-bg-secondary); border-radius: var(--yf-radius-sm); }
+.figureViewer img { display: block; max-width: 100%; max-height: min(60vh, 560px); object-fit: contain; }
+.figureMeta { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; }
+.figureMeta > small { width: 100%; color: var(--yf-text-secondary); }
+.figureCaption { display: flex; flex: 1; min-width: 120px; flex-direction: column; gap: 4px; }
+.materialSuggestions { display: flex; flex-direction: column; gap: 5px; }
+.materialSuggestions h3 { margin: 2px 0 1px; font-size: 12px; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .materialDrop, .materialCard { transition: none; } }
 @container (max-width: 380px) { .canvas { padding: 14px; } .actions { width: 100%; } }

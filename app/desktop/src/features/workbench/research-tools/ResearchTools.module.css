@@ -1,21 +1,78 @@
 /* 研究工具的共享三栏样式。
- * Created on 2026-10-14
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 .writingEditor { min-height: 360px; height: 100%; font-size: 14px; }
-.center { display: flex; flex-direction: column; gap: 16px; padding: 24px; height: 100%; box-sizing: border-box; overflow: auto; min-width: 0; color: var(--yf-text-primary); }
+.center { display: flex; flex-direction: column; gap: 12px; padding: 24px clamp(12px, 2vw, 28px); height: 100%; box-sizing: border-box; overflow: auto; min-width: 0; color: var(--yf-text-primary); }
 .center[data-focus] { position: fixed; inset: 44px 12px 12px; z-index: 30; background: var(--yf-bg-canvas); border-radius: var(--yf-radius-lg); }
-.header, .bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.header, .bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .header { justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid var(--yf-border-divider); }
 .identity { display: flex; align-items: center; flex: 1; gap: 8px; min-width: min(100%, 260px); }
 .identity strong { white-space: nowrap; flex-shrink: 0; }
 .identity input { max-width: 480px; min-width: 0; flex: 1; }
 .canvas { flex: 1 0 360px; min-width: 0; border: 0; border-radius: var(--yf-radius-lg); overflow: hidden; }
-.reading { padding: 24px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.center > :is(.header, .bar, .canvas, .status, .viewBar) { width: min(100%, 760px); margin-inline: auto; }
+.reading { padding: clamp(12px, 2.4vw, 24px); white-space: pre-wrap; overflow-wrap: anywhere; }
 .status { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--yf-text-secondary); font-size: 12px; }
 .sidebar { display: flex; flex-direction: column; gap: 12px; padding: 16px; min-width: 0; overflow: auto; }
+.referencePane { flex: 1; gap: 9px; padding: 11px 12px; }
+.referenceList { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.referencePane > .referenceList { flex: 1; }
+.referenceList > * { flex-shrink: 0; }
+.referenceSearch { display: flex; align-items: center; gap: 4px; }
+.referenceSearch > :first-child { min-width: 0; }
+.referenceOrder { align-self: flex-end; max-width: 100%; }
+.dropInput {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 6px;
+  color: var(--yf-text-secondary);
+  background: transparent;
+  border: 1px dashed var(--yf-border-default);
+  border-radius: var(--yf-radius-sm);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 140ms, border-color 140ms, color 140ms;
+}
+.dropInput:not(:disabled):hover, .referenceList[data-drag-over] > .dropInput {
+  background: color-mix(in srgb, var(--yf-brand-primary) 8%, var(--yf-bg-canvas));
+  border-color: var(--yf-brand-primary);
+  color: var(--yf-text-primary);
+}
+.dropInput:disabled { cursor: default; opacity: .65; }
+.dropInput:focus-visible, .cardText:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: 1px; }
+.compactCard {
+  display: flex;
+  align-items: center;
+  min-height: 43px;
+  gap: 5px;
+  padding: 4px 5px;
+  min-width: 0;
+  border: 1px solid var(--yf-border-divider);
+  border-radius: var(--yf-radius-sm);
+  background: var(--yf-bg-canvas);
+  transition: border-color 140ms;
+}
+.compactCard:hover, .compactCard:focus-within { border-color: var(--yf-border-default); }
+.cardGlyph { flex: none; color: var(--yf-brand-primary); }
+.cardText, .cardCopy { display: flex; flex: 1; align-items: flex-start; flex-direction: column; min-width: 0; gap: 1px; text-align: start; }
+.cardText { padding: 1px 0; color: inherit; border: 0; background: transparent; font: inherit; cursor: pointer; border-radius: var(--yf-radius-xs); }
+.cardText :is(strong, small), .cardCopy :is(strong, small) { display: block; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cardText strong, .cardCopy strong { font-size: 12px; line-height: 1.45; font-weight: 600; }
+.cardText small, .cardCopy small { font-size: 11px; color: var(--yf-text-secondary); line-height: 1.3; }
+.compactCard > button:not(.cardText), .compactCard > span > button { flex: none; }
+.listHeading { margin: 5px 0 1px; font-size: 12px; font-weight: 600; color: var(--yf-text-primary); }
+.referenceForm { display: flex; flex-direction: column; gap: 12px; }
+.importAlert { color: var(--yf-text-secondary); margin: 0; font-size: 11px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.dataMore { display: flex; gap: 2px; flex: none; }
 .list { display: flex; flex-direction: column; gap: 4px; }
 .list button { text-align: start; justify-content: start; height: auto; white-space: normal; padding-block: 8px; }
+.list .compactCard button { padding-block: 1px; }
 .material { display: flex; flex-direction: column; gap: 8px; padding: 12px; min-width: 0; border: 1px solid var(--yf-border-divider); border-radius: var(--yf-radius-md); overflow-wrap: anywhere; }
 .muted { font-size: 12px; line-height: 1.8; color: var(--yf-text-secondary); margin: 0; }
 .field { display: flex; flex-direction: column; gap: 6px; }
+@media (prefers-reduced-motion: reduce) { .dropInput, .compactCard { transition: none; } }

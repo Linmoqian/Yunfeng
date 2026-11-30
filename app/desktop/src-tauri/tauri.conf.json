@@ -22,6 +22,7 @@
         "transparent": false,
         "shadow": true,
         "resizable": true,
+        "dragDropEnabled": false,
         "visible": true,
         "focus": true,
         "center": true

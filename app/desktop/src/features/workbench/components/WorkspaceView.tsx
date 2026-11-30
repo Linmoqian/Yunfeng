@@ -3,6 +3,7 @@
  * @author: https://github.com/Linmoqian
  */
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { App } from "antd";
 import type { ModelCatalog, ModelSelection, SessionSnapshot, TaskState } from "../../../services/taskService";
 import { sessionToLegacySummary, taskToSummary, type TaskSummary } from "../taskPresentation";
 import { useWorkspaceTabs, type WorkspaceTab } from "../hooks/useWorkspaceTabs";
@@ -27,6 +28,8 @@ import { PaperWriting } from "./PaperWriting";
 import { PaperSourcePane } from "./PaperSourcePane";
 import type { PaperSource } from "./paperSource";
 import { isResearchTool, RESEARCH_TOOLS } from "../research-tools/model";
+import { usePaperResearch } from "../hooks/usePaperResearch";
+import { ResearchPaperIntakeContext } from "./ResearchPaperIntake";
 
 const TaskFocusPanel = lazy(() => import("../TaskFocusPanel").then((module) => ({ default: module.TaskFocusPanel })));
 const TaskboardPage = lazy(() => import("../../../routes/taskboard/TaskboardPage").then((module) => ({ default: module.TaskboardPage })));
@@ -46,6 +49,10 @@ interface WorkspaceViewProps {
 export function WorkspaceView(props: WorkspaceViewProps) {
   const tabs = useWorkspaceTabs();
   const paper = usePaperWriting();
+  const { message } = App.useApp();
+  const [paperTaskId, setPaperTaskId] = useState<string | null>(null);
+  const anchor = props.tasks.find((task) => task.id === (paperTaskId ?? props.currentTaskId));
+  const intake = usePaperResearch(props.tasks, anchor, paper, tabs.active === "tool-writing");
   const sourceTrigger = useRef<{ source: PaperSource; element: HTMLElement } | null>(null);
   const researchId = tabs.active.replace(/^tool-/, "");
   const research = isResearchTool(researchId) ? RESEARCH_TOOLS.find((tool) => tool.id === researchId) : undefined;
@@ -85,7 +92,25 @@ export function WorkspaceView(props: WorkspaceViewProps) {
   }
   function close(id: string) { const next = tabs.close(id); if (next !== "home") activate(next); else props.onClear(); }
   function reopen() { const tab = tabs.reopen(); if (tab) { const task = props.summaries.find((item) => item.id === tab.entityId || item.sessionId === tab.entityId); if (task) props.onOpen(task); } }
-  function openUtility(id: string, title: string) { setTeamOpen(false); tabs.open({ id, title, kind: "utility" }); }
+  function openUtility(id: string, title: string) {
+    setTeamOpen(false);
+    if (id === "tool-writing" && !paperTaskId && props.currentTaskId) setPaperTaskId(props.currentTaskId);
+    tabs.open({ id, title, kind: "utility" });
+  }
+  async function collectResearchMaterial(id: string) {
+    const result = await intake.addMaterial(id);
+    if (result && !paperTaskId && props.currentTaskId) setPaperTaskId(props.currentTaskId);
+    return result;
+  }
+  async function dropResearchOnTab(transfer: DataTransfer) {
+    try {
+      if (await intake.dropMaterial(transfer)) {
+        if (!paperTaskId && props.currentTaskId) setPaperTaskId(props.currentTaskId);
+        openUtility("tool-writing", "论文文稿");
+        void message.success("已收纳到论文素材");
+      } else void message.warning("无法收纳该素材，请核对论文所属项目");
+    } catch (error) { void message.error(error instanceof Error ? error.message : "收纳科研素材失败"); }
+  }
   function reviewPaperSource(source: PaperSource | null, trigger = document.activeElement) {
     sourceTrigger.current = source && trigger instanceof HTMLElement ? { source, element: trigger } : null;
     paper.setReading(source);
@@ -122,12 +147,13 @@ export function WorkspaceView(props: WorkspaceViewProps) {
       onTaskUpdated={props.onTaskUpdated}
       onTaskCreated={(created, text) => { tabs.replace(tab.id, { id: `task-${created.id}`, title: created.title, kind: "task", entityId: created.id }); props.onTaskCreated(created, text); }} />;
   }
-  return <WorkspaceLoadingProvider><PaperWritingContext.Provider value={{ ...paper, setReading: reviewPaperSource }}>
+  return <WorkspaceLoadingProvider><PaperWritingContext.Provider value={{ ...paper, setReading: reviewPaperSource }}><ResearchPaperIntakeContext.Provider value={collectResearchMaterial}>
     <WorkspaceShell team={teamOpen}
       toolPanels={!teamOpen && research ? {
         leftTitle: research.left, rightTitle: research.right,
-        left: <PaperNavigation onBack={() => { tabs.setActive("home"); props.onClear(); }} onTool={(id) => openUtility(`tool-${id}`, RESEARCH_TOOLS.find((tool) => tool.id === id)!.label)} />,
-        right: <PaperMaterials />,
+        left: <PaperNavigation indexCandidates={intake.references} onCollectReference={intake.collectReference}
+          onBack={() => { tabs.setActive("home"); props.onClear(); }} onTool={(id) => openUtility(`tool-${id}`, RESEARCH_TOOLS.find((tool) => tool.id === id)!.label)} />,
+        right: <PaperMaterials researchMaterials={intake.suggestions} onResearchDrop={intake.dropMaterial} onAddResearchMaterial={collectResearchMaterial} />,
         review: paper.reading ? { source: paper.reading, content: <PaperSourcePane key={`${paper.reading.kind}:${paper.reading.id}`}
           source={paper.reading} trigger={sourceTrigger.current?.source === paper.reading ? sourceTrigger.current.element : null}
           onClose={() => reviewPaperSource(null)} /> } : undefined,
@@ -135,10 +161,10 @@ export function WorkspaceView(props: WorkspaceViewProps) {
       navigation={<><div className={shell.dockStage} hidden={teamOpen}><WorkspaceNavigation loading={props.navigationLoading && !props.tasks.length && !props.sessions.length} error={props.navigationError} onRetry={props.onReconnect} tasks={props.summaries} activeId={props.currentTaskId ?? props.currentSessionId ?? undefined}
         search={props.search} onSearch={props.onSearch} onOpen={openTask} onNew={startNew} onUtility={openUtility} onTeam={() => setTeamOpen(true)} onSettings={props.onSettings} onRename={props.onRename} onArchive={props.onArchive} onReopen={props.onReopen} archived={props.archived} onArchivedChange={props.onArchivedChange} /></div>
         <div className={shell.dockStage} hidden={!teamOpen}><TeamContacts state={team} onBack={() => setTeamOpen(false)} /></div></>}
-      workbench={<><div className={shell.dockStage} hidden={teamOpen}><WorkspaceWorkbench tasks={props.summaries} onOpen={openTask} onUtility={openUtility} infoRef={setInfoContainer} /></div>
+      workbench={<><div className={shell.dockStage} hidden={teamOpen}><WorkspaceWorkbench tasks={props.summaries} onOpen={openTask} onUtility={openUtility} infoRef={setInfoContainer} onPaperMaterialDrop={dropResearchOnTab} /></div>
         <div className={shell.dockStage} hidden={!teamOpen}><TeamWorkbench state={team} /></div></>}>
       {teamOpen ? <TeamChat state={team} onBack={() => setTeamOpen(false)} /> : <>
-        <WorkspaceTabs tabs={tabs} onActivate={activate} onClose={close} onNew={startNew} onReopen={reopen} resolveTitle={resolveTitle} />
+        <WorkspaceTabs tabs={tabs} onActivate={activate} onClose={close} onNew={startNew} onReopen={reopen} resolveTitle={resolveTitle} onPaperMaterialDrop={dropResearchOnTab} />
         <WorkspaceLoadingIndicator busy={props.settings.connectionState !== "connected"} error={props.notice} onRetry={props.onReconnect} />
       </>}
       <div className={shell.stage} hidden={teamOpen} style={teamOpen ? { display: "none" } : undefined}>
@@ -147,5 +173,5 @@ export function WorkspaceView(props: WorkspaceViewProps) {
       </div>
     </WorkspaceShell>
     <WorkspaceSettings {...props.settings} />
-  </PaperWritingContext.Provider></WorkspaceLoadingProvider>;
+  </ResearchPaperIntakeContext.Provider></PaperWritingContext.Provider></WorkspaceLoadingProvider>;
 }

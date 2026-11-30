@@ -1,11 +1,11 @@
 /* 三个写作插槽使用同一共享快照，视图选择属于本窗口。
- * Created on 2026-10-14
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import { createContext, useContext, useRef, useState } from "react";
 import { useSharedComponent } from "./useSharedComponent";
 import { usePaperAssets } from "./usePaperAssets";
-import type { ResearchDocument, ResearchToolId, ReadingSelection } from "../research-tools/model";
+import type { Reference, ResearchDocument, ResearchToolId, ReadingSelection } from "../research-tools/model";
 import { formatSelection, type FormatAction } from "../research-tools/documentEditing";
 import { MAX_PAPER_BYTES, paperByteLength } from "../paperWriting";
 export function usePaperWriting() {
@@ -20,8 +20,20 @@ export function usePaperWriting() {
   const [focusVersion, setFocusVersion] = useState(0);
   const positions = useRef<Partial<Record<ResearchToolId, [number, number]>>>({});
   const history = useRef<Partial<Record<ResearchToolId, { undo: ResearchDocument[]; redo: ResearchDocument[] }>>>({});
+  const references = useRef({ observed: shared.value.references, current: shared.value.references ?? [] });
+  if (references.current.observed !== shared.value.references) {
+    references.current = { observed: shared.value.references, current: shared.value.references ?? [] };
+  }
   const value = active === "writing" ? { name: shared.value.name, body: shared.value.body } : shared.value[active] ?? { name: "", body: "" };
   const materials = usePaperAssets();
+  function updateReferences(change: (current: Reference[]) => Reference[]) {
+    const current = references.current.current;
+    const next = change(current);
+    if (next === current) return false;
+    references.current.current = next;
+    shared.update({ references: next });
+    return true;
+  }
   function write(patch: Partial<ResearchDocument>) {
     if (active === "writing") shared.update(patch);
     else shared.update({ [active]: { ...value, ...patch } });
@@ -49,7 +61,7 @@ export function usePaperWriting() {
     positions.current[active] = selection;
     setActive(tool); setReading(null); setSelection(positions.current[tool] ?? [0, 0]); setView("编辑"); setFocusVersion((v) => v + 1);
   }
-  return { ...shared, error: shared.error || validationError, value, update, workspace: shared.value, updateWorkspace: shared.update, active, open, reading, setReading, selectedReferenceId, selection, setSelection, focusVersion, focusEditor: () => setFocusVersion((v) => v + 1), insert, format, undo: () => travel("undo"), redo: () => travel("redo"), view, setView, materials };
+  return { ...shared, error: shared.error || validationError, value, update, workspace: shared.value, updateWorkspace: shared.update, updateReferences, active, open, reading, setReading, selectedReferenceId, selection, setSelection, focusVersion, focusEditor: () => setFocusVersion((v) => v + 1), insert, format, undo: () => travel("undo"), redo: () => travel("redo"), view, setView, materials };
 }
 export const PaperWritingContext = createContext<ReturnType<typeof usePaperWriting> | null>(null);
 export function usePaperContext() {

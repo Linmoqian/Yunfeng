@@ -11,10 +11,12 @@ import type { useWorkspaceTabs, WorkspaceTab } from "../hooks/useWorkspaceTabs";
 import { SPRING_LAYOUT } from "../workspaceMotion";
 import { visibleWorkspaceTabs } from "../workspaceTabsState";
 import styles from "./WorkspaceShell.module.css";
+import { RESEARCH_MATERIAL_MIME } from "../research-tools/researchMaterials";
 
-export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, resolveTitle }: {
+export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, resolveTitle, onPaperMaterialDrop }: {
   tabs: ReturnType<typeof useWorkspaceTabs>; onActivate: (id: string) => void;
   onClose: (id: string) => void; onNew: () => void; onReopen: () => void; resolveTitle: (tab: WorkspaceTab) => string;
+  onPaperMaterialDrop?: (transfer: DataTransfer) => void | Promise<void>;
 }) {
   const reduced = useReducedMotion();
   const { modal } = App.useApp();
@@ -74,6 +76,10 @@ export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, reso
         onDragEnd={() => setDrag(null)}
         onDragOver={(event) => {
           const e = event as unknown as React.DragEvent<HTMLDivElement>;
+          if (tab.id === "tool-writing" && onPaperMaterialDrop && e.dataTransfer.types.includes(RESEARCH_MATERIAL_MIME)) {
+            e.preventDefault(); e.dataTransfer.dropEffect = "copy";
+            return;
+          }
           if (!Array.from(e.dataTransfer.types).includes("application/yunfeng-tab")) return;
           e.preventDefault(); e.dataTransfer.dropEffect = "move";
           const rect = e.currentTarget.getBoundingClientRect();
@@ -82,6 +88,10 @@ export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, reso
         }}
         onDrop={(event) => {
           const e = event as unknown as React.DragEvent<HTMLDivElement>;
+          if (tab.id === "tool-writing" && onPaperMaterialDrop && e.dataTransfer.types.includes(RESEARCH_MATERIAL_MIME)) {
+            e.preventDefault(); e.stopPropagation(); void onPaperMaterialDrop(e.dataTransfer);
+            return;
+          }
           const id = e.dataTransfer.getData("application/yunfeng-tab");
           if (!id) return;
           e.preventDefault(); e.stopPropagation();

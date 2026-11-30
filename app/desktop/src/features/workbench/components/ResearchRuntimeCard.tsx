@@ -9,6 +9,7 @@ import { sendTaskCommand, type TaskState } from "../../../services/taskService";
 import { researchProgress } from "../researchPresentation";
 import { ProgressCapsule } from "./ProgressCapsule";
 import { ResearchReport } from "./ResearchReport";
+import { ResearchPaperIntake } from "./ResearchPaperIntake";
 import { Capsule } from "./Capsule";
 import { ResearchResponseClock } from "./ResearchActivity";
 import styles from "./ResearchRuntimeCard.module.css";
@@ -37,6 +38,7 @@ export function ResearchRuntimeCard({ task, graphOpen, onToggleGraph }: { task: 
     </Capsule>
     {nodes.length > 0 && !state.component?.state.progress && <div className={styles.progress}><ProgressCapsule label="任务节点" current={nodes.filter((node) => node.status === "succeeded").length} total={nodes.length} title="当前目标树中已验收的任务节点；任务树调整时总数会变化" /></div>}
     {state.component && <div className={styles.report}><ResearchReport key={state.component.state.jobId} snapshot={state.component} /></div>}
+    <ResearchPaperIntake task={task} />
     {graphOpen && (paused || state.approvalId) && <p aria-live="polite">{researchProgress(state)}</p>}
     {error && <p role="alert">{error}</p>}
   </aside>;
