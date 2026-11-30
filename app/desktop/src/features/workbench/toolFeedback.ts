@@ -10,6 +10,24 @@ export interface ToolCallInfo {
   outcome?: "succeeded" | "failed" | "cancelled" | "unknown";
   seq?: number;
 }
+
+export function toolCallPath(call: ToolCallInfo): string {
+  if (!call.args || typeof call.args !== "object" || Array.isArray(call.args)) return "";
+  const args = call.args as Record<string, unknown>;
+  const path = args.path ?? args.file_path;
+  return typeof path === "string" ? path.replace(/[\r\n\t]/g, " ") : "";
+}
+
+export function relativeToolPath(path: string, cwd?: string): string {
+  const normalized = path.replaceAll("\\", "/");
+  const base = cwd?.replaceAll("\\", "/").replace(/\/+$/, "");
+  if (!base) return normalized;
+  const prefix = `${base}/`;
+  const windows = /^[A-Za-z]:\//.test(prefix) || prefix.startsWith("//");
+  const inProject = windows ? normalized.toLowerCase().startsWith(prefix.toLowerCase()) : normalized.startsWith(prefix);
+  return inProject ? normalized.slice(prefix.length) : normalized;
+}
+
 const limit = 12;
 export function reduceToolFeedback(current: ToolCallInfo[], event: TaskStreamEvent): ToolCallInfo[] {
   if (!["tool_started", "tool_updated", "tool_finished"].includes(event.type)) return current;

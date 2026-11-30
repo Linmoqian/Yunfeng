@@ -5,7 +5,7 @@
 import { Check, ChevronRight, CircleAlert, LoaderCircle, Wrench } from "lucide-react";
 import { memo, useState } from "react";
 import { getToolChange, type ToolChange } from "../toolChange";
-import type { ToolCallInfo } from "../toolFeedback";
+import { relativeToolPath, toolCallPath, type ToolCallInfo } from "../toolFeedback";
 import styles from "./ToolFeedback.module.css";
 
 const names: Record<string, string> = { read: "读取", modify: "修改", terminal: "终端", horizon: "视界", edit: "修改", write: "写入", bash: "终端" };
@@ -15,23 +15,6 @@ function receipt(call: ToolCallInfo) {
   const elapsed = call.elapsedMs ?? (call.startedAt && call.finishedAt ? Date.parse(call.finishedAt) - Date.parse(call.startedAt) : undefined);
   const duration = elapsed !== undefined && Number.isFinite(elapsed) && elapsed >= 0 && outcome !== "unknown" ? elapsed < 1000 ? `${Math.round(elapsed)} ms` : `${(elapsed / 1000).toFixed(1)} s` : "";
   return { outcome, label, duration };
-}
-
-function target(call: ToolCallInfo): string {
-  if (!call.args || typeof call.args !== "object" || Array.isArray(call.args)) return "";
-  const args = call.args as Record<string, unknown>;
-  const path = args.path ?? args.file_path;
-  return typeof path === "string" ? path.replace(/[\r\n\t]/g, " ") : "";
-}
-
-function relativeTarget(path: string, cwd?: string): string {
-  const normalized = path.replaceAll("\\", "/");
-  const base = cwd?.replaceAll("\\", "/").replace(/\/+$/, "");
-  if (!base) return normalized;
-  const prefix = `${base}/`;
-  const windows = /^[A-Za-z]:\//.test(prefix) || prefix.startsWith("//");
-  const inProject = windows ? normalized.toLowerCase().startsWith(prefix.toLowerCase()) : normalized.startsWith(prefix);
-  return inProject ? normalized.slice(prefix.length) : normalized;
 }
 
 function text(value: unknown): string {
@@ -79,7 +62,7 @@ const ToolRow = memo(function ToolRow({ call, cwd, latest }: { call: ToolCallInf
   const { outcome, label, duration } = receipt(call);
   const Icon = outcome === "running" ? LoaderCircle : outcome === "succeeded" ? Check : CircleAlert;
   const name = names[call.name] ?? call.name;
-  const destination = target(call);
+  const destination = toolCallPath(call);
   const change = getToolChange(call);
   const open = expanded ?? Boolean(latest && change);
   return <div className={styles.row} data-outcome={outcome}>
@@ -87,7 +70,7 @@ const ToolRow = memo(function ToolRow({ call, cwd, latest }: { call: ToolCallInf
       <ChevronRight size={14} className={styles.chevron} aria-hidden="true" />
       <Icon size={14} className={outcome === "running" ? styles.running : styles.icon} aria-hidden="true" />
       <span className={styles.name}>{name}</span>
-      {destination && <span className={styles.target} title={destination}>{relativeTarget(destination, cwd)}</span>}
+      {destination && <span className={styles.target} title={destination}>{relativeToolPath(destination, cwd)}</span>}
       {change && <ChangeSummary change={change} />}
       <span className={styles.status}>{label}</span>{duration && <time>{duration}</time>}
     </button>

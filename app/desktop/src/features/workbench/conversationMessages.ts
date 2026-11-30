@@ -34,7 +34,7 @@ function contentToThinking(content: unknown): string {
 }
 
 export function normalizeConversationMessage(message: unknown, index: number): ConversationItem | null {
-  const candidate = message as { id?: string; role?: string; content?: unknown };
+  const candidate = message as { id?: string; role?: string; content?: unknown; stopReason?: unknown };
   const text = contentToText(candidate.content).trim();
   const thinking = contentToThinking(candidate.content).trim();
   if (!text && !thinking) return null;
@@ -44,6 +44,7 @@ export function normalizeConversationMessage(message: unknown, index: number): C
     role,
     text,
     ...(thinking ? { thinking } : {}),
+    ...(role === "assistant" && candidate.stopReason === "stop" && text ? { turnCompleted: true } : {}),
   };
 }
 
