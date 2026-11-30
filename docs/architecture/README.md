@@ -6,8 +6,9 @@
 
 | 图 | PNG | 可编辑源文件 |
 | --- | --- | --- |
-| 任务全程总图 | [预览](agent-runtime-overview.png) | [Excalidraw](agent-runtime-overview.excalidraw) |
-| 系统分层与外部接入 | [预览](agent-system-layers.png) | [Excalidraw](agent-system-layers.excalidraw) |
+| 产品概念与双模式 | [预览](agent-product-concepts.png) | [Excalidraw](agent-product-concepts.excalidraw) |
+| 科研任务全程示例 | [预览](agent-runtime-overview.png) | [Excalidraw](agent-runtime-overview.excalidraw) |
+| 科研系统分层与外部接入 | [预览](agent-system-layers.png) | [Excalidraw](agent-system-layers.excalidraw) |
 | 故障恢复与作业对账 | [预览](agent-failure-recovery.png) | [Excalidraw](agent-failure-recovery.excalidraw) |
 | Hook 自动触发 | [预览](agent-hook-trigger.png) | [Excalidraw](agent-hook-trigger.excalidraw) |
 | Agent 唤起 | [预览](agent-wake-up.png) | [Excalidraw](agent-wake-up.excalidraw) |

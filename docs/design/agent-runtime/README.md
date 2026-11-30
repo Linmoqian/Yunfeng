@@ -2,7 +2,9 @@
 
 这组评审稿用于将[全天候个人 Agent 产品提案](../2026-11-30-personal-agent.md)拆成可独立讨论和验收的机制。实现基线为仓库 `main@3b682ce`。文档内新增的数据项、调度规则和接口语义属于提案。
 
-[任务全程总图](../../architecture/agent-runtime-overview.png) · [系统分层与外部接入](../../architecture/agent-system-layers.png) · [故障恢复与作业对账](../../architecture/agent-failure-recovery.png) · [全部源图与 PNG](../../architecture/README.md)
+[产品概念与双模式](../../architecture/agent-product-concepts.png) · [科研任务全程](../../architecture/agent-runtime-overview.png) · [科研场景的系统分层与外部接入](../../architecture/agent-system-layers.png) · [故障恢复与作业对账](../../architecture/agent-failure-recovery.png) · [全部源图与 PNG](../../architecture/README.md)
+
+开发和科研各有内置 Agent、工作流、Harness 与工具链。下文的训练、目标树、唤起和独立验收以科研长程工作为例。共享任务接口和胶囊承载两种模式的状态，具体阶段由相应工作流产生。
 
 | 设计稿 | 负责的决策 | 主要结果 |
 | --- | --- | --- |

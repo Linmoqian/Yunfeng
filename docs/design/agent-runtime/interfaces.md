@@ -4,11 +4,11 @@
 
 ![外部 Agent 交办、适配器回报和跨 Agent 订阅](../../architecture/agent-interfaces.png)
 
-三类外部入口的宿主边界见[系统分层与外部接入](../../architecture/agent-system-layers.png)。
+两种模式和团队关系见[产品概念图](../../architecture/agent-product-concepts.png)，三类外部入口在科研场景中的宿主边界见[科研系统分层与外部接入](../../architecture/agent-system-layers.png)。
 
 ## 接口元信息
 
-面向各类 Agent 提供同一套交办、观察和协作语义。Yunfeng 任务服务处理任务与权限，Runtime 校验计划并调度，领域适配器使用自身系统的能力。一次操作在服务端形成权威状态，桌面、手机、CLI 和外部 Agent 从相同快照与事件订阅更新。
+面向各类 Agent 提供同一套交办、观察和协作语义。Yunfeng 任务服务处理任务与权限，并按模式将操作分给开发或科研 Harness。各模式使用自己的工作流和工具链。一次操作在服务端形成权威状态，桌面、手机和 CLI 按快照及事件更新，支持图形界面的客户端用胶囊呈现状态。外部 Agent 读取相同权限范围内的快照与事件。
 
 当前服务已有开发和科研任务创建、任务命令、介入、HTTP/SSE、组件能力。桌面私有组件 SDK 继续由受信宿主注入，可操作已授权组件。团队成员身份可参与授权检查，关系本身不授予对任务、文件或设备的执行权限。[任务 API](../../api/backend-api.md) · [移动网关](../../api/gateway.md) · [组件共享](../../api/2026-10-14-component-sharing.md) · [团队成员 SDK](../../../team-service/sdk/README.md)
 
@@ -16,7 +16,7 @@
 
 | 领域操作 | 最少输入 | 接受后的状态 |
 | --- | --- | --- |
-| `task.submit` | `requestId`、已登记项目、目标、验收条件或准备模式、任务权限和预算 | 创建任务，返回 `taskId`、目标版本和初始快照。准备模式先收集证据和验收建议 |
+| `task.submit` | `requestId`、已登记项目、开发或科研模式、任务描述、权限及该模式所需的预算与验收条件 | 创建对应模式的任务，返回 `taskId`、模式和初始快照。科研任务返回目标版本，准备模式可先收集证据和验收建议 |
 | `task.read` / `task.events` | `taskId`、订阅时可带 `cursor`。发起者还可按操作与 `requestId` 查询受理记录 | 读取授权快照或从对应快照之后续接事件。创建响应丢失时可追回 `taskId` |
 | `task.command` | `taskId`、`requestId`、命令和必要的目标/审批版本 | 提交补充事实、目标变更提案、暂停、继续或取消；处理审批需单独权限 |
 | `evidence.propose` / `artifact.read` | `taskId`、来源和证据引用，写操作附 `requestId`、`goalVersion` | 呈递待核验的证据，或读取授权版本的产物；接受证据与验收通过分别反馈 |

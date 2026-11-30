@@ -1,10 +1,12 @@
 # Agent 执行流程
 
-![从观察和授权到受控执行与独立验收](../../architecture/agent-workflow.png)
+![科研长程执行，从观察和授权到受控执行与独立验收](../../architecture/agent-workflow.png)
 
 作业状态不明的分支见[故障恢复与作业对账](../../architecture/agent-failure-recovery.png)。
 
-状态为设计提案。当前 Research Runtime 已有观察、规划、执行、等待、反思和暂停恢复。单服务最多四个活跃自主任务和四个作业，本地作业时限为 30 分钟。已有恢复规则会将未知作业标为中断并暂停。本稿提出以可查询的执行记录扩展恢复，供开发、实验与长程任务使用。[科研 Runtime](../../api/2026-10-15-research-runtime.md) · [科研架构](../../development/2026-10-18-research-architecture.md)
+状态为设计提案。开发和科研有独立工作流。开发 Agent 按需求理解、代码修改、测试与交付推进，开发 Harness 支持会话内提示、引导、跟进和停止。以下阶段矩阵描述科研 Harness 的长程执行与恢复。[两种模式](../2026-11-30-personal-agent.md#产品概念) · [现有开发任务运行时](../../../server/src/task/task-runtime.ts)
+
+当前 Research Runtime 已有观察、规划、执行、等待、反思和暂停恢复。单服务最多四个活跃自主任务和四个作业，本地作业时限为 30 分钟。已有恢复规则会将未知作业标为中断并暂停。本稿提出以可查询的执行记录扩展科研任务的恢复。[科研 Runtime](../../api/2026-10-15-research-runtime.md) · [科研架构](../../development/2026-10-18-research-architecture.md)
 
 ## 一轮执行
 
