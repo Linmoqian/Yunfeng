@@ -8,6 +8,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useId, useState, type ReactNode } from "react";
 import type { TeamWorkspace } from "../hooks/useTeamWorkspace";
 import { kindLabels, MemberEditor } from "./MemberEditor";
+import { MemberKindIcon } from "./MemberKindIcon";
 import { MemberStatus } from "./MemberStatus";
 import { TeamInviteDialog, TeamJoinDialog } from "./TeamInvitationDialog";
 import { TeamNodeConnection } from "./TeamNodeConnection";
@@ -63,6 +64,7 @@ function TeamRoster({ state }: { state: TeamWorkspace }) {
       </div>
       <ul className={styles.rosterList}>
         {state.participants.map(({ id, profile }) => <li className={styles.rosterRow} key={id}>
+          <span className={styles.rosterIcon}><MemberKindIcon kind={profile.kind} size={15} /></span>
           <span className={styles.rosterIdentity}><strong title={profile.name}>{profile.name}</strong><small>{kindLabels[profile.kind]}</small></span>
           <MemberStatus enabled={profile.enabled} presence={presence.get(id)} />
         </li>)}

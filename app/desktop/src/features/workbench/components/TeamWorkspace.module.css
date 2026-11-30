@@ -29,7 +29,8 @@
 .rosterActions :global(.ant-btn) { border-radius: 8px; font-size: 12px; }
 .rosterList { display: flex; flex-direction: column; margin: 3px 0 0; padding: 0; list-style: none; }
 .rosterRow { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; padding: 6px 0; border-bottom: 1px solid var(--yf-border-divider); }
-.rosterIdentity { display: grid; min-width: 0; }
+.rosterIcon { display: grid; place-items: center; flex: none; width: 25px; height: 25px; border-radius: 8px; background: color-mix(in srgb, var(--yf-brand-primary) 6%, var(--yf-bg-canvas)); color: var(--yf-brand-primary); }
+.rosterIdentity { display: grid; flex: 1; min-width: 0; }
 .rosterIdentity strong { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .rosterIdentity small { color: var(--yf-text-tertiary); font-size: 11px; }
 .nodeIdentity { margin-top: 8px; color: var(--yf-text-secondary); font-size: 11px; }

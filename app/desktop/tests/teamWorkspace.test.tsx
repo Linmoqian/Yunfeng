@@ -94,10 +94,54 @@ test("告示牌只提交一次，保存中冻结编辑，成功后明确反馈�
   expect(screen.getByText("新的团队约定")).toBeTruthy();
 });
 
+test("添加成员先填写基本资料，收起更多设置后可直接添加", async () => {
+  const user = userEvent.setup();
+  const save = vi.fn().mockResolvedValue(true);
+  const close = vi.fn();
+  render(<MemberEditor member={null} save={save} close={close} />);
+
+  const name = screen.getByRole("textbox", { name: "成员名称" });
+  const identity = screen.getByRole("combobox", { name: "成员身份" });
+  const add = screen.getByRole<HTMLButtonElement>("button", { name: "添加成员" });
+  const more = screen.getByRole("button", { name: "更多设置" });
+  expect(add.disabled).toBe(true);
+  expect(screen.getAllByRole("textbox")).toEqual([name]);
+  expect(screen.getAllByRole("combobox")).toEqual([identity]);
+
+  await user.type(name, "实验机械臂");
+  await user.click(identity);
+  await user.click(screen.getByText("实体机器人", { exact: true }));
+  await user.click(screen.getByRole("combobox", { name: "机器人类型" }));
+  await user.click(screen.getByText("机械臂", { exact: true }));
+  expect(screen.queryByRole("textbox", { name: "机器人型号" })).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "成员权限" })).toBeNull();
+
+  await user.click(more);
+  expect(screen.getByRole("combobox", { name: "成员权限" })).toBeTruthy();
+  await user.type(screen.getByRole("textbox", { name: "机器人型号" }), "lab-arm");
+  await user.click(more);
+  await waitFor(() => expect(screen.queryByRole("textbox", { name: "机器人型号" })).toBeNull());
+  await user.click(more);
+  const model = screen.getByRole<HTMLInputElement>("textbox", { name: "机器人型号" });
+  expect(model.value).toBe("lab-arm");
+  await user.clear(model);
+  await user.click(more);
+  await user.click(add);
+
+  expect(save).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+    name: "实验机械臂",
+    access: "observer",
+    robotControl: false,
+    robot: expect.objectContaining({ kind: "arm", model: "" }),
+  }));
+  expect(close).toHaveBeenCalledOnce();
+});
+
 test("成员切换为实体机器人时清除助手字段，保存失败保留设备草稿", async () => {
   const save = vi.fn().mockResolvedValue(false);
   const member = { id: "actor", nodeId: "node", profile: { name: "助手", kind: "agent" as const, access: "observer" as const, summary: "", enabled: true, robotControl: false, assistant: { model: "model", provider: "local", skills: ["记录"] }, robot: null } };
   render(<MemberEditor member={member} save={save} close={vi.fn()} />);
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "助手模型" }).value).toBe("model");
   await userEvent.click(screen.getByRole("combobox", { name: "成员身份" }));
   await userEvent.click(screen.getByText("实体机器人", { exact: true }));
   expect(screen.queryByLabelText("助手模型")).toBeNull();
