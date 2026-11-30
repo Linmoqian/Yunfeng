@@ -1,12 +1,12 @@
 /* 成员铭牌编辑；权限由 Rust 保存，设备资料不表示已经连接真实机器人。
- * Created on 2026-10-17
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import { Button, Input, Modal, Select, Switch } from "antd";
 import { useRef, useState } from "react";
 import type { MemberCard, MemberKind, MemberProfile } from "../services/collaborationService";
 import styles from "./TeamMembers.module.css";
-export const kindLabels = { human: "人类", agent: "Agent", program: "程序", robot: "机器人" };
+export const kindLabels = { human: "人类", agent: "Agent", program: "程序", robot: "实体机器人" };
 export const accessLabels = { observer: "只读", contributor: "协作", editor: "维护" };
 export const robotLabels = { vehicle: "车辆", drone: "无人机", arm: "机械臂", other: "其他设备" };
 const blank: MemberProfile = { name: "", kind: "human", access: "observer", summary: "", enabled: true, robotControl: false, assistant: null, robot: null };
