@@ -1,5 +1,5 @@
 /* 团队成员公共契约；类型与执行权限独立，实体机器人具有设备专属信息。
- * Created on 2026-10-17
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 export type MemberKind = "human" | "agent" | "program" | "robot";
@@ -51,9 +51,52 @@ export interface RobotTelemetry {
   emergencyStopped: boolean;
   batteryPercent?: number;
 }
+
+export type RobotLinkMedium = "ethernet" | "wifi";
+
+export interface RobotTelemetrySource {
+  readonly medium: RobotLinkMedium;
+  /** 读取现有网关的最新设备快照。断开时实现方应停止在途读取。 */
+  read(signal: AbortSignal): Promise<unknown>;
+}
+
+export interface GatewayRobotTelemetry extends RobotTelemetry {
+  connected: true;
+  deviceId: string;
+  medium: RobotLinkMedium;
+  mode: "hardware" | "simulation" | "unknown";
+  /** SDK 完成读取的 UTC 时间。继承的 timestamp 是设备采样时间。 */
+  receivedAt: string;
+}
+
+export type ArmJoint =
+  | { name: string; kind: "revolute"; positionRadians: number }
+  | { name: string; kind: "prismatic"; positionMeters: number };
+
+export interface ArmTelemetry extends GatewayRobotTelemetry {
+  kind: "arm";
+  joints: ArmJoint[];
+}
+
+export interface VehicleCoordinates {
+  frameId: string;
+  xMeters: number;
+  yMeters: number;
+  zMeters?: number;
+}
+
+export interface VehicleTelemetry extends GatewayRobotTelemetry {
+  kind: "vehicle";
+  coordinates: VehicleCoordinates;
+}
+
+export type VehicleCommand = { action: "drive"; linearMetersPerSecond: number; angularRadiansPerSecond: number; durationMs: number };
+export type ArmCommand = { action: "joints"; positionsRadians: number[]; maxRadiansPerSecond: number } | { action: "gripper"; widthMeters: number; maxForceNewtons: number };
+
 export interface RobotAck { acknowledged: boolean; timestamp: string }
-/** 真实硬件驱动边界；实现方必须验证设备限位、坐标系和安全联锁，不得伪造回执。 */
+/** 真实硬件驱动负责核验设备限位、坐标系和安全联锁，并返回设备回执。 */
 export interface RobotAdapter<Command, Telemetry extends RobotTelemetry = RobotTelemetry> {
+  readonly readOnly?: true;
   connect(): Promise<void>;
   disconnect(): Promise<void>;
   telemetry(): Promise<Telemetry>;
