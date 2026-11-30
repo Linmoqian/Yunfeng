@@ -50,6 +50,7 @@ interface TaskCardProps {
   onEdit: (task: Task) => void;
   onUpdate: (task: Task, changes: Partial<TaskDraft>) => Promise<Task>;
   onComplete?: (task: Task) => void;
+  onOpenTaskSession?: (task: Task) => void;
   onContextMenu: (task: Task, position: { x: number; y: number }) => void;
   onDragStart: (task: Task, height: number) => void;
   onDragEnd: () => void;
@@ -312,6 +313,7 @@ export function TaskCard({
   onEdit,
   onUpdate,
   onComplete,
+  onOpenTaskSession,
   onContextMenu,
   onDragStart,
   onDragEnd,
@@ -340,6 +342,11 @@ export function TaskCard({
     && (hasProperties || showsInlineParticipants || showsConversation);
   const propertyDisabled = savingProperty !== null;
   const cardTitle = <h3 id={`task-${task.id}-title`}>{task.title}</h3>;
+  const reviewAction = task.approvalPending ? onOpenTaskSession : onComplete;
+  const reviewLabel = task.approvalPending ? "查看审批" : "完成";
+  const summary = variant === "main" && !image ? task.description.trim() : "";
+  const showsProcessingDetails = processingCard
+    && (task.approvalPending === undefined || presentation.processing.running || showsConversation);
 
   function updateProperty(changes: Partial<TaskDraft>, property: NonNullable<typeof savingProperty>) {
     setSavingProperty(property);
@@ -383,19 +390,19 @@ export function TaskCard({
           </span>
         )}
         {presentation.unread && <span className="task-unread-dot" aria-label="有未读更新" />}
-        {task.status === "in_review" && onComplete && (
+        {task.status === "in_review" && reviewAction && (
           <button
             className="task-card-complete"
             type="button"
-            aria-label={`完成 ${task.identifier}`}
-            title="完成"
+            aria-label={`${reviewLabel} ${task.identifier}`}
+            title={reviewLabel}
             onClick={(event) => {
               event.stopPropagation();
-              onComplete(task);
+              reviewAction(task);
             }}
           >
-            <img src={completeIcon} alt="" aria-hidden="true" />
-            <span>完成</span>
+            {!task.approvalPending && <img src={completeIcon} alt="" aria-hidden="true" />}
+            <span>{reviewLabel}</span>
           </button>
         )}
         {variant === "sidebar" && (
@@ -413,6 +420,7 @@ export function TaskCard({
       </div>
 
       {variant === "sidebar" && cardTitle}
+      {summary && <p className="task-shared-summary">{summary}</p>}
 
       {image && (
         <TaskCardMedia key={image} src={image} />
@@ -469,7 +477,7 @@ export function TaskCard({
         </div>
       )}
 
-      {processingCard && (
+      {showsProcessingDetails && (
         <>
           <ProcessingProgress presentation={presentation} />
           <ProcessingStatusRow

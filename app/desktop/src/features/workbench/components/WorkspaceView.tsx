@@ -1,9 +1,9 @@
 /* 三栏与会话标签组装；已打开会话保持挂载，切换不打断流或清空草稿。
- * Created on 2026-10-17
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import { lazy, Suspense, useEffect, useState } from "react";
-import type { ModelCatalog, ModelSelection, SessionSnapshot, TaskState } from "../../../services/taskService";
+import { loadTask, type ModelCatalog, type ModelSelection, type SessionSnapshot, type TaskState } from "../../../services/taskService";
 import { sessionToLegacySummary, taskToSummary, type TaskSummary } from "../taskPresentation";
 import { useWorkspaceTabs, type WorkspaceTab } from "../hooks/useWorkspaceTabs";
 import { useTeamWorkspace } from "../hooks/useTeamWorkspace";
@@ -71,6 +71,16 @@ export function WorkspaceView(props: WorkspaceViewProps) {
     tabs.open({ id: `${task.isLegacy ? "session" : "task"}-${task.isLegacy ? task.sessionId : task.id}`, title: task.title, kind: task.isLegacy ? "session" : "task", entityId: task.isLegacy ? task.sessionId : task.id });
     props.onOpen(task);
   }
+  async function openTaskSession(taskId: string) {
+    const cached = props.tasks.find((task) => task.id === taskId);
+    if (cached) {
+      openTask(taskToSummary(cached));
+      return;
+    }
+    const task = await loadTask(taskId);
+    props.onTaskUpdated(task);
+    openTask(taskToSummary(task));
+  }
   function activate(id: string) {
     tabs.setActive(id);
     const tab = tabs.items.find((item) => item.id === id);
@@ -101,7 +111,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
     const task = props.tasks.find((item) => item.id === tab.entityId);
     const session = props.sessions.find((item) => item.id === tab.entityId);
     if (tab.kind === "utility") {
-      if (tab.id === "board") return tabs.active === tab.id && !teamOpen ? <TaskboardPage embedded /> : null;
+      if (tab.id === "board") return tabs.active === tab.id && !teamOpen ? <TaskboardPage embedded onOpenTaskSession={openTaskSession} /> : null;
       if (isResearchTool(tab.id.replace(/^tool-/, ""))) return tabs.active === tab.id ? <PaperWriting /> : null;
       return <WorkspaceUtility id={tab.id} title={tab.title} />;
     }

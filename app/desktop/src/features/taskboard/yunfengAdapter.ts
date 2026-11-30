@@ -1,5 +1,7 @@
-// Yunfeng 后端适配层：将 Yunfeng 的 TaskState 映射为 Dashi 看板数据模型。
-// 后端不支持的功能（评论、附件、关系、标签、优先级等）返回空数据或 no-op。
+/* 将 Yunfeng 的任务快照和操作映射到看板模型。
+ * Created on 2026-11-30
+ * @author: https://github.com/Linmoqian
+ */
 
 import {
   loadTasks,
@@ -57,13 +59,17 @@ function getProjectId(cwd: string): string {
 
 function toDashiTask(task: TaskState, index: number): Task {
   const projectId = getProjectId(task.cwd);
+  const approvalPending = task.status === "waiting_approval"
+    || ((task.status === "running" || task.status === "waiting_input") && Boolean(task.pendingApprovalIds?.length));
+  const needsAttention = approvalPending || task.status === "waiting_input" || task.status === "failed";
   return {
     id: task.id,
     identifier: `#${index + 1}`,
     projectId,
     title: task.title || "未命名任务",
-    description: task.currentAction || task.attentionReason || "",
-    status: STATUS_MAP[task.status] ?? "todo",
+    description: (needsAttention && task.attentionReason) || task.currentAction || "",
+    status: approvalPending ? "in_review" : STATUS_MAP[task.status] ?? "todo",
+    approvalPending,
     priority: "none" as TaskPriority,
     labels: [getProjectName(task.cwd)],
     sortOrder: index,
@@ -244,6 +250,9 @@ export async function adapterMoveTask(
   _sortOrder?: number,
   _threadId?: string,
 ): Promise<Task> {
+  if (task.approvalPending && status !== "in_review") {
+    throw new Error("请先在任务对话中处理审批");
+  }
   if (status === "done" && task.status !== "done") {
     await sendTaskCommand(task.id, { type: "complete" });
   }

@@ -232,6 +232,16 @@
   overflow-wrap: anywhere;
 }
 
+.root:global(.taskboard-route) :global(.task-shared-summary) {
+  margin: 0;
+  overflow: hidden;
+  color: var(--yf-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .root:global(.taskboard-route) :global(.task-card-main .task-card-complete) {
   display: inline-flex;
   flex: none;

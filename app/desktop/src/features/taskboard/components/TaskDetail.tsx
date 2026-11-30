@@ -1,3 +1,7 @@
+/* 任务详情展示上下文和已有对话入口。
+ * Created on 2026-11-30
+ * @author: https://github.com/Linmoqian
+ */
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -97,6 +101,7 @@ interface TaskDetailProps {
   ) => Promise<RelationMutationResult>;
   onOpenThread: (threadId: string) => void;
   onOpenInThread: (task: Task) => void;
+  opensWorkspaceTask: boolean;
   onCopy: (text: string, announcement: string) => void;
   openingThread: boolean;
   onError: (message: string | null) => void;
@@ -299,6 +304,7 @@ export function TaskDetail({
   onRemoveRelation,
   onOpenThread,
   onOpenInThread,
+  opensWorkspaceTask,
   onCopy,
   openingThread,
   onError,
@@ -794,7 +800,19 @@ export function TaskDetail({
                     {description ? <DescriptionDocument value={description} /> : "添加描述…"}
                   </div>
                 )}
-                {currentTask.threadId && (
+                {opensWorkspaceTask ? (
+                  <div className="issue-conversation-list" aria-label="任务对话">
+                    <button
+                      className="issue-conversation-link"
+                      type="button"
+                      disabled={openingThread}
+                      onClick={() => onOpenInThread(currentTask)}
+                    >
+                      <TaskboardIcon name="conversation" />
+                      <strong>{openingThread ? "正在打开…" : "打开任务对话"}</strong>
+                    </button>
+                  </div>
+                ) : currentTask.threadId && (
                   <div className="issue-conversation-list" aria-label="处理此议题的对话">
                     <ConversationLink threadId={currentTask.threadId} onOpen={onOpenThread} />
                   </div>
@@ -1160,15 +1178,17 @@ export function TaskDetail({
 
           <aside className="issue-properties" aria-label="议题属性">
             <div className="detail-primary-actions">
-              <button
-                className="detail-open-thread-action"
-                type="button"
-                disabled={openingThread}
-                onClick={() => onOpenInThread(currentTask)}
-              >
-                <ActorAvatar actor={CODEX_AGENT_ACTOR} className="detail-thread-avatar" />
-                <span>{openingThread ? "正在打开…" : "在对话中打开"}</span>
-              </button>
+              {!opensWorkspaceTask && (
+                <button
+                  className="detail-open-thread-action"
+                  type="button"
+                  disabled={openingThread}
+                  onClick={() => onOpenInThread(currentTask)}
+                >
+                  <ActorAvatar actor={CODEX_AGENT_ACTOR} className="detail-thread-avatar" />
+                  <span>{openingThread ? "正在打开…" : "在对话中打开"}</span>
+                </button>
+              )}
               <button
                 className="detail-copy-action"
                 type="button"

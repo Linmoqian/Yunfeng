@@ -551,10 +551,17 @@ function LocalRealtimeSync({
   return null;
 }
 
-export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
+export function App({
+  onBackToWorkspace,
+  onOpenTaskSession,
+}: {
+  onBackToWorkspace?: () => void;
+  onOpenTaskSession?: (taskId: string) => void | Promise<void>;
+}) {
   const query = useMemo(() => new URLSearchParams(window.location.search), []);
   const host = query.get("host");
   const embedded = host === "codex" || host === "workbuddy";
+  const opensWorkspaceTask = !embedded && Boolean(onOpenTaskSession);
   const undoShortcut = navigator.userAgent.includes("Macintosh") ? "⌘Z" : "Ctrl+Z";
   const { resolvedMode: theme, setMode: setTheme } = useThemeMode();
   const [hostContext, setHostContext] = useState<HostContext | null>(null);
@@ -1923,7 +1930,21 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
     window.parent.postMessage({ type: "taskboard:expand-sidebar" }, "*");
   }
 
-  function openTaskInThread(task: Task) {
+  async function openTaskInThread(task: Task) {
+    if (openingThreadTaskId) return;
+    if (opensWorkspaceTask && onOpenTaskSession) {
+      setOpeningThreadTaskId(task.id);
+      setActionError(null);
+      try {
+        await onOpenTaskSession(task.id);
+      } catch (error) {
+        setActionError(`无法打开任务对话。${errorMessage(error)}`);
+      } finally {
+        setOpeningThreadTaskId(null);
+      }
+      return;
+    }
+
     const worktreePath = task.developmentContext?.type === "worktree"
       ? task.developmentContext.path
       : null;
@@ -1940,7 +1961,6 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
       window.location.assign(`codex://new?${query.toString().replace(/\+/g, "%20")}`);
       return;
     }
-    if (openingThreadTaskId) return;
     const codexProject = hostContext?.projects?.find((project) => project.id === selectedProject?.id);
     setOpeningThreadTaskId(task.id);
     setActionError(null);
@@ -2390,6 +2410,7 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
             )}
             onOpenThread={openThread}
             onOpenInThread={openTaskInThread}
+            opensWorkspaceTask={opensWorkspaceTask}
             onCopy={(text, message) => void copyText(text, message)}
             openingThread={openingThreadTaskId === detailTask.id}
             onError={setActionError}
@@ -2488,6 +2509,7 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
                         onEdit={openTaskDetail}
                         onUpdate={updateTaskProperties}
                         onComplete={(task) => void moveTask(task, "done")}
+                        onOpenTaskSession={opensWorkspaceTask ? openTaskInThread : undefined}
                         onContextMenu={(task, position) => setContextMenu({ taskId: task.id, ...position })}
                         onDragStart={startTaskDrag}
                         onDragEnd={endTaskDrag}

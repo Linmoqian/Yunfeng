@@ -44,6 +44,7 @@
 
 ## 设计（design/）
 
+- [任务看板协作](design/taskboard-collaboration.md)说明人和 Agent 如何围绕任务共享进展、决定和结果。
 - [机器人遥测适配器](design/robot-telemetry-adapters.md)：网线与 Wi‑Fi 接入设备网关，读取机械臂关节和车辆坐标。
 - [yunfeng-mobile-backend.md](./design/yunfeng-mobile-backend.md)：移动后端（配对 / RustDesk sidecar）设计
 - [yunfeng-mobile-roadmap.md](./design/yunfeng-mobile-roadmap.md)：移动端功能补齐计划

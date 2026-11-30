@@ -8,12 +8,25 @@ import { App as TaskboardApp } from "../../features/taskboard/App";
 import "../../features/taskboard/styles.css";
 import styles from "./TaskboardPage.module.css";
 
-export function TaskboardPage({ embedded = false }: { embedded?: boolean }) {
+export function TaskboardPage({
+  embedded = false,
+  onOpenTaskSession,
+}: {
+  embedded?: boolean;
+  onOpenTaskSession?: (taskId: string) => void | Promise<void>;
+}) {
   const navigate = useNavigate();
+
+  function openTaskFromRoute(taskId: string) {
+    navigate({ pathname: "/", search: `?${new URLSearchParams({ task: taskId })}` });
+  }
 
   return (
     <div className={`taskboard-route ${styles.root}`}>
-      <TaskboardApp onBackToWorkspace={embedded ? undefined : () => navigate("/")} />
+      <TaskboardApp
+        onBackToWorkspace={embedded ? undefined : () => navigate("/")}
+        onOpenTaskSession={embedded ? onOpenTaskSession : openTaskFromRoute}
+      />
     </div>
   );
 }

@@ -1,3 +1,7 @@
+/* 任务看板模型、运行状态与交互数据类型。
+ * Created on 2026-11-30
+ * @author: https://github.com/Linmoqian
+ */
 export const TASK_STATUSES = [
   "backlog",
   "todo",
@@ -223,6 +227,7 @@ export interface Task {
   title: string;
   description: string;
   status: TaskStatus;
+  approvalPending?: boolean;
   priority: TaskPriority;
   labels: string[];
   sortOrder: number;
