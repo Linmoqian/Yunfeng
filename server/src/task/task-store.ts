@@ -5,6 +5,7 @@
 // @author: https://github.com/Linmoqian
 
 import { ResearchGraphStore } from "../research/decision/store.js";
+import type { ResearchEvent } from "../research/hooks/types.js";
 import { randomUUID } from "node:crypto";
 import {
   closeSync,
@@ -22,6 +23,7 @@ import {
 import { homedir } from "node:os";
 import path from "node:path";
 import type { TaskEvent, TaskEventName, TaskIntervention, TaskSource, TaskState } from "./types.js";
+import { InternalOperationStore, type SubmissionReservation, type WakeClaim, type WakeIntent } from "./internal-operation-store.js";
 
 const YUNFENG_DIR = ".lin";
 const TASKS_DIR = "tasks";
@@ -100,6 +102,7 @@ export class TaskStore {
   private readonly dataDir: string;
   private readonly now: () => string;
   private readonly research: ResearchGraphStore;
+  private operationStore?: InternalOperationStore;
   private readonly states = new Map<string, TaskState>();
   private readonly seqByTask = new Map<string, number>();
 
@@ -111,6 +114,41 @@ export class TaskStore {
     this.research = new ResearchGraphStore(this.dataDir);
     for (const state of this.research.readAll()) { this.states.set(state.id, state); this.seqByTask.set(state.id, state.lastEventSeq); }
     this.loadAll();
+  }
+
+  private get operations(): InternalOperationStore {
+    return this.operationStore ??= new InternalOperationStore(this.dataDir, this.now);
+  }
+
+  /** 同一调用范围和请求标识的 pending 记录需要核对，不具备重新执行资格。 */
+  reserveSubmission(scope: string, requestId: string, fingerprint: string): SubmissionReservation {
+    return this.operations.reserveSubmission(scope, requestId, fingerprint);
+  }
+
+  completeSubmission(scope: string, requestId: string, taskId: string): void {
+    if (!this.get(taskId)) throw new Error("交办回执的任务尚未保存");
+    this.operations.completeSubmission(scope, requestId, taskId);
+  }
+
+  registerWakeIntent(taskId: string, key: string, event: ResearchEvent, availableAt?: string): boolean {
+    if (!this.get(taskId)) throw new Error("唤起意图的任务不存在");
+    return this.operations.registerWakeIntent(taskId, key, event, availableAt);
+  }
+
+  listWakeIntents(taskId?: string): WakeIntent[] {
+    return this.operations.listWakeIntents(taskId);
+  }
+
+  claimWakeIntent(taskId: string, key: string): WakeClaim | undefined {
+    return this.operations.claimWakeIntent(taskId, key);
+  }
+
+  settleWakeIntent(taskId: string, key: string, claimToken: string, outcome: "complete" | "retry"): boolean {
+    return this.operations.settleWakeIntent(taskId, key, claimToken, outcome);
+  }
+
+  recoverWakeIntents(): number {
+    return this.operations.recoverWakeIntents();
   }
 
   private loadAll(): void {

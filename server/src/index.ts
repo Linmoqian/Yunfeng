@@ -1,6 +1,6 @@
 // Yunfeng Server 入口：HTTP + SSE 服务（Node 单进程，进程内嵌 pi SDK）。
 // 对外提供任务与兼容会话 API；仅监听 127.0.0.1。
-// Created on 2026-10-15
+// Created on 2026-11-30
 // @author: https://github.com/Linmoqian
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -36,6 +36,7 @@ import {
 } from "./routes.js";
 import { destroyAllSessions } from "./rpc-manager.js";
 import {
+  handleMcpTaskSubmit,
   handleTaskCapabilities,
   handleTaskCommands,
   handleResearchGraph,
@@ -54,7 +55,10 @@ import {
   handleTaskPatch,
   handleTasksGet,
 } from "./task/task-routes.js";
+import { MCP_TASK_SUBMISSION_PATH, mcpSubmissionGrant } from "./task/mcp-submission.js";
 import { getTaskContext } from "./task/task-context.js";
+import { acquireTaskExecutionHost } from "./task/internal-operation-store.js";
+import { getYunfengDataDir } from "./task/task-store.js";
 import { getPluginRegistry } from "./plugin/instance.js";
 import type { CollectedRoute } from "./plugin/registry.js";
 import type { RouteContext } from "./plugin/types.js";
@@ -114,6 +118,13 @@ function sendResult(res: ServerResponse, result: RouteResult): void {
   res.end(JSON.stringify(result.body ?? null));
 }
 
+const releaseTaskExecutionHost = acquireTaskExecutionHost(getYunfengDataDir());
+process.once("exit", () => {
+  try { releaseTaskExecutionHost(); }
+  catch { console.error("[server] 释放任务执行宿主记录失败，下次启动将核对原进程"); }
+});
+getTaskContext();
+
 /** 插件贡献的 HTTP 路由（模块级收集一次；路由是静态的）。 */
 const pluginRoutes = getPluginRegistry().collectRoutes();
 
@@ -139,6 +150,9 @@ function matchPluginRoute(candidates: CollectedRoute[], method: string, path: st
   return undefined;
 }
 
+const mcpSubmitGrant = mcpSubmissionGrant(process.env);
+// 原始凭据只属于 MCP 宿主。即使本机启动环境误继承，也不传给项目中的工具子进程。
+delete process.env.YUNFENG_MCP_SUBMIT_TOKEN;
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
   const path = url.pathname;
@@ -149,6 +163,9 @@ const server = createServer(async (req, res) => {
   const route = path.startsWith("/api/") ? path.slice(4) : path;
 
   try {
+    if (path === MCP_TASK_SUBMISSION_PATH) {
+      return sendResult(res, await handleMcpTaskSubmit(req, mcpSubmitGrant));
+    }
     const workflowMatch = route.match(/^\/taskboard\/projects\/([^/]+)\/workflow$/);
     if (workflowMatch && (method === "GET" || method === "PUT")) {
       return sendResult(res, handleWorkflow(decodeURIComponent(workflowMatch[1]), method, method === "PUT" ? await readJsonBody(req) : {}));

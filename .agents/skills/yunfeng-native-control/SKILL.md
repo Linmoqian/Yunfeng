@@ -1,11 +1,13 @@
 ---
 name: yunfeng-native-control
-description: "使用 Codex 原生应用工具定位并控制 yunfeng 的 Tauri 开发窗口，读取控件、截图及验证交互。在新增或修改桌面 UI、组件、布局、弹窗、菜单、图标、样式或键盘交互后的原生验收，以及工程师要求调试、查看窗口或排查识别问题时使用。优先复用已有 Tauri dev，检查布局、可访问名称、焦点、Escape 关闭和真实控件状态；不以 Web 截图代替原生验证，不默认持续监视。"
+description: "使用 Codex 原生应用工具检查 Yunfeng 的 Rust Tauri 壳及系统交互，包括窗口、托盘、系统对话框和 WebView 挂载。React 前端开发优先使用 Codex 内置浏览器与同一会话的 Vite 地址。工程师要求原生窗口观察、截图或排查窗口识别问题时加载。"
 ---
 
 # yunfeng 原生应用控制
 
 以工程师指定的窗口和操作为范围，先读取项目 `AGENTS.md`。控制能力来自当前 Codex 环境的 `mcp__cua_repl.js`，技能本身不安装服务、不授予系统权限，也不建立后台监视。工具缺失时说明限制，不把浏览器预览当成原生验收。
+
+界面布局、DOM、React 交互和真实 HTTP/SSE 优先使用同一会话的 Vite 页面。Rust IPC 优先在该应用的 WebView 验证。原生控件路径用于需要操作系统窗口或对话框的验收。
 
 ## 定位开发应用
 

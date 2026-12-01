@@ -5,7 +5,7 @@
 npm create tauri-app@latest
 ```
 
-- 使用生成器选择 React + TypeScript + Vite 模板，采用 TypeScript + Rust 技术路线
+- Tauri 桌面应用由 React + TypeScript + Vite 前端和 Rust 桌面壳组成。React 在 WebView 中渲染界面，Rust 负责窗口、托盘、系统能力及 Tauri IPC。
 - 客户端统一放在 `app/`：`desktop/` 为桌面端，`mobile/` 为移动端，`cli/` 为独立 CLI workspace；移动后端与历史原型分别放在 `app/mobile/backend/`、`app/mobile/legacy/`。运行入口见 [客户端说明](app/README.md)，共享服务继续位于根目录。
 - React 前端按需安装成熟依赖，不重复造车轮；动画库使用 Motion，路由库使用 React Router，图标库使用 Lucide React，UI 组件库使用 Ant Design：
 
@@ -20,7 +20,7 @@ npm create tauri-app@latest
 
     - 组件或页面局部状态优先使用 React `useState` 或 `useReducer`
     - 仅跨页面、跨组件的工作流状态进入 Redux Toolkit
-    - Rust 后端是业务数据的事实来源，前端不维护与其冲突的副本
+    - 按能力读取权威状态。窗口、文件及本机组件存储由 Rust 壳管理，任务、审批与运行状态由任务服务管理。
     - 暂不引入 RTK Query，仅在接入远程 HTTP API 后评估
     - 禁止使用传统手写 Redux、Redux Saga 和 Redux Observable
 
@@ -45,7 +45,8 @@ npm create tauri-app@latest
 
 - 前后端热加载遵循 [详细规范](docs/development/hot-reload.md)：
 
-    - 统一使用 `npm run tauri dev`，由 Vite 提供前端 HMR，由 Tauri 监视 Rust 代码
+    - 使用 `pnpm tauri dev` 启动桌面开发，由 Vite 提供 React HMR，由 Tauri 监视 Rust 壳。
+    - 前端修改后优先在 Codex 内置浏览器打开同一开发会话的 Vite 地址，用真实开发服务验收状态、交互和接口。需要验证 Rust IPC 时连接该应用的 WebView。
     - Rust 变更会重新编译并重启应用，不得假定进程内状态能够保留
     - 后端重启后，前端必须能恢复 IPC 调用、订阅和必要状态
 
@@ -88,7 +89,7 @@ npm create tauri-app@latest
 
 本次接入规范与技能文档；专题中 `.githooks/` 和 `.pi/agents/` 的说明适用于已配置这些设施的项目，Yunfeng 当前使用已有提交检查与宿主子代理能力。
 
-桌面开发与原生验收加载 `.agents/skills/yunfeng-native-control/SKILL.md` 和 `hot-reload`；界面与交互变更加载 `.agents/skills/yunfeng-ui-simplification/SKILL.md`。参考 LianAgent 的技能已按本项目入口与组件适配，先复用现有实例，热重载后核对原生进程数。
+桌面开发加载 `hot-reload`，界面与交互变更加载 `.agents/skills/yunfeng-ui-simplification/SKILL.md`。React 联调优先使用 Codex 内置浏览器和 WebView，托盘、窗口或系统对话框等壳行为加载 `.agents/skills/yunfeng-native-control/SKILL.md`。复用已有开发会话，Rust 重载后核对实际 WebView 和 IPC。
 
 
 ### 身份与交流

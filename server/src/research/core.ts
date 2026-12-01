@@ -53,7 +53,7 @@ export class ProjectCore implements AgentCore {
     private readonly horizon?: (domain: HorizonDomain) => Promise<unknown>, private readonly feedback?: FeedbackSink) {}
   async observe(): Promise<State> {
     const task = this.task();
-    const state = await withToolScope({ signal: this.signal }, () => buildContext(task, this.memory.retrieve({ projectKey: task.cwd, limit: 8 })));
+    const state = await withToolScope({ signal: this.signal }, () => buildContext(task, this.memory));
     if (this.graphStatus) state.facts.push({ key: "component.research-graph", value: this.graphStatus(), timestamp: new Date().toISOString(), source: "UI interaction" });
     return state;
   }
@@ -93,7 +93,8 @@ export class ProjectCore implements AgentCore {
       const current = this.task();
       if (current.autonomy?.jobId !== jobId || current.autonomy.phase === "PAUSED" || !await planAuthorized(current, plan)) throw new Error("TOOL_FORBIDDEN：实验计划授权已失效");
     };
-    return this.jobs.start(jobId, task.cwd, plan, this.completed, this.updateComponent, this.focusComponent, authorize, this.horizon, this.feedback);
+    const missionCondition = task.autonomy!.decision?.mission.condition;
+    return this.jobs.start(jobId, task.cwd, plan, this.completed, this.updateComponent, this.focusComponent, authorize, this.horizon, this.feedback, missionCondition);
   }
   async reflect(result: Result) {
     const task = this.task();

@@ -3,7 +3,7 @@
 ## 统一开发入口
 
 - 桌面开发统一使用项目定义的 `pnpm tauri dev`，由 Tauri CLI 同时管理前端开发服务器和 Rust 应用进程。
-- 仓库现有两个 Tauri 壳，入口分别位于 `app/desktop/`（桌面端 Web UI + 托盘 + 后端编排）与 `app/mobile/`（移动端薄客户端 + 系统通知）。改哪个壳的前端或 Rust 代码就在哪个目录执行 `pnpm tauri dev`；两者互不关联，不要混用目录。
+- 桌面端入口是 `app/desktop/`。React、TypeScript 和 Vite 前端运行于 WebView，Rust 壳负责窗口、托盘、IPC 和服务编排。移动端有独立的 `app/mobile/` 入口，使用各自目录的 `pnpm tauri dev`。
 - `tauri.conf.json` 的 `build.beforeDevCommand` 启动 Vite，`build.devUrl` 必须与 Vite 的开发地址和端口一致。
 - 不额外编写重复的文件监听或进程守护脚本；确有性能问题时，优先使用 `.taurignore` 排除生成文件、构建产物等无关路径。
 - Vite 设置 `clearScreen: false`，避免前端刷新覆盖 Rust 编译错误。
@@ -12,6 +12,8 @@
 ## 前端 HMR
 
 - React、TypeScript 和 CSS 修改由 Vite HMR 局部更新，避免无必要的整窗刷新。
+- 调试界面时先用 Codex 内置浏览器打开当前开发会话的 `devUrl`。在项目中修改 React 源码后，观察同一页面的 HMR、DOM、控制台与网络请求，再通过按钮和键盘操作核对渲染及服务回执。
+- 涉及任务、审批和其他 HTTP/SSE 行为时，验收使用当前分支的开发前端和真实服务，并记录数据来源。需要真实 Rust IPC 时，用同一 Tauri 会话的 WebView 检查桥接调用和结果。窗口、托盘和系统对话框使用原生验收。
 - 模块初始化必须支持完整页面刷新，不得依赖 HMR 保留状态才能正确运行。
 - HMR 后出现状态、订阅或样式异常时，应先执行完整刷新；不得用重复注册监听器等方式掩盖生命周期错误。
 - 前端只能将可丢失的界面临时状态留在内存中；需要跨应用重启保留的数据必须持久化到明确的数据源。

@@ -9,6 +9,7 @@ description: >-
 ## 统一开发入口
 
 - 桌面开发统一使用项目定义的 `pnpm tauri dev`，由 Tauri CLI 同时管理前端开发服务器和 Rust 应用进程。
+- 桌面使用 React + TypeScript + Vite 前端和 Rust Tauri 壳。React 在 WebView 中渲染，Rust 提供窗口、托盘、IPC 和系统能力。
 - 遵循 [开发启动说明](../../../app/desktop/scripts/dev/README.md)：先复用现有实例。新启动清理经路径和进程身份核实的旧开发树；macOS runner 在每次 Rust 重载时回收旧原生应用。核对重载前后进程数量，不能只看编译成功。
 - `tauri.conf.json` 的 `build.beforeDevCommand` 启动 Vite，`build.devUrl` 必须与 Vite 的开发地址和端口一致。
 - 不额外编写重复的文件监听或进程守护脚本；确有性能问题时，优先使用 `.taurignore` 排除生成文件、构建产物等无关路径。
@@ -17,6 +18,7 @@ description: >-
 ## 前端 HMR
 
 - React、TypeScript 和 CSS 修改由 Vite HMR 局部更新，避免无必要的整窗刷新。
+- 优先在 Codex 内置浏览器打开当前工作树的 Vite `devUrl`，使用实际 React 页面核对 HMR、交互和 HTTP/SSE 回执。记录所用服务与数据。需要确认 Rust IPC 时在同一 Tauri 开发会话的 WebView 验证。
 - 模块初始化必须支持完整页面刷新，不得依赖 HMR 保留状态才能正确运行。
 - HMR 后出现状态、订阅或样式异常时，应先执行完整刷新；不得用重复注册监听器等方式掩盖生命周期错误。
 - 前端只能将可丢失的界面临时状态留在内存中；需要跨应用重启保留的数据必须持久化到明确的数据源。

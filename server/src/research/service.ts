@@ -1,12 +1,12 @@
 /* 科研任务编排：复用 TaskStore、审批和 SSE，管理停止、恢复与文件事件。
- * Created on 2026-10-19
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import { summarizeMissing } from "./decision/presentation.js";
 import { RelevanceAnalyzer } from "./relevance/analysis.js";
 import { moveRelations } from "./decision/relations.js";
 import { ResearchGraphComponent } from "./graph-component.js";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { realpath, stat } from "node:fs/promises";
 import { getTaskContext } from "../task/task-context.js";
 import { getMemoryContext } from "../plugins/memory/index.js";
@@ -24,7 +24,7 @@ import { record, step, text } from "./validation.js";
 import { createDecision } from "./decision/engine.js";
 import { HookLayer } from "./hooks/layer.js";
 import { FileHooks } from "./hooks/files.js";
-import { researchEvent } from "./hooks/types.js";
+import { researchEvent, type ResearchEvent } from "./hooks/types.js";
 import { researchMessageRole } from "./messages.js";
 import { researchComponents, settleResearchReports } from "./components.js";
 import type { Plan } from "./types.js";
@@ -32,15 +32,24 @@ import { toolArbiter } from "./tool-arbiter.js";
 import { stopResearchJob } from "./terminal.js";
 import { taskHorizon } from "./horizon-ports.js";
 import type { TaskCommand, TaskModelRef, TaskState } from "../task/types.js";
+import type { WakeClaim, WakeIntent } from "../task/internal-operation-store.js";
 
 const phaseLabels = { OBSERVING: "观察项目", PLANNING: "制定计划", EXECUTING: "提交实验", WAITING: "等待事件", REFLECTING: "核对与反思", PAUSED: "已暂停", COMPLETED: "目标已验收", FAILED: "需要处理" };
+const lifecycleWakePrefix = "research:lifecycle:";
+type LifecycleAction = Extract<ResearchEvent, { kind: "lifecycle" }>["action"];
+const lifecycleWakes = (intents: WakeIntent[]) => intents.filter((intent) => intent.key.startsWith(lifecycleWakePrefix) && intent.event.kind === "lifecycle");
+const taskWakePrefix = (goal: string) => `${lifecycleWakePrefix}${createHash("sha256").update(goal).digest("hex")}:`;
+const activeCheckpoint = (task: TaskState | undefined) => task?.mode === "research" && task.status !== "archived" && task.autonomy
+  && !["PAUSED", "FAILED", "COMPLETED"].includes(task.autonomy.phase) ? task.autonomy : undefined;
 export function publicResearchTask(task: TaskState) {
   return { ...task, ...(task.autonomy ? { autonomy: { ...task.autonomy, observation: undefined } } : {}) };
 }
 export class ResearchService {
   constructor(private readonly context = getTaskContext(), private readonly memory = getMemoryContext().service, private readonly reasoner = piReasoner, private readonly relevance = new RelevanceAnalyzer()) {}
   private readonly jobs = new JobExecutor();
-  private readonly instances = new Map<string, { runtime: ResearchRuntime; controller: AbortController; hooks: HookLayer; files: FileHooks; bridge: PiResearchBridge }>();
+  private readonly instances = new Map<string, { runtime: ResearchRuntime; controller: AbortController; hooks: HookLayer; files: FileHooks; bridge: PiResearchBridge; finishLifecycle(): void }>();
+  private readonly pendingStarts = new Set<string>();
+  private wakeQueueRecovered = false;
   private closed = false;
   private readonly lifecycle = new LifecycleLane();
   private readonly recovering = new Map<string, Promise<void>>();
@@ -111,11 +120,12 @@ export class ResearchService {
     } finally { this.graphRequests.delete(id); }
   }
 
-  async create(cwd: string, goal: string, model: TaskModelRef | undefined, options: Record<string, unknown>): Promise<TaskState> {
+  async create(cwd: string, goal: string, model: TaskModelRef | undefined, options: Record<string, unknown>, startImmediately = true): Promise<TaskState> {
     text(goal, 10000);
     const root = await realpath(cwd);
     if (!(await stat(root)).isDirectory()) throw new Error("科研范围必须是项目目录");
-    if (this.closed || this.instances.size >= 4) throw new Error("自主任务容量已满，先暂停一个任务");
+    if (this.closed) throw new Error("科研服务已停止");
+    if (startImmediately && this.instances.size >= 4) throw new Error("自主任务容量已满，先暂停一个任务");
     const skills = parseResearchSkills(options.skills);
     await loadResearchSkills(root, getAgentDir(), skills);
     if (this.closed) throw new Error("科研服务已停止");
@@ -140,23 +150,94 @@ export class ResearchService {
     const task = this.context.store.create({ cwd: root, sessionId: `research-${randomUUID()}`, title: goal.slice(0, 60), source: "task" });
     this.context.store.update(task.id, (s) => {
       s.mode = "research"; s.model = model; s.activeToolNames = ["observe", "plan", "execute", "reflect"];
-      s.autonomy = { schemaVersion: 1, goal, phase: "OBSERVING", cycle: 0, maxCycles: Number(maxCycles), reason: "开始观察项目", ...(skills.length ? { skills } : {}), permissions: { commands: parsedCommands, writeRoots }, decision: createDecision(goal, decisionBudget), ...(strategyModel ? { decisionModel: strategyModel } : {}) };
+      s.autonomy = { schemaVersion: 1, goal, phase: startImmediately ? "OBSERVING" : "PAUSED", cycle: 0, maxCycles: Number(maxCycles), reason: startImmediately ? "开始观察项目" : "等待工程师确认并开始", ...(skills.length ? { skills } : {}), permissions: { commands: parsedCommands, writeRoots }, decision: createDecision(goal, decisionBudget), ...(strategyModel ? { decisionModel: strategyModel } : {}) };
+      if (!startImmediately) {
+        s.status = "waiting_input";
+        s.currentAction = "等待工程师确认并开始";
+      }
     });
     await this.message(task.id, goal, "user");
-    this.start(task.id);
+    if (startImmediately) {
+      this.enqueueLifecycleWake(task, "started", "created");
+      this.start(task.id);
+    }
     return task;
   }
 
-  private start(id: string, action: "started" | "resumed" | "recovered" = "started"): void {
-    if (this.instances.has(id)) return;
-    if (this.closed || this.instances.size >= 4) {
-      this.context.store.update(id, (s) => { s.autonomy!.phase = "PAUSED"; s.autonomy!.reason = "等待自主任务空位后手动继续"; s.status = "waiting_input"; });
+  private initializeWakeQueue(): void {
+    if (this.wakeQueueRecovered) return;
+    this.context.store.recoverWakeIntents();
+    this.wakeQueueRecovered = true;
+  }
+
+  private enqueueLifecycleWake(task: TaskState, action: LifecycleAction, cause: string): void {
+    this.initializeWakeQueue();
+    this.context.store.registerWakeIntent(task.id, `${taskWakePrefix(task.autonomy!.goal)}${action}:${cause}`, researchEvent({ kind: "lifecycle", action }));
+  }
+
+  private settleWake(claim: WakeClaim, outcome: "complete" | "retry" = "complete"): void {
+    if (!this.context.store.settleWakeIntent(claim.taskId, claim.key, claim.claimToken, outcome)) {
+      throw new Error("科研唤起认领已失效");
+    }
+  }
+
+  private discardWakes(id: string, discard: (intent: WakeIntent) => boolean): void {
+    for (const intent of lifecycleWakes(this.context.store.listWakeIntents(id))) {
+      if (!discard(intent)) continue;
+      const claim = this.context.store.claimWakeIntent(id, intent.key);
+      if (claim) this.settleWake(claim);
+    }
+  }
+
+  private drainPendingStarts(): void {
+    for (const id of this.pendingStarts) {
+      if (this.closed || this.instances.size >= 4) break;
+      this.start(id);
+    }
+  }
+
+  private start(id: string): void {
+    this.pendingStarts.delete(id);
+    if (this.closed || this.instances.has(id)) return;
+    const task = this.context.store.get(id);
+    if (!task || !activeCheckpoint(task)) return;
+    if (this.instances.size >= 4) {
+      this.pendingStarts.add(id);
       return;
     }
-    const task = this.context.store.get(id)!;
     const controller = new AbortController();
     let runtime: ResearchRuntime;
-    const hooks = new HookLayer(() => task.autonomy!, (signals) => !runtime.busy && !task.autonomy!.approvalId && (!task.autonomy!.jobId || (!!task.autonomy!.result && signals.some((s) => s.event.kind === "job_completed" || s.event.kind === "lifecycle"))), (signals) => runtime.trigger(signals));
+    let lifecycleClaim: WakeClaim | undefined;
+    let settlementBlocked = false;
+    const settleLifecycle = (outcome: "complete" | "retry" = "complete") => {
+      if (!lifecycleClaim) return;
+      try {
+        this.settleWake(lifecycleClaim, outcome);
+      } catch (error) {
+        settlementBlocked = true;
+        throw error;
+      }
+      lifecycleClaim = undefined;
+      settlementBlocked = false;
+    };
+    const offerLifecycle = () => {
+      const state = activeCheckpoint(this.context.store.get(id));
+      if (this.closed || !state || controller.signal.aborted || runtime.busy || lifecycleClaim || state.approvalId || unresolvedJob(state)) return;
+      const prefix = taskWakePrefix(state.goal);
+      for (const intent of lifecycleWakes(this.context.store.listWakeIntents(id))) {
+        const claim = this.context.store.claimWakeIntent(id, intent.key);
+        if (!claim) continue;
+        if (!claim.key.startsWith(prefix) || state.trigger?.signals.some((signal) => signal.event.id === claim.event.id)) {
+          this.settleWake(claim);
+          continue;
+        }
+        lifecycleClaim = claim;
+        if (!hooks.publish(claim.event)) settleLifecycle("retry");
+        break;
+      }
+    };
+    // 结算失败时保留上一轮 trigger，重启才能确认该意图已派发。
+    const hooks = new HookLayer(() => task.autonomy!, (signals) => !this.closed && !settlementBlocked && !runtime.busy && !task.autonomy!.approvalId && (!task.autonomy!.jobId || (!!task.autonomy!.result && signals.some((s) => s.event.kind === "job_completed" || s.event.kind === "lifecycle"))), (signals) => runtime.trigger(signals));
     const files = new FileHooks(() => task, (event) => { hooks.publish(event); }, (error) => {
       void this.pause(id, `项目 Hook 失效：${error.message}`).then(() => this.context.hub.emit(id, "task_updated", publicResearchTask(task))).catch((failure) => console.error("[research] Hook 停止失败", (failure as Error).message));
     });
@@ -205,20 +286,37 @@ export class ResearchService {
       message: (value) => this.message(id, value),
       authorize: (plan) => planAuthorized(this.context.store.get(id)!, plan),
       requestApproval: (plan) => this.requestApproval(id, plan),
-      settled: () => hooks.flush(),
+      settled: () => {
+        try {
+          settleLifecycle();
+          offerLifecycle();
+        } catch {
+          console.error("[research] 科研唤起结算或认领失败，保留记录供恢复");
+        } finally {
+          hooks.flush();
+        }
+      },
     });
-    this.instances.set(id, { runtime, controller, hooks, files, bridge });
+    this.instances.set(id, { runtime, controller, hooks, files, bridge, finishLifecycle: settleLifecycle });
     const listener = this.context.hub.subscribeTask(id, (event) => {
       if (event.type === "task_updated") files.refresh();
       if (["COMPLETED", "FAILED", "PAUSED"].includes(task.autonomy!.phase)) {
         controller.abort();
         hooks.close(); bridge.close();
-        void Promise.all([runtime.stop(), files.close()]).finally(() => { if (this.instances.get(id)?.runtime === runtime) this.instances.delete(id); });
+        void Promise.all([runtime.stop(), files.close()]).finally(() => {
+          if (this.instances.get(id)?.runtime === runtime) {
+            this.instances.delete(id);
+            settleLifecycle();
+            this.discardWakes(id, () => true);
+            this.drainPendingStarts();
+          }
+        }).catch(() => console.error("[research] 无法结束科研唤起"));
       }
     });
     controller.signal.addEventListener("abort", listener, { once: true });
     files.refresh();
-    hooks.publish(researchEvent({ kind: "lifecycle", action }));
+    try { offerLifecycle(); }
+    catch { console.error("[research] 科研唤起认领失败，保留记录供恢复"); }
   }
 
   private async requestApproval(id: string, plan: Plan): Promise<void> {
@@ -239,7 +337,10 @@ export class ResearchService {
     this.context.runtime.resolveIntervention(id, requestId, approved);
     this.context.store.update(id, (s) => { delete s.autonomy!.approvalId; if (approved) s.autonomy!.authorizedPlan = JSON.stringify(s.autonomy!.plan); });
     if (approved) this.instances.get(id)?.hooks.publish(researchEvent({ kind: "approval_granted", requestId }));
-    else await this.pauseTask(id, "科学家拒绝了实验计划");
+    else {
+      await this.pauseTask(id, "科学家拒绝了实验计划");
+      this.drainPendingStarts();
+    }
     return true;
   }
   command(id: string, command: TaskCommand): Promise<unknown> {
@@ -265,6 +366,7 @@ export class ResearchService {
     } else if (command.type === "getQueue" || command.type === "clearQueue") return { steering: [], followUp: [] };
     else throw new Error("科研模式仅通过四个核心接口运行，此命令不适用");
     await this.context.hub.emit(id, "task_updated", publicResearchTask(task));
+    this.drainPendingStarts();
     return { ok: true };
   }
   /** 本地受信适配器报告观察文件变化；暂停或不在观察范围时返回 false。 */
@@ -272,10 +374,14 @@ export class ResearchService {
     return this.instances.get(id)?.bridge.notify(paths) ?? false;
   }
   pause(id: string, reason: string): Promise<void> {
-    return this.lifecycle.run(id, () => this.pauseTask(id, reason));
+    return this.lifecycle.run(id, async () => {
+      await this.pauseTask(id, reason);
+      this.drainPendingStarts();
+    });
   }
   private async pauseTask(id: string, reason: string): Promise<void> {
     const item = this.instances.get(id), task = this.context.store.get(id)!;
+    this.pendingStarts.delete(id);
     this.context.store.update(id, (s) => { s.autonomy!.phase = "PAUSED"; s.autonomy!.reason = reason; s.status = "waiting_input"; s.currentAction = `已暂停：${reason}`; delete s.autonomy!.authorizedPlan; });
     this.context.runtime.invalidateInterventionsForTask(id);
     this.context.store.update(id, (s) => { delete s.autonomy!.approvalId; });
@@ -303,6 +409,8 @@ export class ResearchService {
         this.publishState(task);
       }
       this.instances.delete(id);
+      item?.finishLifecycle();
+      this.discardWakes(id, () => true);
     }
     if (cleanupError) throw cleanupError;
   }
@@ -317,14 +425,21 @@ export class ResearchService {
     await this.pauseTask(id, "准备继续");
     if (this.closed || this.instances.size >= 4) throw new Error("自主任务容量已满");
     this.context.store.update(id, (s) => { s.autonomy!.phase = "OBSERVING"; s.autonomy!.maxCycles = Math.max(s.autonomy!.maxCycles, s.autonomy!.cycle + 20); });
-    this.start(id, "resumed");
+    this.enqueueLifecycleWake(this.context.store.get(id)!, "resumed", randomUUID());
+    this.start(id);
   }
   recover(): void {
     if (this.closed) return;
+    this.initializeWakeQueue();
     for (const task of this.context.store.findAll().filter((s) => s.mode === "research" && s.autonomy?.schemaVersion === 1)) {
-      if (task.status === "archived" || this.instances.has(task.id) || this.recovering.has(task.id)) continue;
+      if (this.instances.has(task.id) || this.recovering.has(task.id)) continue;
+      if (task.status === "archived") {
+        this.discardWakes(task.id, () => true);
+        continue;
+      }
       const state = task.autonomy!;
       if (unresolvedJob(state)) {
+        this.discardWakes(task.id, () => true);
         this.context.runtime.invalidateInterventionsForTask(task.id);
         this.context.store.update(task.id, (s) => { s.autonomy!.result = { job_id: state.jobId!, status: "interrupted", output: "服务重启，作业结果未知；不会自动重跑", completedAt: new Date().toISOString() }; settleResearchReports(s.autonomy!, s.autonomy!.result); delete s.autonomy!.approvalId; delete s.autonomy!.authorizedPlan; s.autonomy!.phase = "PAUSED"; s.autonomy!.reason = "作业中断，核对后继续"; s.status = "waiting_input"; s.currentAction = "已暂停：作业中断，核对后继续"; });
         const recovery = stopResearchJob(state.jobId!).catch((error) => {
@@ -336,10 +451,25 @@ export class ResearchService {
         void recovery.catch(() => {});
         this.publishState(task);
       } else if (state.approvalId || state.authorizedPlan) {
+        this.discardWakes(task.id, () => true);
         this.context.runtime.invalidateInterventionsForTask(task.id);
         this.context.store.update(task.id, (s) => { delete s.autonomy!.approvalId; delete s.autonomy!.authorizedPlan; s.autonomy!.phase = "PAUSED"; s.autonomy!.reason = "重启后授权已失效"; s.status = "waiting_input"; s.currentAction = "已暂停：重启后授权已失效"; });
         this.publishState(task);
-      } else if (!["PAUSED", "FAILED", "COMPLETED"].includes(state.phase)) this.start(task.id, "recovered");
+      } else {
+        const active = activeCheckpoint(task);
+        const prefix = taskWakePrefix(state.goal);
+        const dispatched = new Set(state.trigger?.signals.map((item) => item.event.id));
+        // Runtime 在观察及派发作业前保存已接收的信号。重启时先结算该信号，恢复从最新检查点另行唤起。
+        this.discardWakes(task.id, (intent) => !active || !intent.key.startsWith(prefix) || dispatched.has(intent.event.id));
+        if (!active) continue;
+        const pending = lifecycleWakes(this.context.store.listWakeIntents(task.id)).some((intent) => intent.key.startsWith(prefix) && !dispatched.has(intent.event.id));
+        if (!pending && (state.result || state.phase !== "WAITING")) {
+          const lastEvent = state.trigger?.signals.at(-1)?.event.id ?? "legacy";
+          this.enqueueLifecycleWake(task, "recovered", `${state.phase}:${state.cycle}:${state.result?.job_id ?? "no-job"}:${lastEvent}`);
+        }
+        // 普通等待只恢复订阅，文件 Hook 绑定后会回读并在真实事实变化时唤起。
+        this.start(task.id);
+      }
     }
   }
   private publishState(task: TaskState): void {
@@ -355,6 +485,7 @@ export class ResearchService {
   async close(): Promise<void> {
     this.graphAbort.abort();
     this.closed = true;
+    this.pendingStarts.clear();
     await this.lifecycle.drain();
     this.graphs.clear();
     const failures: unknown[] = [];
