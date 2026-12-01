@@ -74,7 +74,7 @@ export function WorkspaceNavigation(props: WorkspaceNavigationProps) {
   return <nav className={styles.navigation} aria-label="工作区导航">
     <button type="button" className={`${styles.navButton} ${styles.newChat}`} onClick={props.onNew} aria-label="新建任务"><MessageSquarePlus size={16} /><span>新建任务</span></button>
     <button type="button" className={styles.navButton} onClick={() => props.onUtility("resources", "资源")} aria-label="打开资源"><Folder size={16} /><span>资源</span></button>
-    <button type="button" className={styles.navButton} onClick={() => props.onUtility("board", "云殿")} aria-label="打开云殿"><img src={yundianPalace} alt="" width={18} height={18} /><span>云殿</span></button>
+    <button type="button" className={styles.navButton} onClick={() => props.onUtility("board", "任务看板")} aria-label="打开任务看板"><img src={yundianPalace} alt="" width={18} height={18} /><span>任务看板</span></button>
     <div className={styles.search}><Search size={15} /><input type="search" value={props.search} onChange={(event) => props.onSearch(event.target.value)} placeholder="寻觅" aria-label="搜索工作区" onKeyDown={(event) => { if (event.key === "Escape") props.onSearch(""); }} />
       {props.search && <button type="button" className={styles.iconButton} onClick={() => props.onSearch("")} aria-label="清除搜索"><X size={12} /></button>}
     </div>

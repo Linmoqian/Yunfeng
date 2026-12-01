@@ -1,6 +1,6 @@
 ---
 name: yunfeng-native-control
-description: "使用 Codex 原生应用工具定位并控制 yunfeng 的 Tauri 开发窗口，读取控件、截图及验证交互。在新增或修改桌面 UI、组件、布局、弹窗、菜单、图标、样式或键盘交互后的原生验收，以及工程师要求调试、查看窗口或排查识别问题时使用。优先复用已有 Tauri dev，检查布局、可访问名称、焦点、Escape 关闭和真实控件状态；不以 Web 截图代替原生验证，不默认持续监视。"
+description: "使用 Codex 原生应用工具定位并控制 yunfeng 的 Tauri 开发窗口，读取控件、截图及验证交互。在原生窗口、托盘、Rust IPC、权限、重启恢复需要验收，或工程师要求原生调试、查看窗口与排查识别问题时使用。优先复用已有 Tauri dev，检查布局、可访问名称、焦点、Escape 关闭和真实控件状态；不以 Web 截图代替原生验证，不默认持续监视。"
 ---
 
 # yunfeng 原生应用控制
@@ -9,7 +9,7 @@ description: "使用 Codex 原生应用工具定位并控制 yunfeng 的 Tauri �
 
 ## 定位开发应用
 
-启动规则见 [桌面开发启动](../../../app/desktop/scripts/dev/README.md)。先确认是否已有目标开发实例；需要启动或重启且任务已授权时，在 `app/desktop/` 执行 `pnpm tauri dev`，保留运行会话以读取编译和启动输出。只要求检查窗口时复用已有实例。新入口会核对并退出本仓库旧开发实例；Rust 重载的 runner 还会清理旧原生实例，不应为只读观察擅自重启。
+先按[开发启动与热加载](../../../docs/development/hot-reload.md)判断是否需要原生验收。启动方式见[桌面开发启动](../../../app/desktop/scripts/dev/README.md)。先确认是否已有目标开发实例；需要启动或重启且任务已授权时，在 `app/desktop/` 执行 `pnpm tauri dev`，保留运行会话以读取编译和启动输出。只要求检查窗口时复用已有实例。新入口会核对并退出本仓库旧开发实例；Rust 重载的 runner 还会清理旧原生实例，不应为只读观察擅自重启。
 
 macOS 当前启动链为 `scripts/dev/tauri.mjs` → Tauri/Cargo → `scripts/dev/macos-app.mjs` → 开发 `.app`。依据当前仓库绝对路径、实际编译输出和公共配置定位应用包，常规输出为：
 
