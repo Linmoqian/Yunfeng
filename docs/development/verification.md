@@ -2,52 +2,38 @@
 
 ## 1. 适用范围
 
-以下改动必须验证：
-
-- 运行时行为、业务逻辑或接口行为。
-- 构建流程、依赖、配置或环境约束。
-- 数据格式、序列化、迁移或兼容性。
-- UI 展示、交互、路由或页面状态。
-
-仅修改说明文字、注释、拼写或排版时，可以不运行完整测试，但必须检查变更范围、差异内容、链接与示例，确认没有夹带行为性改动。
+运行行为、接口、构建、依赖、配置、数据格式和界面变更都要验证。仅修改文档、注释或排版时，检查差异、链接和示例即可。
 
 ## 2. 验证原则
 
-- 优先使用项目已有测试、检查和构建命令。
-- 验证范围应覆盖本次改动及其直接影响面；高风险改动再扩大回归范围。
-- 保留核心流程、数据持久化、权限边界、异常恢复与已修复问题的回归测试，不追求全量覆盖或覆盖率数字。
-- 简单默认值、文案格式、源码字符串和透传实现不逐项写测试；同一路径已有有效验证时，不重复增加测试。测试关注外部结果，避免读取私有状态来复刻实现。
-- 项目没有测试体系时，不为单次改动强行引入测试框架；使用最小可运行脚本、命令或明确的手动步骤。
-- 修复 bug 时，先用测试或最小步骤复现问题，再修复并验证相关回归。
-- 增加校验时，同时覆盖合法输入和非法输入，并核对各自预期行为。
-- 重构时，使用相同输入、测试或操作步骤确认重构前后外部行为一致。
+- 开工时选定能核对预期结果的最小验证，优先复用原入口和已有测试。修复问题时先用相同步骤复现，再验证修复结果。
+- 日常开发先跑受影响的测试文件或测试用例。失败后先修首个明确问题，只重跑受影响的检查。独立的静态检查、测试和审阅可以并行。
+- 当改动跨模块或触及公共契约、持久化与迁移、权限、恢复、依赖或打包时，扩大到受影响调用方和关键路径。验证命令按本次影响面选择。
+- 测试核对用户可见结果与公共契约。现有测试已覆盖同一行为时直接复用。校验逻辑同时覆盖合法和非法输入。重构沿用相同输入确认外部行为一致。
 
 ## 3. 页面验证
 
-前端自动化测试使用 Vitest、React Testing Library、`@testing-library/user-event`、`@testing-library/jest-dom` 和 jsdom，不使用 Playwright。单元测试与组件测试优先；真实前后端跨栈验收放在项目根目录 `tests/`。
-
-页面改动按以下顺序选择验证方式，并在当前方式不可用时逐级降级：
-
-1. 使用项目已有的测试、检查或验证脚本，核对关键状态与结果。
-2. 提供编号清晰的手动验证步骤、测试数据与预期结果。
-
-发生降级时，必须说明上一级方式不可用的原因。仅确认页面能够打开，不等于完成了交互验证。
+- React 展示与交互改动优先复用当前工作树的 Vite 或 WebView，在 Codex 内置浏览器实际操作并保留截图。截图记录关键状态，交互要验证触发后结果。
+- 涉及 HTTP 或 SSE 时保留真实连接的验证，检查资源加载、请求结果和状态更新。涉及 Tauri IPC、原生窗口、系统权限或进程重启恢复时，补做对应的原生验收。
+- 单元与组件测试沿用 Vitest、React Testing Library、`@testing-library/user-event`、`@testing-library/jest-dom` 和 jsdom，Tauri IPC 用 `vi.mock` 隔离。浏览器验证使用 Codex 内置浏览器。
+- 当前环境无法完成某项验证时，记录限制、可复现步骤与预期结果。
 
 ## 4. 自动化验证命令
 
-- 桌面 `app/desktop/` 的 `pnpm test` 当前执行 Node 测试；`pnpm exec tsc --noEmit` 执行类型检查。
-- 移动 `app/mobile/` 的 `pnpm test` 当前执行 `vitest run`；需要监听时使用 `pnpm exec vitest`。
-- Server 和 Gateway 的 `pnpm test` 执行 Node 测试；不要使用未配置的 `test:run` 脚本。
-- 类型检查、ESLint、构建与测试分别执行，具体命令以项目 `package.json` 中已有脚本为准。
-- 不设置全量覆盖目标；覆盖率仅用于辅助定位缺口，不作为增加测试的理由。
+从仓库根目录运行下列 pnpm 命令。把尖括号里的名称替换为实际文件或过滤词。
+
+| 改动范围 | 定向验证 |
+| --- | --- |
+| 文档 | `pnpm check:docs`、`git diff --check`。修改文档链接检查器时加 `pnpm test:docs`。 |
+| 桌面 React / TypeScript | `pnpm --filter yunfeng-web exec tsc --noEmit`。组件行为使用 `pnpm --filter yunfeng-web exec vitest run --environment jsdom tests/<文件>.test.tsx`。 |
+| 桌面 Node 逻辑 | `pnpm --filter yunfeng-web exec node --experimental-strip-types --test tests/<文件>.test.ts`。整个 Node 测试集使用 `pnpm --filter yunfeng-web test`，覆盖桌面 `tests/*.test.ts`。 |
+| 共享 UI | `pnpm --filter @yunfeng/ui check`、`pnpm --filter @yunfeng/ui exec vitest run <测试文件>`，随后核对受影响的客户端入口。 |
+| Server | `pnpm --filter yunfeng-server exec tsx --test test/<文件>.test.ts`。涉及公共行为或跨模块时运行 `pnpm --filter yunfeng-server test`。 |
+| Gateway | `pnpm --filter yunfeng-gateway exec tsx --test test/<文件>.test.ts`。涉及公共行为或跨模块时运行 `pnpm --filter yunfeng-gateway test`。 |
+| 移动前端 | `pnpm --dir app/mobile exec vitest run <测试文件>`。涉及多个流程时运行 `pnpm --dir app/mobile test`。 |
+| Rust / Tauri | 从受影响的 `Cargo.toml` 所在目录运行 `cargo fmt --check`，按 crate 支持的 feature 执行 `cargo clippy` 和 `cargo test <过滤词>`。 |
+| 构建或打包 | 选择受影响模块的构建命令。桌面 Web 产物使用 `pnpm --filter yunfeng-web build`，原生开发入口见[前后端热加载规范](hot-reload.md)。 |
 
 ## 5. 验证记录与最终汇报
 
-只汇报实际执行过的验证，不得把代码审阅、静态推断或计划执行写成“已验证”。命令失败、环境受限或未运行时，应如实说明结果和原因。
-
-最终汇报至少包含：
-
-- 改动内容与影响范围。
-- 实际执行的命令或操作步骤，以及通过或失败结果。
-- 未执行的验证、未覆盖范围及原因。
-- 仍存在的风险、限制或后续建议；没有时明确说明。
+汇报实际执行的命令或操作、结果和证据。说明失败、无法执行的检查和未覆盖的路径。浏览器截图随界面交付附上。
