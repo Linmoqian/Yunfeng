@@ -1,11 +1,6 @@
+# Yunfeng 开发规范
 
-- 从官网采用模板构建：
-
-```powershell
-npm create tauri-app@latest
-```
-
-- 使用生成器选择 React + TypeScript + Vite 模板，采用 TypeScript + Rust 技术路线
+- 桌面端前端使用 React、TypeScript 和 Vite，桌面壳使用 Rust 和 Tauri。新建壳时使用官方 React + TypeScript 模板。
 - 客户端统一放在 `app/`：`desktop/` 为桌面端，`mobile/` 为移动端，`cli/` 为独立 CLI workspace；移动后端与历史原型分别放在 `app/mobile/backend/`、`app/mobile/legacy/`。运行入口见 [客户端说明](app/README.md)，共享服务继续位于根目录。
 - React 前端按需安装成熟依赖，不重复造车轮；动画库使用 Motion，路由库使用 React Router，图标库使用 Lucide React，UI 组件库使用 Ant Design：
 
@@ -41,13 +36,11 @@ npm create tauri-app@latest
     - 可失败操作返回 `Result`，生产路径禁止随意使用 `unwrap`、`expect` 或 `panic!`
     - 不得跨 `await` 持有锁；阻塞任务与异步执行器隔离
     - capabilities、permissions、文件访问和外部命令遵循最小权限与输入校验
-    - 提交前执行项目支持范围内的 `cargo fmt --check`、`cargo clippy` 和 `cargo test`
+    - Rust 改动在受影响的 crate 执行格式、Clippy 和相关测试，命令见[验证规范](docs/development/verification.md)。
 
 - 前后端热加载遵循 [详细规范](docs/development/hot-reload.md)：
 
-    - 统一使用 `npm run tauri dev`，由 Vite 提供前端 HMR，由 Tauri 监视 Rust 代码
-    - Rust 变更会重新编译并重启应用，不得假定进程内状态能够保留
-    - 后端重启后，前端必须能恢复 IPC 调用、订阅和必要状态
+    - 桌面原生开发从 `app/desktop/` 运行 `pnpm tauri dev`。前端改动先复用对应工作树的 Vite 预览，在 Codex 内置浏览器操作和截图。涉及原生窗口、权限、IPC 或进程重启时验证实际 Tauri 链路。
 
 - 前端自动化测试使用 Vitest、React Testing Library、`@testing-library/user-event`、`@testing-library/jest-dom` 和 jsdom，不使用 Playwright
 - 测试保留核心流程、权限、持久化、异常恢复和关键回归，不追求全量覆盖；简单默认值、文案和透传实现不逐项测试，同一路径避免重复验证
@@ -97,7 +90,9 @@ npm create tauri-app@latest
 
 ### 任务执行原则
 
-从指令和之前的对话上下文推断工程师的意图和任务范围，倾向于采取行动，并将工程师预期的任务执行到底。工程师表达了执行新工作或修复问题的意图时，坚持下去直到预期目标完成；自主推进目标（例如创建隔离工作树/检出、解决合并冲突、执行只读操作、创建草稿 PR 等），除非操作明显具有破坏性或不可逆。
+- 开工先明确工程师要看到的结果和最小验收。沿现有入口找到对应实现、组件与测试，小改动直接完成。跨模块改动先打通一条可验证的主流程。
+- 批量并行处理彼此独立的查找、读取和验证。并行修改时按文件或职责分配负责人，在共享入口汇合后统一验收。依赖步骤按顺序执行。
+- 局部、可逆的实现决定自主推进。只有决定会改变需求、风险或兼容性时才请求确认，等待答复期间继续推进无依赖的工作。任务以结果通过最小验收并交付为完成条件。
 
 ### 通用约束
 
@@ -114,13 +109,12 @@ npm create tauri-app@latest
 
 ### 询问边界
 
-遇到不可逆或高风险操作、删除/覆盖/迁移重要数据、修改外部接口或持久化格式、引入新框架或重型依赖、推送/发布/部署、访问或暴露敏感信息时，先暂停并询问工程师。
+不可逆操作、重要数据变更、外部接口或持久化格式变更、引入新框架或重型依赖、访问或暴露敏感信息，以及远程推送、发布和部署均需取得明确授权。工程师明确要求发起 PR 时，授权覆盖本次分支的推送和该 PR 的创建。
 
 ### 验证与汇报
 
-- 任何可能改变行为、构建、依赖、配置、数据格式或界面的改动都应有相应验证；只报告实际运行过的验证，未运行或失败时说明原因。浏览器前端需要截图验证。
-- 可逆、低影响的变更不写与实现重复的测试；运行与变更相称的测试，仅在必要时扩大。
-- 任务完成后简洁汇报改动、实际运行的验证、提交信息、未解决风险与过程中发现的技术问题；没有提交或没有运行测试时明确说明原因。
+- 按[验证规范](docs/development/verification.md)选择受影响的检查，优先运行能证明结果的定向验证。公用契约、权限、数据兼容性和跨模块流程按实际影响扩大验证。
+- 汇报工程师看到的结果、实际验证、提交或 PR，以及仍待核对的事项。界面改动附真实浏览器或原生截图。
 
 ## Agent 与程序自动化
 
