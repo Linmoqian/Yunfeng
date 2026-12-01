@@ -44,6 +44,7 @@
 
 ## 设计（design/）
 
+- [科研关系图谱](design/research-relation-graph.md)：研究目标、分组、探索和实验的横向排版。
 - [智能体团队与任务看板](design/agent-team-taskboard.md)：开发任务的团队触发、成员沟通和看板回执。
 - [机器人遥测适配器](design/robot-telemetry-adapters.md)：网线与 Wi‑Fi 接入设备网关，读取机械臂关节和车辆坐标。
 - [yunfeng-mobile-backend.md](./design/yunfeng-mobile-backend.md)：移动后端（配对 / RustDesk sidecar）设计
