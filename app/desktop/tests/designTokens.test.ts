@@ -1,3 +1,7 @@
+/* 验证共享设计变量及任务看板主题。
+ * Created on 2026-11-30
+ * @author: https://github.com/Linmoqian
+ */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -58,7 +62,7 @@ test("淡紫强调色与主按钮文字在明暗主题均保持可读对比度",
   }
 });
 
-test("云殿共享应用主题，挂载时不覆盖全局主题或读取独立偏好", () => {
+test("任务看板共享应用主题，挂载时不覆盖全局主题或读取独立偏好", () => {
   const board = readFileSync(new URL("../src/features/taskboard/App.tsx", import.meta.url), "utf8");
   assert.match(board, /resolvedMode: theme, setMode: setTheme.*useThemeMode\(\)/);
   assert.doesNotMatch(board, /document\.documentElement\.(?:dataset\.theme|style\.colorScheme)\s*=/);

@@ -1,5 +1,5 @@
 /* LianAgent 工作区导航：项目树、会话、团队与设置入口。
- * Created on 2026-10-19
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import { App, Input } from "antd";

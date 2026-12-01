@@ -1,8 +1,8 @@
 /* 使用 Lin 配置下的 Pi 进行结构化决策，隔离普通工具和扩展。
- * Created on 2026-10-19
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
-import { createAgentSessionFromServices, getAgentDir, SessionManager } from "../agent/sdk.js";
+import { createAgentSessionFromServices, getAgentDir, SessionManager, SettingsManager } from "../agent/sdk.js";
 import { researchResources, type ResearchResources } from "./resources.js";
 import { researchPolicy } from "./policy.js";
 import { validateLiteratureLearning } from "./literature/evidence.js";
@@ -13,6 +13,8 @@ import { parsePlan, parseLearning } from "./validation.js";
 import { parseSummaries } from "./decision/presentation.js";
 import { parseClassification } from "./relevance/analysis.js";
 import { parseProposal } from "./decision/proposal.js";
+import { DecisionBlocked } from "./decision/engine.js";
+import { assertResearchRetryFits, boundedResearchPrompt, researchInputBudget } from "./context-budget.js";
 export type Reasoner = (phase: "decide" | "plan" | "reflect" | "relate" | "summarize", context: unknown, signal: AbortSignal) => Promise<unknown>;
 function modelFailure(phase: string, detail = ""): Error {
   // 上游错误可能包含凭据、请求正文或内部地址，只公开状态码与固定诊断。
@@ -85,8 +87,12 @@ export function piReasoner(cwd: string, model?: TaskModelRef, options: ResearchR
     const phaseContract = phase === "decide" ? decisionContract : phase === "relate" ? relationContract : phase === "summarize" ? summaryContract : contract;
     const resourceLoader = await researchResources(cwd, agentDir, phase, `${researchPolicy}\n${phaseContract}`, options);
     signal.throwIfAborted();
-    const services = { cwd, agentDir, settingsManager: settings, modelRuntime, resourceLoader, diagnostics: [] };
-    const scope = await resolveVisibleModels(services.modelRuntime, settings.getEnabledModels());
+    // 阶段上下文由宿主控制。关闭额外的 SDK 摘要与预热，不写入用户的 Pi 设置。
+    const settingsManager = SettingsManager.inMemory(settings.getSettings(), { projectTrusted: settings.isProjectTrusted() });
+    settingsManager.setCompactionEnabled(false);
+    settingsManager.setCacheWarmingMode("off");
+    const services = { cwd, agentDir, settingsManager, modelRuntime, resourceLoader, diagnostics: [] };
+    const scope = await resolveVisibleModels(modelRuntime, settings.getEnabledModels());
     const provider = settings.getDefaultProvider(), modelId = settings.getDefaultModel();
     const initial = selectInitialModelScope(scope, { ...(model ? { requestedModel: model } : {}), ...(provider && modelId ? { defaultModel: { provider, modelId } } : {}) });
     const { session } = await createAgentSessionFromServices({ services, sessionManager: SessionManager.inMemory(cwd), noTools: "all", tools: [], ...(initial.model ? { model: initial.model } : {}) });
@@ -94,8 +100,11 @@ export function piReasoner(cwd: string, model?: TaskModelRef, options: ResearchR
     signal.addEventListener("abort", abort, { once: true });
     try {
       signal.throwIfAborted();
-      let prompt = JSON.stringify({ phase, context });
+      if (!session.model || session.model.api === "pi-virtual") throw new DecisionBlocked("科研推理需要已知输入窗口的模型，请调整模型设置");
+      const budget = researchInputBudget(session.model, session.systemPrompt);
+      let prompt = boundedResearchPrompt(phase, context, budget);
       for (let attempt = 0; attempt < 2; attempt += 1) {
+        if (attempt > 0) assertResearchRetryFits(prompt, session.messages, budget);
         await session.prompt(prompt, { expandPromptTemplates: false });
         signal.throwIfAborted();
         const message = [...session.messages].reverse().find((m) => m.role === "assistant");

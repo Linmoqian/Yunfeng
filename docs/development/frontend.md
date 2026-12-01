@@ -9,6 +9,7 @@
 
 ## 技术选型
 
+- 桌面界面使用 React + TypeScript + Vite，在 Rust Tauri 壳的 WebView 内运行。UI 调试优先打开同一会话的 Vite 地址，在 Codex 内置浏览器验证实际界面与服务响应。[桌面热重载与验收](hot-reload.md)
 - 动画使用 Motion。
 - 路由使用 React Router。
 - UI 组件使用 Ant Design。
@@ -22,7 +23,7 @@
 
 - 组件局部状态优先使用 `useState` 或 `useReducer`。
 - 仅将跨页面、跨组件的工作流状态纳入 Redux Toolkit。
-- Rust 后端是业务数据的事实来源，前端避免维护与其冲突的状态副本。
+- 从持有数据的服务读取权威状态。任务、审批和运行状态来自任务服务，窗口和本机组件存储来自 Rust 壳，界面根据快照和事件渲染。
 - 暂不引入 RTK Query；出现远程 HTTP API 后再评估。
 - 不使用传统手写 Redux、Redux Saga 或 Redux Observable。
 

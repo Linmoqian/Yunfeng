@@ -1,6 +1,6 @@
 # Yunfeng 开发规范
 
-- 桌面端前端使用 React、TypeScript 和 Vite，桌面壳使用 Rust 和 Tauri。新建壳时使用官方 React + TypeScript 模板。
+- 桌面前端使用 React、TypeScript 和 Vite，在 WebView 中渲染。Rust Tauri 壳负责窗口、托盘、系统能力和 IPC。新建壳时使用官方 React + TypeScript 模板。
 - 客户端统一放在 `app/`：`desktop/` 为桌面端，`mobile/` 为移动端，`cli/` 为独立 CLI workspace；移动后端与历史原型分别放在 `app/mobile/backend/`、`app/mobile/legacy/`。运行入口见 [客户端说明](app/README.md)，共享服务继续位于根目录。
 - React 前端按需安装成熟依赖，不重复造车轮；动画库使用 Motion，路由库使用 React Router，图标库使用 Lucide React，UI 组件库使用 Ant Design：
 
@@ -15,7 +15,7 @@
 
     - 组件或页面局部状态优先使用 React `useState` 或 `useReducer`
     - 仅跨页面、跨组件的工作流状态进入 Redux Toolkit
-    - Rust 后端是业务数据的事实来源，前端不维护与其冲突的副本
+    - 按能力读取权威状态。窗口、文件及本机组件存储由 Rust 壳管理，任务、审批与运行状态由任务服务管理。
     - 暂不引入 RTK Query，仅在接入远程 HTTP API 后评估
     - 禁止使用传统手写 Redux、Redux Saga 和 Redux Observable
 
@@ -40,7 +40,7 @@
 
 - 前后端热加载遵循 [详细规范](docs/development/hot-reload.md)：
 
-    - 桌面原生开发从 `app/desktop/` 运行 `pnpm tauri dev`。前端改动先复用对应工作树的 Vite 预览，在 Codex 内置浏览器操作和截图。涉及原生窗口、权限、IPC 或进程重启时验证实际 Tauri 链路。
+    - 桌面原生开发从 `app/desktop/` 运行 `pnpm tauri dev`。前端改动先复用对应工作树的 Vite 预览，在 Codex 内置浏览器操作和截图。涉及 HTTP 或 SSE 时使用当前分支的前端和真实服务联调。Rust IPC 在同一 Tauri 会话的 WebView 验证，原生窗口、权限或重启恢复在对应的 Tauri 实例验收。
 
 - 前端自动化测试使用 Vitest、React Testing Library、`@testing-library/user-event`、`@testing-library/jest-dom` 和 jsdom，不使用 Playwright
 - 测试保留核心流程、权限、持久化、异常恢复和关键回归，不追求全量覆盖；简单默认值、文案和透传实现不逐项测试，同一路径避免重复验证
@@ -81,7 +81,7 @@
 
 本次接入规范与技能文档；专题中 `.githooks/` 和 `.pi/agents/` 的说明适用于已配置这些设施的项目，Yunfeng 当前使用已有提交检查与宿主子代理能力。
 
-桌面开发与原生验收加载 `.agents/skills/yunfeng-native-control/SKILL.md` 和 `hot-reload`；界面与交互变更加载 `.agents/skills/yunfeng-ui-simplification/SKILL.md`。参考 LianAgent 的技能已按本项目入口与组件适配，先复用现有实例，热重载后核对原生进程数。
+桌面开发加载 `hot-reload`，界面与交互变更加载 `.agents/skills/yunfeng-ui-simplification/SKILL.md`。React 联调优先使用 Codex 内置浏览器和 WebView，托盘、窗口或系统对话框等壳行为加载 `.agents/skills/yunfeng-native-control/SKILL.md`。复用已有开发会话，Rust 重载后核对实际 WebView 和 IPC。
 
 
 ### 身份与交流

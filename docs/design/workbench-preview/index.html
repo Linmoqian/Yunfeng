@@ -1,0 +1,558 @@
+<!doctype html>
+<!-- Yunfeng 桌面工作台交互预览。Created on 2026-11-30
+     @author: https://github.com/Linmoqian -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>云枫工作台设计预览</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 14px/1.55 "Segoe UI Variable", "Microsoft YaHei UI", system-ui, sans-serif;
+      --paper: #fffefc;
+      --sidebar: #f4f2f8;
+      --review: #faf9fc;
+      --line: #e8e4ee;
+      --ink: #242332;
+      --muted: #626072;
+      --accent: #5c4289;
+      --selected: #eae2f5;
+      --green: #275b47;
+      --green-bg: #e9f2ea;
+      --amber: #754916;
+      --amber-bg: #f8edd9;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; color: var(--ink); background: var(--paper); }
+    button, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button, textarea { -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 3px;
+    }
+    button:disabled { cursor: default; opacity: .45; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(25px, 3vw, 38px); line-height: 1.25; letter-spacing: -.045em; }
+    h2 { font-size: 17px; line-height: 1.5; }
+    h3 { font-size: 14px; }
+    :where(.top, .brand, .project, .composer-actions, .review-head, .doc-tabs, .meta-row) {
+      display: flex; align-items: center;
+    }
+    .top {
+      height: 58px; gap: 18px; padding: 0 18px 0 20px; border-bottom: 1px solid var(--line);
+      background: var(--sidebar);
+    }
+    .brand { min-width: 173px; gap: 9px; font-size: 16px; font-weight: 700; }
+    .mark {
+      width: 21px; height: 21px; background: var(--accent);
+      clip-path: polygon(50% 0, 71% 27%, 92% 23%, 86% 53%, 100% 67%, 64% 71%, 56% 100%,
+        45% 100%, 38% 71%, 0 67%, 16% 53%, 9% 23%, 29% 27%);
+    }
+    .project { gap: 9px; min-width: 0; color: var(--muted); overflow: hidden; white-space: nowrap; }
+    .project strong { overflow: hidden; color: var(--ink); text-overflow: ellipsis; }
+    .preview-label { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .quiet-button, .pill-button, .send {
+      border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px;
+      background: var(--paper); white-space: nowrap;
+    }
+    .quiet-button:hover, .pill-button:hover { background: var(--selected); }
+    .shell {
+      height: calc(100vh - 58px); height: calc(100dvh - 58px); display: grid;
+      grid-template-columns: 194px minmax(0, 1fr) clamp(285px, 30vw, 432px);
+      grid-template-areas: "nav main review";
+    }
+    .shell.review-closed { grid-template-columns: 194px minmax(0, 1fr); grid-template-areas: "nav main"; }
+    .nav {
+      grid-area: nav; min-width: 0; padding: 22px 12px 12px; display: flex; flex-direction: column;
+      border-right: 1px solid var(--line); background: var(--sidebar); overflow: auto;
+    }
+    .nav-label { color: var(--muted); font-size: 12px; padding: 0 10px 8px; }
+    .nav-project { margin: 0 10px 17px; font-weight: 650; }
+    .nav-list { display: grid; gap: 4px; }
+    .nav-button {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 37px;
+      padding: 6px 10px; text-align: left; background: none; border: 0; border-radius: 8px;
+    }
+    .nav-button:hover, .nav-button[aria-current="page"] { background: var(--selected); }
+    .nav-button[aria-current="page"] { color: var(--accent); font-weight: 660; }
+    .nav-button small { color: var(--muted); font-size: 11px; }
+    .nav-count {
+      background: var(--amber-bg); color: var(--amber); padding: 1px 7px; border-radius: 999px; font-size: 11px;
+    }
+    .nav-footer {
+      margin-top: auto; padding: 13px 9px 4px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px;
+    }
+    main { grid-area: main; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .reading { overflow: auto; flex: 1; min-height: 0; }
+    .reading-inner, .compose-inner { width: min(100%, 760px); margin: 0 auto; }
+    .reading-inner { padding: 35px clamp(22px, 4.2vw, 62px) 24px; }
+    .page-heading { padding-bottom: 19px; border-bottom: 1px solid var(--line); }
+    .meta-row { gap: 10px; flex-wrap: wrap; margin-bottom: 9px; }
+    .mode { color: var(--accent); font-size: 12px; font-weight: 700; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 2px 8px;
+      background: var(--amber-bg); color: var(--amber); font-size: 11px; font-weight: 650;
+    }
+    .pill::before { content: ""; width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
+    .pill.positive { background: var(--green-bg); color: var(--green); }
+    .page-heading > p { margin-top: 8px; color: var(--muted); }
+    .entries { display: grid; gap: 16px; margin: 19px 0 0; padding: 0; list-style: none; }
+    .entry { display: grid; grid-template-columns: 43px minmax(0, 1fr); gap: 10px; }
+    .entry time { padding-top: 3px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .entry p { color: var(--muted); margin-top: 3px; }
+    .text-action {
+      border: 0; padding: 2px 0; background: transparent; color: var(--accent);
+      font-weight: 650; text-decoration: underline; text-underline-offset: 3px;
+    }
+    .text-action:hover { color: #392260; }
+    .pending-note { border-left: 2px solid #b58240; margin-top: 20px; padding: 3px 0 3px 12px; }
+    .pending-note p { color: var(--muted); margin: 3px 0; }
+    .compose { padding: 8px clamp(14px, 3.1vw, 39px) 15px; background: var(--paper); }
+    .compose-inner { padding: 8px 9px 8px 13px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+    .compose textarea {
+      display: block; width: 100%; min-height: 35px; max-height: 100px; padding: 3px 1px; border: 0; resize: vertical;
+    }
+    .composer-actions { justify-content: space-between; gap: 8px; margin-top: 4px; color: var(--muted); font-size: 12px; }
+    .send { color: white; background: var(--accent); border-color: var(--accent); font-size: 12px; }
+    .review {
+      grid-area: review; min-width: 0; display: flex; flex-direction: column; min-height: 0;
+      border-left: 1px solid var(--line); background: var(--review);
+    }
+    .review-head { justify-content: space-between; gap: 10px; padding: 15px 17px 10px; }
+    .review-head h2 { font-size: 15px; }
+    .review-head button { border: none; background: none; padding: 4px 8px; border-radius: 6px; font-size: 18px; }
+    .review-head button:hover { background: var(--selected); }
+    .review-tabs { display: flex; min-width: 0; align-items: center; border-bottom: 1px solid var(--line); }
+    .doc-tabs { flex: 1; gap: 5px; padding: 0 12px 7px; overflow-x: auto; scrollbar-width: none; }
+    .doc-tab {
+      flex: none; border: 0; border-radius: 6px; padding: 5px 8px; color: var(--muted);
+      background: transparent; font-size: 12px;
+    }
+    .doc-tab:hover, .doc-tab[aria-pressed="true"] { background: var(--selected); color: var(--accent); }
+    .panels { flex: 1; min-height: 0; overflow: auto; }
+    .panel { padding: 19px 18px; }
+    .panel > :where(p, h3, table, div, blockquote, ul, button, dl) { margin-top: 12px; }
+    .panel h3 { margin-top: 21px; }
+    .panel p, .panel li { color: var(--muted); }
+    .panel table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .panel th, .panel td { text-align: left; padding: 7px 3px; border-bottom: 1px solid var(--line); }
+    .review.source-open .review-head { display: none; }
+    .review.source-open .doc-tabs { padding: 3px 7px; }
+    .pdf-more { position: relative; flex: none; margin-right: 5px; }
+    .pdf-more summary { display: grid; place-items: center; width: 27px; min-height: 27px; cursor: pointer; border-radius: 5px; list-style: none; }
+    .pdf-more summary:hover { background: var(--selected); }
+    .pdf-more summary:focus-visible, .pdf-more a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .pdf-menu {
+      position: absolute; z-index: 3; top: 100%; right: 0; display: grid; min-width: max-content;
+      padding: 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); box-shadow: 0 4px 16px #25133514;
+    }
+    .pdf-menu :is(a, button) {
+      padding: 6px 8px; border: 0; border-radius: 4px; color: var(--ink); background: none; text-align: left; text-decoration: none;
+    }
+    .pdf-menu :is(a, button):hover { background: var(--selected); }
+    .pdf-panel { padding: 0; position: relative; min-height: 100%; background: white; }
+    .pdf-display { display: block; width: 100%; height: auto; background: white; }
+    .pdf-controls {
+      position: sticky; bottom: 4px; width: max-content; margin: 0 auto; display: flex; align-items: center; gap: 7px;
+      padding: 2px 3px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper); font-size: 12px;
+    }
+    .pdf-controls button { padding: 0 7px; }
+    .tools { display: grid; gap: 2px; padding: 0; list-style: none; }
+    .tools button {
+      display: flex; width: 100%; justify-content: space-between; gap: 10px; padding: 8px 1px;
+      border: 0; border-bottom: 1px solid var(--line); text-align: left; background: transparent; color: var(--ink);
+    }
+    .tools button:hover { color: var(--accent); }
+    .tools span { color: var(--muted); font-size: 12px; }
+    .activity { padding-left: 17px; }
+    .activity li { margin-bottom: 6px; }
+    .board-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 17px; }
+    .column { min-width: 0; padding-top: 7px; border-top: 2px solid var(--line); }
+    .column.waiting { border-color: #c19255; }
+    .column h2 { font-size: 14px; margin-bottom: 8px; }
+    .column p { color: var(--muted); font-size: 12px; }
+    .board-card {
+      display: grid; gap: 7px; width: 100%; margin-bottom: 8px; padding: 9px;
+      text-align: left; border: 1px solid var(--line); background: var(--paper); border-radius: 8px;
+    }
+    .board-card:hover { border-color: var(--accent); }
+    .board-card small { color: var(--muted); }
+    .board-card .pill { justify-self: start; }
+    .replies { display: grid; gap: 8px; margin-top: 12px; }
+    .replies p { padding-left: 10px; border-left: 2px solid var(--line); overflow-wrap: anywhere; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    @media (max-width: 900px) {
+      .shell, .shell.review-closed { grid-template-columns: 175px minmax(0, 1fr); grid-template-areas: "nav main"; }
+      .brand { min-width: 147px; }
+      .review {
+        position: fixed; z-index: 2; top: 58px; right: 0; bottom: 0; width: min(100%, 400px);
+        box-shadow: -6px 0 20px #25133514;
+      }
+    }
+    @media (max-width: 620px) {
+      .top { gap: 8px; padding: 0 9px; }
+      .brand { min-width: auto; font-size: 15px; }
+      .project { display: none; }
+      .top .quiet-button { min-height: 44px; }
+      .shell, .shell.review-closed { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "nav" "main"; }
+      .nav { padding: 4px 7px; border: 0; border-bottom: 1px solid var(--line); }
+      .nav-label, .nav-project, .nav-footer { display: none; }
+      .nav-list { display: flex; gap: 2px; overflow-x: auto; }
+      .nav-button { flex: none; min-height: 44px; padding: 6px 8px; font-size: 12px; }
+      .nav-button small { display: none; }
+      .reading-inner { padding: 18px 16px 23px; }
+      .entry { grid-template-columns: 38px minmax(0, 1fr); gap: 6px; }
+      .board-columns { grid-template-columns: 1fr; }
+      .board-card, .doc-tab, .send, .review-head button, .text-action { min-height: 44px; }
+      .compose { padding-bottom: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true"></span>云枫</div>
+    <div class="project"><span>工作台</span><span aria-hidden="true">/</span><strong>时序建模</strong></div>
+    <span class="preview-label">交互预览 · 演示数据</span>
+    <button class="quiet-button" id="toggle-review" type="button" aria-controls="review" aria-expanded="true">收起审阅区</button>
+  </header>
+  <div class="shell" id="shell">
+    <nav class="nav" aria-label="项目与任务">
+      <span class="nav-label">项目</span><p class="nav-project">时序建模</p>
+      <div class="nav-list">
+        <button class="nav-button" data-view="board" type="button">任务看板<span class="nav-count" id="pending-count" aria-label="1 项等我处理">1</span></button>
+        <button class="nav-button" data-view="research" type="button" aria-current="page">时序模型训练对照<small>科研</small></button>
+        <button class="nav-button" data-view="dev" type="button">修复会话恢复<small>开发</small></button>
+      </div>
+      <p class="nav-footer">项目工作区</p>
+    </nav>
+    <main aria-label="任务工作区">
+      <div class="reading" id="reading">
+        <div class="reading-inner">
+          <article data-page="research">
+            <header class="page-heading">
+              <div class="meta-row"><span class="mode">科研模式</span><span class="pill" id="research-status">待我处理</span></div>
+              <h1 tabindex="-1">时序模型训练对照</h1>
+              <p>对比固定训练预算下的基线与新方案，保留可复核的论文证据。</p>
+            </header>
+            <ol class="entries">
+              <li class="entry"><time>09:12</time><div><h2>训练对照完成</h2><p>两组使用同一数据划分与训练预算。候选方案验证集 F1 从 0.821 升至 0.846。</p></div></li>
+              <li class="entry"><time>10:05</time><div><h2>独立验收通过</h2><p>验收复核了数据划分和三次重复结果，独立试跑达到事先约定的门槛。</p><button class="text-action" data-open="report" type="button">独立验收报告</button></div></li>
+              <li class="entry"><time>10:18</time><div><h2>论文结果已关联证据</h2><p>把 F1 比较归入稿件引用 E-04，可回查报告第 3 页表 2。</p><button class="text-action" data-open="source" type="button">论文引用 E-04</button></div></li>
+            </ol>
+            <section class="pending-note" id="decision-note">
+              <h2>请确认下一轮预算</h2><p>新增两个随机种子需要约 2 个 GPU 小时。</p>
+              <button class="text-action" data-open="decision" type="button">查看审批请求</button>
+            </section>
+            <div class="replies" id="research-replies" aria-live="polite"></div>
+          </article>
+          <article data-page="dev" hidden>
+            <header class="page-heading">
+              <div class="meta-row"><span class="mode">开发模式</span><span class="pill positive">测试中</span></div>
+              <h1 tabindex="-1">修复会话恢复</h1><p>重新连接后继续显示最近一次确认的任务进度与历史。</p>
+            </header>
+            <ol class="entries">
+              <li class="entry"><time>09:28</time><div><h2>定位重连竞态</h2><p>重连前发起的快照读取可能晚于恢复后的订阅事件返回。</p></div></li>
+              <li class="entry"><time>10:02</time><div><h2>应用版本校验</h2><p>界面按服务确认的任务版本更新，晚到的旧状态保留在调试记录。</p></div></li>
+              <li class="entry"><time>10:14</time><div><h2>运行定向回归</h2><p>快照顺序校验已通过，继续检查断线后重复事件。</p><button class="text-action" data-open="tests" type="button">打开验证记录</button></div></li>
+            </ol>
+            <div class="replies" id="dev-replies" aria-live="polite"></div>
+          </article>
+          <section data-page="board" hidden>
+            <header class="page-heading"><h1 tabindex="-1">任务看板</h1><p>时序建模</p></header>
+            <div class="board-columns">
+              <section class="column waiting" id="waiting-column"><h2>等我处理</h2><p id="waiting-empty" hidden>当前没有待办。</p></section>
+              <section class="column" id="experiment-column"><h2>实验</h2><p id="experiment-empty">当前没有任务。</p></section>
+              <section class="column"><h2>验证</h2><button class="board-card" data-view="dev" type="button"><strong>修复会话恢复</strong><small>开发 Agent</small><span class="pill positive">测试中</span></button></section>
+            </div>
+            <button class="board-card" id="research-card" data-view="research" type="button"><strong>时序模型训练对照</strong><small>科研 Agent</small><span class="pill" id="research-card-status">待我处理</span></button>
+          </section>
+        </div>
+      </div>
+      <form class="compose" id="compose">
+        <div class="compose-inner">
+          <label class="sr-only" for="draft">补充工作记录</label>
+          <textarea id="draft" placeholder="补充当前任务的要求或记录…" rows="1"></textarea>
+          <div class="composer-actions"><span id="compose-mode">科研模式</span><button class="send" type="submit">添加示例记录</button></div>
+        </div>
+      </form>
+    </main>
+    <aside class="review" id="review" aria-label="审阅区">
+      <div class="review-head"><h2>审阅区</h2><button id="close-review" type="button" aria-label="收起审阅区" title="收起审阅区">×</button></div>
+      <div class="review-tabs">
+        <nav class="doc-tabs" aria-label="审阅页签">
+          <button class="doc-tab" data-open="activity" aria-pressed="true" type="button">任务活动</button>
+          <button class="doc-tab" data-open="report" aria-pressed="false" type="button" hidden>独立验收报告</button>
+          <button class="doc-tab" data-open="citation" aria-pressed="false" type="button" hidden>论文引用 E-04</button>
+          <button class="doc-tab" data-open="source" aria-pressed="false" type="button" hidden>验收报告.pdf</button>
+          <button class="doc-tab" data-open="decision" aria-pressed="false" type="button" hidden>审批请求</button>
+          <button class="doc-tab" data-open="tests" aria-pressed="false" type="button" hidden>验证记录</button>
+        </nav>
+        <details class="pdf-more" id="pdf-more" hidden>
+          <summary aria-label="PDF 更多操作">⋯</summary>
+          <div class="pdf-menu">
+            <a href="validation-report.pdf" download="验收报告.pdf">下载 PDF 原件</a>
+            <button data-open="citation" type="button">查看引用记录</button>
+          </div>
+        </details>
+      </div>
+      <div class="panels" id="panels">
+        <section class="panel" data-doc="activity">
+          <h2>任务工具</h2>
+          <ul class="tools" data-task-tools="research">
+            <li><button data-open="report" type="button">独立验收报告<span>运行记录</span></button></li>
+            <li><button data-open="source" type="button">论文引用 E-04<span>证据定位</span></button></li>
+            <li id="activity-decision"><button data-open="decision" type="button">审批请求<span>追加预算</span></button></li>
+          </ul>
+          <ul class="tools" data-task-tools="dev" hidden><li><button data-open="tests" type="button">验证记录<span>定向回归</span></button></li></ul>
+          <h3>最近更新</h3>
+          <ul class="activity" data-task-activity="research"><li>10:18 · 结果段已关联引用 E-04</li><li>10:05 · 独立验收通过</li><li>09:12 · 训练作业结束</li></ul>
+          <ul class="activity" data-task-activity="dev" hidden><li>10:14 · 开始定向回归</li><li>10:02 · 已记录状态校验变更</li></ul>
+        </section>
+        <section class="panel" data-doc="report" hidden>
+          <h2>独立验收报告</h2><p>验收批次 R-17 · 10:05</p>
+          <h3>同一验证集的对照结果</h3>
+          <table aria-label="对照组验证集 F1">
+            <thead><tr><th scope="col">方案</th><th scope="col">F1</th><th scope="col">重复</th></tr></thead>
+            <tbody><tr><th scope="row">基线</th><td>0.821</td><td>3 次</td></tr><tr><th scope="row">候选方案</th><td>0.846</td><td>3 次</td></tr></tbody>
+          </table>
+          <p>独立复跑达到 F1 ≥ 0.84 的验收门槛。当前记录适用于约定的数据划分。</p>
+          <button class="text-action" data-open="source" type="button">定位到第 3 页表 2</button>
+        </section>
+        <section class="panel" data-doc="citation" hidden>
+          <h2>论文引用 E-04</h2><p>稿件位置 · 结果 / 基线对比</p>
+          <h3>文稿主张</h3><p>固定预算下，候选方案的验证集 F1 提高 0.025。</p>
+          <h3>引用下的证据</h3><p>独立验收 R-17，第 3 页表 2。支持当前数据划分下的验证集对照。</p>
+          <button class="text-action" data-open="source" type="button">查看原文</button>
+        </section>
+        <section class="pdf-panel" data-doc="source" aria-label="验收报告原文" hidden>
+          <img class="pdf-display" id="pdf-fallback" src="validation-report-page-3.png" alt="独立验收报告第 3 页，表 2 对比基线和候选方案的 F1" loading="lazy">
+          <canvas class="pdf-display" id="pdf-canvas" role="img" aria-label="独立验收报告第 3 页" hidden></canvas>
+          <div class="pdf-controls" id="pdf-controls" role="group" aria-label="PDF 翻页" hidden>
+            <button class="quiet-button" id="pdf-prev" type="button" aria-label="上一页">‹</button>
+            <span id="pdf-page" aria-live="polite">第 3 页</span>
+            <button class="quiet-button" id="pdf-next" type="button" aria-label="下一页">›</button>
+          </div>
+        </section>
+        <section class="panel" data-doc="decision" hidden>
+          <h2>追加训练预算</h2><p>用 2 个 GPU 小时验证两个新增随机种子。演示处理后，卡片回到「实验」列。</p>
+          <div id="decision-actions"><button class="pill-button" data-resolve="approved" type="button">演示批准</button> <button class="pill-button" data-resolve="declined" type="button">维持现有预算</button></div>
+          <p id="decision-result" role="status" hidden></p>
+        </section>
+        <section class="panel" data-doc="tests" hidden>
+          <h2>验证记录</h2><p>会话恢复 · 10:14</p>
+          <ul class="activity"><li>快照乱序时保留最新进度 · 已通过</li><li>重新订阅后忽略重复事件 · 验证中</li></ul>
+        </section>
+      </div>
+    </aside>
+  </div>
+  <script>
+    const elements = (selector) => [...document.querySelectorAll(selector)];
+    const byId = (id) => document.getElementById(id);
+    const narrowLayout = matchMedia("(max-width: 900px)");
+    const state = {
+      view: "research",
+      task: "research",
+      doc: "activity",
+      lastDocs: { research: "activity", dev: "activity" },
+      openDocs: { research: new Set(["activity"]), dev: new Set(["activity"]) },
+      drafts: { research: "", dev: "" },
+      scroll: {},
+      pending: true,
+      reviewOpen: !narrowLayout.matches,
+      reviewTrigger: null,
+    };
+    const reviewToggle = byId("toggle-review");
+    const draft = byId("draft");
+    const reading = byId("reading");
+    const navBar = document.querySelector(".nav");
+    const review = byId("review");
+    const reportPdf = { loading: false, rendering: false, page: 3, file: null };
+    const pdfCanvas = byId("pdf-canvas");
+    const pdfPrevious = byId("pdf-prev");
+    const pdfNext = byId("pdf-next");
+
+    function updatePdfControls() {
+      pdfPrevious.disabled = reportPdf.rendering || reportPdf.page <= 1;
+      pdfNext.disabled = reportPdf.rendering || reportPdf.page >= reportPdf.file.numPages;
+      byId("pdf-page").textContent = `第 ${reportPdf.page} 页 / 共 ${reportPdf.file.numPages} 页`;
+    }
+
+    function showPdfFallback() {
+      pdfCanvas.hidden = true;
+      byId("pdf-controls").hidden = true;
+      byId("pdf-fallback").hidden = false;
+    }
+
+    async function renderPdfPage(pageNumber) {
+      if (reportPdf.rendering) return;
+      reportPdf.rendering = true;
+      updatePdfControls();
+      try {
+        const page = await reportPdf.file.getPage(pageNumber);
+        const naturalSize = page.getViewport({ scale: 1 });
+        const pixels = Math.min(window.devicePixelRatio || 1, 2);
+        const width = Math.max(260, pdfCanvas.parentElement.clientWidth) * pixels;
+        const viewport = page.getViewport({ scale: width / naturalSize.width });
+        pdfCanvas.width = Math.ceil(viewport.width);
+        pdfCanvas.height = Math.ceil(viewport.height);
+        await page.render({ canvas: pdfCanvas, canvasContext: pdfCanvas.getContext("2d"), viewport }).promise;
+        reportPdf.page = pageNumber;
+        pdfCanvas.setAttribute("aria-label", `独立验收报告第 ${pageNumber} 页`);
+        pdfCanvas.hidden = false;
+        byId("pdf-controls").hidden = false;
+        byId("pdf-fallback").hidden = true;
+      } catch {
+        showPdfFallback();
+      } finally {
+        reportPdf.rendering = false;
+        updatePdfControls();
+      }
+    }
+
+    async function loadPdf() {
+      if (reportPdf.loading || reportPdf.file) return;
+      reportPdf.loading = true;
+      try {
+        const pdfjs = await import("./pdfjs/pdf.mjs");
+        pdfjs.GlobalWorkerOptions.workerSrc = "./pdfjs/pdf.worker.mjs";
+        reportPdf.file = await pdfjs.getDocument("validation-report.pdf").promise;
+        await renderPdfPage(reportPdf.page);
+      } catch {
+        showPdfFallback();
+      } finally {
+        reportPdf.loading = false;
+      }
+    }
+
+    function setReview(open, restoreFocus = true) {
+      state.reviewOpen = open;
+      review.hidden = !open;
+      byId("shell").classList.toggle("review-closed", !open);
+      reviewToggle.setAttribute("aria-expanded", String(open));
+      reviewToggle.textContent = open ? "收起审阅区" : "打开审阅区";
+      if (!open && restoreFocus) {
+        const trigger = state.reviewTrigger;
+        const target = narrowLayout.matches && trigger?.isConnected && !trigger.closest("[hidden]")
+          ? trigger
+          : reviewToggle;
+        target.focus({ preventScroll: true });
+      }
+    }
+
+    function renderDocument() {
+      for (const button of elements(".doc-tab")) {
+        const doc = button.dataset.open;
+        button.hidden = !state.openDocs[state.task].has(doc);
+        button.setAttribute("aria-pressed", String(doc === state.doc));
+      }
+      for (const panel of elements("[data-doc]")) panel.hidden = panel.dataset.doc !== state.doc;
+      for (const group of elements("[data-task-tools]")) group.hidden = group.dataset.taskTools !== state.task;
+      for (const group of elements("[data-task-activity]")) group.hidden = group.dataset.taskActivity !== state.task;
+      review.classList.toggle("source-open", state.doc === "source");
+      byId("pdf-more").hidden = state.doc !== "source";
+      byId("pdf-more").open = false;
+      byId("panels").scrollTop = 0;
+    }
+
+    function openDocument(doc, trigger) {
+      if (!review.contains(trigger)) state.reviewTrigger = trigger;
+      state.doc = doc;
+      state.lastDocs[state.task] = doc;
+      state.openDocs[state.task].add(doc);
+      renderDocument();
+      setReview(true);
+      const fromTab = trigger.classList.contains("doc-tab");
+      if (doc === "source") {
+        if (!reportPdf.file) void loadPdf();
+        else if (!fromTab && (reportPdf.page !== 3 || pdfCanvas.hidden)) void renderPdfPage(3);
+      }
+      if (!fromTab) {
+        document.querySelector(`.doc-tab[data-open="${doc}"]`).focus();
+      }
+    }
+
+    function showView(view, trigger) {
+      state.scroll[state.view] = reading.scrollTop;
+      state.drafts[state.task] = draft.value;
+      state.view = view;
+      for (const page of elements("[data-page]")) page.hidden = page.dataset.page !== view;
+      for (const button of elements(".nav-button")) {
+        if (button.dataset.view === view) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
+      }
+      byId("compose").hidden = view === "board";
+      if (view === "board") setReview(false, false);
+      if (view !== "board") {
+        state.task = view;
+        state.doc = state.lastDocs[view];
+        draft.value = state.drafts[view];
+        byId("compose-mode").textContent = view === "research" ? "科研模式" : "开发模式";
+        renderDocument();
+      }
+      document.querySelector(`[data-page="${view}"] h1`).focus({ preventScroll: true });
+      reading.scrollTop = state.scroll[view] || 0;
+      if (narrowLayout.matches && navBar.contains(trigger)) setReview(false, false);
+    }
+
+    function placeResearchCard() {
+      byId(state.pending ? "waiting-column" : "experiment-column").append(byId("research-card"));
+      byId("pending-count").hidden = !state.pending;
+      byId("waiting-empty").hidden = state.pending;
+      byId("experiment-empty").hidden = !state.pending;
+      byId("decision-note").hidden = !state.pending;
+      byId("activity-decision").hidden = !state.pending;
+    }
+
+    function resolveDecision(choice) {
+      state.pending = false;
+      placeResearchCard();
+      const approved = choice === "approved";
+      const label = approved ? "后续实验待运行" : "结果待整理";
+      for (const id of ["research-status", "research-card-status"]) {
+        byId(id).textContent = label;
+        byId(id).classList.add("positive");
+      }
+      byId("decision-actions").hidden = true;
+      const result = byId("decision-result");
+      result.hidden = false;
+      result.textContent = approved ? "演示中已批准。卡片回到「实验」列。" : "演示中已保留原预算。卡片回到「实验」列。";
+      result.tabIndex = -1;
+      result.focus();
+    }
+
+    document.addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      if (button.dataset.view) showView(button.dataset.view, button);
+      if (button.dataset.open) openDocument(button.dataset.open, button);
+      if (button.dataset.resolve) resolveDecision(button.dataset.resolve);
+    });
+    reviewToggle.addEventListener("click", () => {
+      state.reviewTrigger = reviewToggle;
+      setReview(!state.reviewOpen);
+    });
+    byId("close-review").addEventListener("click", () => setReview(false));
+    pdfPrevious.addEventListener("click", () => void renderPdfPage(reportPdf.page - 1));
+    pdfNext.addEventListener("click", () => void renderPdfPage(reportPdf.page + 1));
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && state.reviewOpen) setReview(false);
+    });
+    byId("compose").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const note = draft.value.trim();
+      if (note) {
+        const paragraph = document.createElement("p");
+        paragraph.textContent = note;
+        byId(`${state.task}-replies`).append(paragraph);
+        draft.value = "";
+        reading.scrollTop = reading.scrollHeight;
+      }
+      draft.focus();
+    });
+    placeResearchCard();
+    setReview(state.reviewOpen, false);
+  </script>
+</body>
+</html>

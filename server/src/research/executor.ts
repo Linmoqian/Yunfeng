@@ -2,6 +2,7 @@
  * Created on 2026-10-19
  * @author: https://github.com/Linmoqian
  */
+import { relative, resolve } from "node:path";
 import { traceExecution, type FeedbackSink } from "./tool-feedback.js";
 import { runCommand } from "./terminal.js";
 import { withToolScope, toolArbiter } from "./tool-arbiter.js";
@@ -9,13 +10,33 @@ import { readText, modifyText } from "./text-tools.js";
 import { evaluate } from "./project.js";
 import { writeExecutionFiles } from "./execution-files.js";
 import { searchLiterature } from "./literature/search.js";
-import type { Plan, Result } from "./types.js";
+import type { Condition, Plan, Result } from "./types.js";
 import type { ResearchPatch } from "./components.js";
+import type { HorizonDomain } from "./horizon.js";
+
+function checkMetricSources(cwd: string, plan: Plan, mission?: Condition): void {
+  const metricSources = [plan.success_condition, mission]
+    .flatMap((condition) => condition?.kind === "metric" ? [resolve(cwd, condition.path)] : []);
+  if (!metricSources.length) return;
+  for (const step of plan.steps) {
+    if (step.action !== "write_file" && step.action !== "patch_file") continue;
+    const destination = resolve(cwd, step.path);
+    if (metricSources.some((source) => relative(source, destination) === "")) {
+      throw new Error("计划不能直接写入或修改指标验收文件，请使用测量作业生成指标");
+    }
+  }
+}
 
 export class JobExecutor {
   private readonly jobs = new Map<string, { controller: AbortController; done: Promise<void> }>();
   private closed = false;
-  start(id: string, cwd: string, plan: Plan, completed: (result: Result) => Promise<void>, updateComponent?: (patch: ResearchPatch, signal: AbortSignal) => Promise<void>, focusComponent?: (target: string) => Promise<string>, authorize?: () => Promise<void>, horizon?: (domain: import("./horizon.js").HorizonDomain) => Promise<unknown>, feedback?: FeedbackSink): Result {
+  start(
+    id: string, cwd: string, plan: Plan, completed: (result: Result) => Promise<void>,
+    updateComponent?: (patch: ResearchPatch, signal: AbortSignal) => Promise<void>,
+    focusComponent?: (target: string) => Promise<string>,
+    authorize?: () => Promise<void>, horizon?: (domain: HorizonDomain) => Promise<unknown>,
+    feedback?: FeedbackSink, missionCondition?: Condition,
+  ): Result {
     if (this.closed || this.jobs.size >= 4 || this.jobs.has(id)) throw new Error("实验作业容量已满或作业重复");
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 30 * 60_000);
@@ -23,6 +44,7 @@ export class JobExecutor {
     const done = Promise.resolve().then(async () => {
       let result: Result;
       try {
+        checkMetricSources(cwd, plan, missionCondition);
         result = await withToolScope({ signal: controller.signal, authorize }, async () => {
           let output = "";
           let evaluation: Result["evaluation"];
