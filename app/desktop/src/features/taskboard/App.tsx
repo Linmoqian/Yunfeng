@@ -1,4 +1,4 @@
-/* 项目任务看板与任务服务状态投影。
+/* 项目任务看板的导航、视图切换、任务操作与状态投影。
  * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
@@ -471,7 +471,7 @@ function LocalRealtimeSync({
   return null;
 }
 
-export function App() {
+export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
   const query = useMemo(() => new URLSearchParams(window.location.search), []);
   const host = query.get("host");
   const embedded = host === "codex" || host === "workbuddy";
@@ -2012,6 +2012,7 @@ export function App() {
   }
 
   const headerProjectName = selectedProject?.name ?? "任务看板";
+  const themeAction = theme === "dark" ? "切换到浅色模式" : "切换到深色模式";
   const appShellStyle = embedded
     ? { "--codex-titlebar-left-inset": `${hostContext?.titlebarLeftInset ?? 0}px` } as CSSProperties
     : undefined;
@@ -2026,54 +2027,27 @@ export function App() {
           setConnection={setConnection}
         />
       )}
-      {!embedded && (
-        <aside className="app-nav" aria-label="Taskboard navigation">
-          <div className="brand-row">
-            <span className="brand-mark" aria-hidden="true"><LinearIcon name="project" /></span>
-            <span>任务看板</span>
-          </div>
-
-          <nav className="primary-nav" aria-label="Views">
-            <span className="nav-label">工作区</span>
-            <button className="nav-item active" type="button" aria-current="page">
-              <span className="nav-glyph" aria-hidden="true">
-                <LinearIcon name="myIssues" />
-              </span>
-              议题
-              <span className="nav-count">{tasks.length}</span>
-            </button>
-          </nav>
-
-          <div className="nav-spacer" />
-          <div className="nav-footer">
-            <div className={`connection connection-${connection}`}>
-              <span aria-hidden="true" />
-              {connection === "live" ? "实时同步" : "正在重新连接…"}
-            </div>
-            <button
-              type="button"
-              className="theme-toggle"
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-            >
-              <span aria-hidden="true"><LinearIcon name={theme === "dark" ? "sun" : "moon"} /></span>
-              {theme === "dark" ? "浅色模式" : "深色模式"}
-            </button>
-          </div>
-        </aside>
-      )}
-
       <main className="workspace">
         <header className="workspace-header">
           <div className="workspace-title">
             <div className="workspace-kicker">
-              {detailTask && (
+              {detailTask ? (
                 <button
                   className="detail-back-button"
                   type="button"
-                  aria-label="返回议题看板"
-                  title="返回议题看板 (Esc)"
+                  aria-label="返回任务看板"
+                  title="返回任务看板 (Esc)"
                   onClick={closeTaskDetail}
+                >
+                  <LinearIcon name="chevronLeft" />
+                </button>
+              ) : onBackToWorkspace && !embedded && (
+                <button
+                  className="detail-back-button board-workspace-back"
+                  type="button"
+                  aria-label="返回工作台"
+                  title="返回工作台"
+                  onClick={onBackToWorkspace}
                 >
                   <LinearIcon name="chevronLeft" />
                 </button>
@@ -2150,6 +2124,23 @@ export function App() {
           <div ref={dragRegionRef} className="workspace-drag-region" aria-hidden="true" />
 
           <div className="header-actions">
+            {connection !== "live" && (
+              <div className={`connection board-connection connection-${connection}`} role="status">
+                <span aria-hidden="true" />
+                {connection === "connecting" ? "正在连接" : "正在重连"}
+              </div>
+            )}
+            {onBackToWorkspace && !embedded && (
+              <button
+                type="button"
+                className="icon-button board-theme-toggle"
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                aria-label={themeAction}
+                title={themeAction}
+              >
+                <LinearIcon name={theme === "dark" ? "sun" : "moon"} />
+              </button>
+            )}
             {selectedProjectId && (
               <ProjectAutomationMenu
                 automation={selectedProjectAutomation}
@@ -2165,10 +2156,11 @@ export function App() {
                 className="icon-button header-create-button"
                 type="button"
                 onClick={() => setEditor({ task: null, status: "todo" })}
-                aria-label="新建议题"
-                title="新建议题 (C)"
+                aria-label="新建任务"
+                title="新建任务 (C)"
               >
                 <TaskboardIcon name="create" />
+                <span>新建任务</span>
               </button>
             )}
           </div>
@@ -2283,7 +2275,7 @@ export function App() {
         {(loadError || actionError) && (
           <div className="error-banner" role="alert">
             <span className="error-mark" aria-hidden="true"><LinearIcon name="alert" /></span>
-            <div><strong>Taskboard needs attention</strong><p>{actionError ?? loadError}</p></div>
+            <div><strong>{actionError ? "操作失败" : "加载失败"}</strong><p>{actionError ?? loadError}</p></div>
             <button
               type="button"
               onClick={() => {
@@ -2292,7 +2284,7 @@ export function App() {
                 else void loadProjectList();
               }}
             >
-              Try again
+              重试
             </button>
           </div>
         )}

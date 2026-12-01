@@ -1,10 +1,29 @@
-/* 中央分支图沿用轻量胶囊和主题色，节点详情按需浮现。
- * Created on 2026-10-18
+/* 科研图谱形状、连线与节点胶囊，外观仅作用于科研画布。
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
-.graph { display: flex; flex-direction: column; flex: 1; min-height: 240px; height: 100%; }
-.toolbar { display: flex; align-items: center; justify-content: space-between; padding: 8px 20px; color: var(--yf-text-secondary); font-size: 12px; }
-.toolbar > div { display: flex; gap: 4px; }
+.graph {
+  --research-graph-edge: color-mix(in srgb, var(--yf-brand-primary) 66%, var(--yf-border-default));
+  --research-graph-tint: color-mix(in srgb, var(--yf-brand-primary) 8%, var(--yf-bg-canvas));
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 240px;
+  height: 100%;
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 20px;
+  /* 工作区的两个分栏开关悬浮在中心栏右上角。 */
+  padding-inline-end: 76px;
+  color: var(--yf-text-secondary);
+  font-size: 12px;
+}
+.toolbar > div { display: flex; gap: 4px; margin-inline-start: auto; }
 .count { margin-left: 8px; color: var(--yf-text-tertiary); font-size: 11px; }
 .canvas { flex: 1; min-height: 200px; position: relative; }
 .canvas :global(.react-flow) { background: transparent; }
@@ -12,6 +31,49 @@
 .empty { display: grid; place-items: center; height: 100%; color: var(--yf-text-tertiary); font-size: 12px; padding: 20px; }
 .warning { position: absolute; top: 0; left: 16px; color: var(--yf-text-tertiary); font-size: 11px; }
 @media (pointer: coarse) { .toolbar :global(.ant-btn) { min-width: 44px; min-height: 44px; } }
+
+.nodeShell > [data-kind] > button { padding-block: 7px; }
+.nodeShell > [data-kind] > button > span:last-child {
+  color: var(--yf-text-secondary);
+  font-size: 12px;
+}
+.nodeShell > [data-kind="mission"] { border-radius: 50%; background: var(--research-graph-tint); }
+.nodeShell > [data-kind="mission"] > button { padding-inline: 28px; text-align: center; }
+.nodeShell > [data-kind="group"] { background: var(--research-graph-tint); }
+.nodeShell > [data-kind="group"]:not([data-current="true"], [data-expanded="true"]) {
+  border-color: color-mix(in srgb, var(--yf-brand-primary) 42%, var(--yf-border-divider));
+}
+.nodeShell > [data-kind="explore"] > button { position: relative; padding-inline-start: 34px; }
+.nodeShell > [data-kind="explore"] > button::before {
+  position: absolute;
+  inset-inline-start: 15px;
+  top: 34px;
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--research-graph-edge);
+  border-radius: 1px;
+  background: var(--research-graph-tint);
+  content: "";
+  transform: rotate(45deg);
+}
+.nodeShell > [data-kind="execute"] { border-radius: var(--yf-radius-sm); }
+
+.legend {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0;
+  padding: 8px 20px 10px;
+  color: var(--yf-text-secondary);
+  font-size: 11px;
+  list-style: none;
+}
+.legend li { display: inline-flex; align-items: center; gap: 5px; }
+.legend li > span { width: 12px; height: 8px; border: 1px solid var(--research-graph-edge); border-radius: 2px; }
+.legend [data-kind="mission"] > span { border-radius: 50%; background: var(--research-graph-tint); }
+.legend [data-kind="group"] > span { background: var(--research-graph-tint); }
+.legend [data-kind="explore"] > span { width: 8px; height: 8px; margin-inline: 2px; transform: rotate(45deg); }
 
 .satellites { display: flex; justify-content: center; gap: 6px; width: 220px; }
 .below { flex-wrap: wrap; }

@@ -1,41 +1,38 @@
-# 前后端热加载规范
+# 开发启动与热加载
 
-## 统一开发入口
+桌面前端使用 React、TypeScript 和 Vite，在 Tauri 的 WebView 中渲染。Rust 壳负责窗口、托盘、系统能力、IPC 和服务编排。
 
-- 桌面开发统一使用项目定义的 `pnpm tauri dev`，由 Tauri CLI 同时管理前端开发服务器和 Rust 应用进程。
-- 桌面端入口是 `app/desktop/`。React、TypeScript 和 Vite 前端运行于 WebView，Rust 壳负责窗口、托盘、IPC 和服务编排。移动端有独立的 `app/mobile/` 入口，使用各自目录的 `pnpm tauri dev`。
-- `tauri.conf.json` 的 `build.beforeDevCommand` 启动 Vite，`build.devUrl` 必须与 Vite 的开发地址和端口一致。
-- 不额外编写重复的文件监听或进程守护脚本；确有性能问题时，优先使用 `.taurignore` 排除生成文件、构建产物等无关路径。
-- Vite 设置 `clearScreen: false`，避免前端刷新覆盖 Rust 编译错误。
-- Server、Gateway 和移动后端各自在模块目录运行 `pnpm dev`；CLI 在独立 workspace 执行 `pnpm cli`。桌面优先执行 Node 构建产物，Server 源码修改需重新构建并重启服务，不受 Vite HMR 或 Rust 监听管理。
+## 先复用现有实例
+
+开始调试前核对工作树、前端端口和后端目标。同一工作树已有健康实例时，复用它的浏览器地址或 WebView。遇到端口冲突，先确认占用者。桌面原生开发进程可在 `app/desktop/` 执行 `node scripts/dev/processes.mjs --dry-run` 只读核对。该脚本识别桌面开发树，独立 Vite 预览仍需按实际启动路径核对。[桌面开发入口](../../app/desktop/scripts/dev/README.md)
+
+| 调试内容 | 可用入口 |
+| --- | --- |
+| React 组件、CSS、布局或普通页面交互 | 用 Codex 内置浏览器打开当前工作树的 Vite 地址。需要启动时，在对应客户端目录运行 `pnpm dev`。 |
+| 桌面 Web 与实际 Server 联调 | 核对现有 Vite 的 `/api` 代理与后端健康状态。默认目标为 `http://127.0.0.1:8000`，独立联调时用 `YF_API_PROXY` 指向目标 Server。 |
+| 原生窗口、托盘、Rust IPC、权限或应用重启 | 复用对应的 Tauri 实例。需要启动或重启且任务已授权时，在对应壳目录运行 `pnpm tauri dev`。桌面目录为 `app/desktop/`，移动薄客户端目录为 `app/mobile/`。 |
+| 服务端或 CLI | Server、Gateway 和移动后端各在模块目录运行 `pnpm dev`，CLI 在独立 workspace 执行 `pnpm cli`。桌面若使用 Node 构建产物，修改 Server 源码后按实际运行方式重建并重启对应服务。 |
+
+桌面默认 Vite 端口为 `5173`，移动前端为 `1420`。Tauri 的 `build.beforeDevCommand` 负责启动 Vite，`build.devUrl` 与实际前端地址保持一致。桌面包装入口会回收核实过的旧开发进程，检查页面和截图时优先复用实例。[客户端入口](../../app/README.md)
 
 ## 前端 HMR
 
-- React、TypeScript 和 CSS 修改由 Vite HMR 局部更新，避免无必要的整窗刷新。
-- 调试界面时先用 Codex 内置浏览器打开当前开发会话的 `devUrl`。在项目中修改 React 源码后，观察同一页面的 HMR、DOM、控制台与网络请求，再通过按钮和键盘操作核对渲染及服务回执。
-- 涉及任务、审批和其他 HTTP/SSE 行为时，验收使用当前分支的开发前端和真实服务，并记录数据来源。需要真实 Rust IPC 时，用同一 Tauri 会话的 WebView 检查桥接调用和结果。窗口、托盘和系统对话框使用原生验收。
-- 模块初始化必须支持完整页面刷新，不得依赖 HMR 保留状态才能正确运行。
-- HMR 后出现状态、订阅或样式异常时，应先执行完整刷新；不得用重复注册监听器等方式掩盖生命周期错误。
-- 前端只能将可丢失的界面临时状态留在内存中；需要跨应用重启保留的数据必须持久化到明确的数据源。
+- React、TypeScript 和 CSS 由 Vite 局部更新。HMR 后的状态、订阅或样式异常先检查控制台，再完整刷新页面。初始化须支持刷新，订阅按生命周期释放。
+- 前端内存只保留可丢失的界面临时状态。跨应用重启的数据写入权威数据源。
+- Vite 保持 `clearScreen: false`，便于看到 Rust 编译错误。复用现有监听，范围过大时优先用 `.taurignore` 排除产物。
 
 ## Rust 自动重建与重启
 
-- `tauri dev` 监视对应目录的 `src-tauri/`（`app/desktop/src-tauri/` 或 `app/mobile/src-tauri/`）及其工作区依赖 crate；Rust 变更后自动重新编译并重启应用。
-- Rust 侧属于“自动重建并重启”，不是进程内热替换；重启后 `tauri::State`、线程、任务、锁和内存缓存均视为失效。
-- 启动流程必须幂等；持久状态写入明确的文件或数据库，临时状态不得假定能够跨重启保留。
-- 前端必须处理 IPC 短暂中断和窗口重载，启动后重新建立必要的查询、订阅与状态同步。
-- 修改构建脚本、权限、capabilities、插件或依赖后，如果自动监听未生效，应完整停止并重新执行开发命令。
+- `pnpm tauri dev` 监视对应壳的 `src-tauri/` 与依赖 crate。Rust 改动触发重建与应用重启，`tauri::State`、线程、任务、锁和内存缓存按新进程初始化。
+- 启动保持幂等，前端在短暂 IPC 中断后恢复查询、订阅与同步。修改构建脚本、权限、capabilities、插件或依赖后，若自动监听未生效，再重启对应开发入口。
 
-## 验证
+## 按影响验收
 
-开发环境至少验证以下路径：
-
-1. 修改一个 React 组件或 CSS Module，确认界面由 Vite HMR 更新且无重复订阅。
-2. 修改一个 Rust command，确认终端完成重新编译、应用自动重启且新逻辑生效。
-3. 在 Rust 重启后执行一次前后端交互，确认前端能恢复 IPC 调用和必要状态。
-4. 完整停止并重新启动开发命令，确认结果不依赖上一次 HMR 或进程内状态。
+- 在 Codex 内置浏览器打开当前开发实例的 Vite 地址，检查 HMR、DOM、控制台和网络请求，再实际操作受影响的按钮或键盘交互并截图。任务、审批等 HTTP 或 SSE 行为使用当前分支的前端和真实服务验收，并记录所用服务和测试数据来源。
+- Rust IPC 在同一 Tauri 开发会话的 WebView 中验证桥接调用和结果。窗口、托盘、系统对话框、原生权限及重启恢复在对应实例验收。Rust 重载后核对新逻辑、旧实例回收和相关 IPC 恢复。
+- 启动入口或冷启动行为变化时，验证一次完整启动。具体检查命令见[验证规范](verification.md)。
 
 ## 官方依据
 
-- [Tauri：开发](https://v2.tauri.app/zh-cn/develop/)
-- [Tauri：Vite 前端配置](https://v2.tauri.app/start/frontend/vite/)
+- [Tauri 开发](https://v2.tauri.app/zh-cn/develop/)
+- [Tauri 的 Vite 配置](https://v2.tauri.app/start/frontend/vite/)

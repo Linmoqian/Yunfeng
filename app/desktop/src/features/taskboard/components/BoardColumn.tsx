@@ -1,3 +1,7 @@
+/* 任务状态列、列内新增和拖放。
+ * Created on 2026-11-30
+ * @author: https://github.com/Linmoqian
+ */
 import { useEffect, useState } from "react";
 import type { DragEvent } from "react";
 import type { ActorIdentity, Task, TaskDraft, TaskStatus } from "../types";
@@ -14,10 +18,10 @@ export const STATUS_DETAILS: Record<
   { label: string; tone: string }
 > = {
   backlog: { label: "待立项", tone: "backlog" },
-  todo: { label: "等待认领", tone: "todo" },
-  in_progress: { label: "处理中", tone: "progress" },
+  todo: { label: "待办", tone: "todo" },
+  in_progress: { label: "进行中", tone: "progress" },
   in_review: { label: "等我处理", tone: "review" },
-  blocked: { label: "遇到阻碍", tone: "blocked" },
+  blocked: { label: "受阻", tone: "blocked" },
   done: { label: "完成", tone: "done" },
   canceled: { label: "取消", tone: "canceled" },
 };
@@ -185,7 +189,7 @@ export function BoardColumn({
             type="button"
             className="icon-button add-task-button"
             onClick={() => onCreate(status)}
-            aria-label={`在${details.label}中新建议题`}
+            aria-label={`在${details.label}中新建任务`}
             title={`添加到${details.label}`}
           >
             <TaskboardIcon name={COLUMN_ADD_ICONS[status] ?? "columnAdd"} />

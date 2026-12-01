@@ -1,4 +1,6 @@
-# Yunfeng 全天候 Agent 架构图
+# Yunfeng 架构图
+
+## 全天候 Agent
 
 这组图用于评审已提出的运行机制。任务全程以训练对照、独立验收和论文证据为示例。图中新增机制标为设计提案，依据[产品设计](../design/2026-11-30-personal-agent.md)和[七项机制设计](../design/agent-runtime/README.md)。
 
@@ -33,3 +35,10 @@
 | 调试插件的分层与证据流 | [预览](codex-tauri-dev-plugin.png) | [Excalidraw](codex-tauri-dev-plugin.excalidraw) |
 
 能力设计、性能口径和官方资料见[插件设计稿](../design/2026-11-30-codex-tauri-dev-plugin.md)。
+
+## 工作台、科研图谱、团队与设备
+
+- [工作台交互 PNG](workbench-interaction.png) · [SVG](workbench-interaction.svg) · [Excalidraw 源图](workbench-interaction.excalidraw) · [设计说明](../design/workbench-interaction.md)
+- [科研关系图谱 PNG](research-relation-graph.png) · [SVG](research-relation-graph.svg) · [Excalidraw 源图](research-relation-graph.excalidraw) · [设计说明](../design/research-relation-graph.md)
+- [智能体团队与任务看板 PNG](agent-team-taskboard.png) · [SVG](agent-team-taskboard.svg) · [Excalidraw 源图](agent-team-taskboard.excalidraw) · [设计说明](../design/agent-team-taskboard.md)
+- [机器人遥测适配器 PNG](robot-telemetry-adapters.png) · [Excalidraw 源图](robot-telemetry-adapters.excalidraw) · [设计说明](../design/robot-telemetry-adapters.md)

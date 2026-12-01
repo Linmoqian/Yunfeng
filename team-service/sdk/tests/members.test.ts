@@ -10,15 +10,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { once } from "node:events";
-import { TeamMember, HumanMember, AgentMember, ProgramMember, RobotMember, VehicleRobot, memberTransport, connectMember, createMemberService } from "../src/index.ts";
+import { TeamMember, HumanMember, AgentMember, ProgramMember, RobotMember, VehicleRobot, memberTransport, connectMember, createMemberService, createVehicleTelemetryAdapter } from "../src/index.ts";
+import { teamNodeBinary } from "./team-node-fixture.ts";
 import type { MemberProfile, MemberCard, RobotAdapter, RobotTelemetry, MemberTransport } from "../src/types.ts";
 // VehicleCommand lives with the concrete robot, avoiding base classes depending on a subtype.
 import type { VehicleCommand as Drive } from "../src/robots.ts";
 
 test("真实节点为四种身份固定作者并即时执行权限、停用与凭据轮换", async () => {
   const directory = await mkdtemp(join(tmpdir(), "yf-member-sdk-"));
-  const binary = new URL("../../target/debug/yunfeng-team-node", import.meta.url);
-  const child = spawn(binary.pathname, ["--data-dir", directory, "--name", "SDK 验收节点"]);
+  const child = spawn(teamNodeBinary, ["--data-dir", directory, "--name", "SDK 验收节点"]);
   let address = "", control = "";
   const lines = createInterface({ input: child.stdout });
   const call = async <T = any>(input: unknown, token = control, route = "/v1/local"): Promise<T> => {
@@ -63,6 +63,21 @@ test("真实节点为四种身份固定作者并即时执行权限、停用与�
     await assert.rejects(call({ action: "snapshot" }, agent.token), /NODE_FORBIDDEN/);
     await assert.rejects(robot.transport.call({ action: "robotAuthorize", operation: "drive" }), /NODE_FORBIDDEN/);
     await robot.transport.call({ action: "robotAuthorize", operation: "telemetry" });
+    const vehicle = new VehicleRobot(robot.id, robot.service, createVehicleTelemetryAdapter({
+      deviceId: "fixture-vehicle",
+      source: { medium: "wifi", async read() {
+        return { kind: "vehicle", deviceId: "fixture-vehicle", mode: "simulation", emergencyStopped: false,
+          sampledAt: new Date().toISOString(), coordinates: { frameId: "test-map", xMeters: 0, yMeters: 1.5 } };
+      } },
+    }));
+    assert.equal(robot.profile.robotControl, false);
+    await vehicle.connect();
+    assert.equal((await vehicle.readTelemetry()).coordinates.yMeters, 1.5);
+    await assert.rejects(vehicle.emergencyStop(), /ROBOT_READ_ONLY/);
+    robot.profile.enabled = false;
+    await call({ action: "member", member: { id: robot.id, profile: robot.profile } });
+    await assert.rejects(vehicle.readTelemetry(), /NODE_FORBIDDEN/);
+    await vehicle.disconnect();
     agent.profile.access = "editor";
     await call({ action: "member", member: { id: agent.id, profile: agent.profile } });
     await assistant.publishAnnouncement("授权后的真实公告");

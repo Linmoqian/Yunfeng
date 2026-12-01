@@ -1,4 +1,4 @@
-/* 会话导航及任务看板入口。
+/* 工作台会话导航和任务看板入口。
  * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */

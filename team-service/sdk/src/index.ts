@@ -10,3 +10,5 @@ export * from "./robots.ts";
 export * from "./http.ts";
 export * from "./service.ts";
 export * from "./connect.ts";
+export * from "./robotTelemetry.ts";
+export * from "./robotGateway.ts";

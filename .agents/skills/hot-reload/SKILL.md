@@ -1,46 +1,14 @@
 ---
 name: hot-reload
 description: >-
-  前后端热加载规范：统一使用 pnpm tauri dev 入口、Vite HMR、Rust 自动重建与重启、devUrl 与端口一致性、验证方式与官方依据。调试前后端联调、热更新失效或开发服务器配置时加载。
+  前后端热加载规范。选择并复用 Vite 或 Tauri 开发实例，核对后端连接、Rust 重启与验证范围。在调试联调、热更新异常或开发入口时加载。
 ---
 
 # 前后端热加载规范
 
-## 统一开发入口
+以[开发启动与热加载](../../../docs/development/hot-reload.md)为准，按改动范围选择验证入口。
 
-- 桌面开发统一使用项目定义的 `pnpm tauri dev`，由 Tauri CLI 同时管理前端开发服务器和 Rust 应用进程。
-- 桌面使用 React + TypeScript + Vite 前端和 Rust Tauri 壳。React 在 WebView 中渲染，Rust 提供窗口、托盘、IPC 和系统能力。
-- 遵循 [开发启动说明](../../../app/desktop/scripts/dev/README.md)：先复用现有实例。新启动清理经路径和进程身份核实的旧开发树；macOS runner 在每次 Rust 重载时回收旧原生应用。核对重载前后进程数量，不能只看编译成功。
-- `tauri.conf.json` 的 `build.beforeDevCommand` 启动 Vite，`build.devUrl` 必须与 Vite 的开发地址和端口一致。
-- 不额外编写重复的文件监听或进程守护脚本；确有性能问题时，优先使用 `.taurignore` 排除生成文件、构建产物等无关路径。
-- Vite 设置 `clearScreen: false`，避免前端刷新覆盖 Rust 编译错误。
-
-## 前端 HMR
-
-- React、TypeScript 和 CSS 修改由 Vite HMR 局部更新，避免无必要的整窗刷新。
-- 优先在 Codex 内置浏览器打开当前工作树的 Vite `devUrl`，使用实际 React 页面核对 HMR、交互和 HTTP/SSE 回执。记录所用服务与数据。需要确认 Rust IPC 时在同一 Tauri 开发会话的 WebView 验证。
-- 模块初始化必须支持完整页面刷新，不得依赖 HMR 保留状态才能正确运行。
-- HMR 后出现状态、订阅或样式异常时，应先执行完整刷新；不得用重复注册监听器等方式掩盖生命周期错误。
-- 前端只能将可丢失的界面临时状态留在内存中；需要跨应用重启保留的数据必须持久化到明确的数据源。
-
-## Rust 自动重建与重启
-
-- `tauri dev` 监视 `app/desktop/src-tauri/` 及其工作区依赖 crate；Rust 变更后自动重新编译并重启应用。
-- Rust 侧属于“自动重建并重启”，不是进程内热替换；重启后 `tauri::State`、线程、任务、锁和内存缓存均视为失效。
-- 启动流程必须幂等；持久状态写入明确的文件或数据库，临时状态不得假定能够跨重启保留。
-- 前端必须处理 IPC 短暂中断和窗口重载，启动后重新建立必要的查询、订阅与状态同步。
-- 修改构建脚本、权限、capabilities、插件或依赖后，如果自动监听未生效，应完整停止并重新执行开发命令。
-
-## 验证
-
-开发环境至少验证以下路径：
-
-1. 修改一个 React 组件或 CSS Module，确认界面由 Vite HMR 更新且无重复订阅。
-2. 修改一个 Rust command，确认终端完成重新编译、应用自动重启且新逻辑生效。
-3. 在 Rust 重启后执行一次前后端交互，确认前端能恢复 IPC 调用和必要状态。
-4. 完整停止并重新启动开发命令，确认结果不依赖上一次 HMR 或进程内状态。
-
-## 官方依据
-
-- [Tauri：开发](https://v2.tauri.app/zh-cn/develop/)
-- [Tauri：Vite 前端配置](https://v2.tauri.app/start/frontend/vite/)
+1. 先确认同一工作树已有实例，核对前端端口和实际后端。桌面原生进程可在 `app/desktop/` 用 `node scripts/dev/processes.mjs --dry-run` 只读核对。
+2. React、CSS 和页面交互在现有 Vite 地址用 Codex 内置浏览器验证。桌面 Web 联调使用现有 `/api` 代理，需要指定后端时使用 `YF_API_PROXY`。
+3. 涉及原生窗口、Rust IPC、权限或重启恢复时，优先复用已运行的 Tauri。需要启动或重启且任务已授权时，在对应壳目录运行 `pnpm tauri dev`。Rust 重载后核对实际进程和受影响的 IPC。
+4. HMR 异常先检查控制台和连接，再刷新页面。入口、权限、插件或依赖未被重载时，重启对应进程。按[验证规范](../../../docs/development/verification.md)检查受影响路径并记录证据。
