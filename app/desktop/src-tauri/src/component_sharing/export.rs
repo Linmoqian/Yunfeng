@@ -1,5 +1,5 @@
 //! 文稿编译与导出 IPC；保存路径由原生对话框选择。
-//! Created on 2026-11-30
+//! Created on 2026-12-02
 //! @author: https://github.com/Linmoqian
 use super::{
     model::{authorize, error, Error},
@@ -46,7 +46,7 @@ pub async fn paper_export_pdf(
         return Err(error("INVALID_STATE", "研究工具无效"));
     }
     let format = format.unwrap_or_else(|| "pdf".into());
-    if !["pdf", "md", "zip", "docx"].contains(&format.as_str()) {
+    if !["pdf", "md", "zip", "docx", "pptx"].contains(&format.as_str()) {
         return Err(error("INVALID_STATE", "导出格式无效"));
     }
     if profile.is_some() && format != "pdf" {
@@ -96,5 +96,5 @@ pub async fn paper_export_pdf(
         Ok(true)
     })
     .await
-    .map_err(|_| error("EXPORT_FAILED", "PDF 导出任务失败"))?
+    .map_err(|_| error("EXPORT_FAILED", "文稿导出任务失败"))?
 }

@@ -1,5 +1,5 @@
-//! PDF 排版边界：受控 Markdown 经 Pandoc 和本机 LaTeX 编译。
-//! Created on 2026-11-30
+//! 准备受控文稿 HTML，并通过 Pandoc 和本机 LaTeX 编译 PDF。
+//! Created on 2026-12-02
 //! @author: https://github.com/Linmoqian
 use super::{
     assets,
@@ -40,7 +40,7 @@ pub fn safe_html(
                 let asset = dest_url.strip_prefix("paper-asset:").ok_or_else(|| {
                     error(
                         "EXPORT_FAILED",
-                        "PDF 只允许已导入的图片，请替换外部图片引用",
+                        "文稿只允许已导入的图片，请替换外部图片引用",
                     )
                 })?;
                 let filename = image(asset)?;

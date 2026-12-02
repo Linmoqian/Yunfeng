@@ -1,5 +1,5 @@
 /* 文稿导入、提纲、编译与导出操作。
- * Created on 2026-11-30
+ * Created on 2026-12-02
  * @author: https://github.com/Linmoqian
  */
 import { Button, Dropdown, Modal, Tooltip } from "antd";
@@ -14,6 +14,19 @@ import { OUTLINES } from "../research-tools/model";
 import { withCitations } from "../research-tools/documentEditing";
 import { openComponentWindow } from "../services/componentSharing";
 import { academicDraftNotices } from "../research-tools/academicDraft";
+
+const exportOptions = [
+  { key: "md", label: "Markdown" },
+  { key: "pdf", label: "基础 PDF" },
+  { key: "docx", label: "Word" },
+  { key: "pptx", label: "PPTX" },
+  { key: "zip", label: "完整文稿包" },
+] as const;
+
+type PaperExportFormat = (typeof exportOptions)[number]["key"];
+type PaperExportRequest = { format: PaperExportFormat; profile?: never }
+  | { format: "pdf"; profile: "academic" };
+
 export function PaperOperations({ independent, focused, onFocus, onError }: { independent: boolean; focused: boolean; onFocus: () => void; onError: (text: string) => void }) {
   const paper = usePaperContext();
   const input = useRef<HTMLInputElement>(null);
@@ -43,17 +56,13 @@ export function PaperOperations({ independent, focused, onFocus, onError }: { in
       <p>提交前请人工核对主张与原始证据、目标期刊模板、作者声明和匿名要求。</p>
     </div> });
   }
-  async function exportNative(format: string) {
+  async function exportNative(request: PaperExportRequest) {
     setExporting(true); setNotice("");
     try {
       if (!isTauri()) throw new Error("请在桌面应用中编译和导出");
-      const academic = format === "academic-pdf";
-      const saved = await invoke<boolean>("paper_export_pdf", {
-        tool: paper.active,
-        format: academic ? "pdf" : format,
-        ...(academic ? { profile: "academic" } : {}),
-      });
-      const success = academic ? "学术通用稿 PDF 已保存" : "文稿已保存";
+      const saved = await invoke<boolean>("paper_export_pdf", { tool: paper.active, ...request });
+      const success = request.profile === "academic" ? "学术通用稿 PDF 已保存"
+        : request.format === "pptx" ? "PPTX 已保存" : "文稿已保存";
       setNotice(saved ? success : "已取消导出");
     } catch (reason) { setNotice(paperError(reason)); }
     finally { setExporting(false); }
@@ -69,7 +78,11 @@ export function PaperOperations({ independent, focused, onFocus, onError }: { in
     else if (key === "window") void openComponentWindow("writing").catch(() => onError("独立窗口打开失败"));
     else if (key === "focus") onFocus();
     else if (key === "md" && !isTauri()) exportFile();
-    else void exportNative(key);
+    else if (key === "academic-pdf") void exportNative({ format: "pdf", profile: "academic" });
+    else {
+      const option = exportOptions.find((item) => item.key === key);
+      if (option) void exportNative({ format: option.key });
+    }
   }
   return <section className={styles.actions} aria-label="文稿操作">
     {contextHolder}
@@ -77,7 +90,7 @@ export function PaperOperations({ independent, focused, onFocus, onError }: { in
       { key: "import", label: "导入文稿" },
       { key: "academic-pdf", label: "编译 PDF · 学术通用稿", disabled: !paper.value.body.trim() || paper.syncing || Boolean(paper.error) },
       ...(paper.active === "writing" ? [{ key: "check", label: "学术稿件检查", disabled: !paper.value.body.trim() }] : []),
-      { key: "export", label: "导出", disabled: !paper.value.body || paper.syncing || Boolean(paper.error), children: [{ key: "md", label: "Markdown" }, { key: "pdf", label: "基础 PDF" }, { key: "docx", label: "Word" }, { key: "zip", label: "完整文稿包" }] },
+      { key: "export", label: "导出", disabled: !paper.value.body || paper.syncing || Boolean(paper.error), children: [...exportOptions] },
       { key: "save", label: "保存文稿" }, { key: "outline", label: "插入提纲" }, { key: "copy", label: "复制文稿", disabled: !paper.value.body },
       { type: "divider" }, ...(!independent ? [{ key: "window", label: "独立窗口" }] : []), { key: "focus", label: focused ? "退出专注写作" : "专注写作" },
     ], onClick: ({ key }) => act(key) }}><Tooltip title="文稿操作"><Button type="text" aria-label="文稿操作" disabled={disabled || exporting} loading={importing || exporting} icon={<MoreHorizontal size={18} strokeWidth={1.5} />} /></Tooltip></Dropdown>
