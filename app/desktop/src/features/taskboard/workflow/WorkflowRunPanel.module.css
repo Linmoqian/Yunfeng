@@ -1,0 +1,232 @@
+/* 议题工作流的运行轨迹和阶段列表。
+ * Created on 2026-12-02
+ * @author: https://github.com/Linmoqian
+ */
+.shell {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: clamp(12px, 3vw, 32px);
+  background: var(--yf-bg-secondary);
+}
+
+.panel {
+  width: min(100%, 1060px);
+  margin-inline: auto;
+  border: 1px solid var(--yf-border-default);
+  border-radius: var(--yf-radius-lg);
+  overflow: hidden;
+  background: var(--yf-bg-elevated);
+}
+
+.header, .footer {
+  padding: 17px clamp(14px, 2.5vw, 24px);
+}
+
+.titleRow, .title, .actions, .summary, .footer,
+.artifact, .trackRole, .itemTitle, .itemMetadata {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.titleRow, .footer, .artifact { justify-content: space-between; }
+.titleRow, .footer, .actions { flex-wrap: wrap; }
+.title { color: var(--yf-brand-primary); }
+.title h2 { margin: 0; color: var(--yf-text-primary); font-size: 17px; }
+
+.summary {
+  flex-wrap: wrap;
+  column-gap: 17px;
+  margin-top: 9px;
+  font-size: 12px;
+  color: var(--yf-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.runStatus {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--yf-text-primary);
+  font-weight: 600;
+}
+
+.panel [data-status="running"], .panel [data-status="stopping"] { --stage-accent: var(--yf-semantic-warning); }
+.panel [data-status="completed"] { --stage-accent: var(--yf-semantic-success); }
+.panel [data-status="failed"] { --stage-accent: var(--yf-semantic-error); }
+.panel [data-status="cancelled"] { --stage-accent: var(--yf-text-tertiary); }
+
+.runStatus i, .dot {
+  display: block;
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border: 1px solid var(--stage-accent, var(--yf-border-default));
+  border-radius: 50%;
+  background: var(--stage-accent, var(--yf-bg-elevated));
+}
+
+.alert { margin-top: 12px; }
+.muted { color: var(--yf-text-secondary); font-size: 12px; }
+.header p, .footer p { margin: 8px 0 0; }
+
+.trackScroll {
+  overflow-x: auto;
+  background: var(--yf-bg-surface);
+  border-block: 1px solid var(--yf-border-divider);
+}
+
+.track, .timeline, .items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.track {
+  display: flex;
+  min-width: max-content;
+  padding: 14px clamp(14px, 2.5vw, 24px) 17px;
+}
+
+.trackStep {
+  position: relative;
+  flex: 1 0 132px;
+  min-width: 132px;
+}
+
+.trackStep:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  left: 8px;
+  right: 0;
+  height: 1px;
+  background: var(--stage-accent, var(--yf-border-default));
+  pointer-events: none;
+}
+
+.trackButton, .stageButton {
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: 0;
+}
+
+.trackButton {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  padding: 8px 12px 2px 0;
+  cursor: pointer;
+}
+
+.trackButton strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.trackRole {
+  justify-self: start;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: var(--yf-radius-pill);
+  background: var(--yf-bg-secondary);
+  color: var(--yf-text-secondary);
+  font-size: 11px;
+}
+
+.trackRole svg { color: var(--yf-brand-primary); }
+.trackButton[aria-current="step"] .dot, .stage[data-status="running"] > .dot {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--yf-semantic-warning) 25%, transparent);
+}
+
+.timeline { padding: 10px clamp(14px, 2.5vw, 24px) 14px; }
+.stage { position: relative; padding-left: 20px; }
+.stage > .dot { position: absolute; inset: 14px auto auto 0; }
+.stage:not(:last-child)::before {
+  position: absolute;
+  content: "";
+  inset: 22px auto -14px 4px;
+  width: 1px;
+  background: var(--yf-border-default);
+}
+
+.stageButton {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto 15px;
+  align-items: center;
+  gap: 8px;
+  min-height: 37px;
+  width: 100%;
+  padding: 7px 6px;
+  border-radius: var(--yf-radius-sm);
+}
+
+button.stageButton { cursor: pointer; }
+.stageButton strong { font-weight: 550; overflow-wrap: anywhere; }
+.stageStatus, .itemStatus {
+  color: var(--yf-text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.chevron { color: var(--yf-text-secondary); transition: transform 120ms ease; }
+.stageButton[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+.trackButton:hover strong, button.stageButton:hover strong { color: var(--yf-brand-primary); }
+.trackButton:focus-visible, .stageButton:focus-visible {
+  outline: 2px solid var(--yf-brand-primary);
+  outline-offset: -2px;
+  border-radius: var(--yf-radius-sm);
+}
+
+.items { margin: 1px 0 7px; }
+.item {
+  margin-top: 5px;
+  padding: 8px 11px;
+  border-radius: var(--yf-radius-md);
+  background: var(--yf-bg-secondary);
+}
+.itemTitle svg { flex: none; color: var(--yf-brand-primary); }
+.itemTitle strong { min-width: 0; flex: 1; font-weight: 500; overflow-wrap: anywhere; }
+.itemMetadata, .item p { margin: 4px 0 0 22px; color: var(--yf-text-secondary); font-size: 12px; }
+.item p { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.footer {
+  border-top: 1px solid var(--yf-border-divider);
+  align-items: flex-start;
+  gap: 14px;
+}
+.artifacts { min-width: 0; }
+.artifacts h3 { margin: 0; font-size: 13px; }
+.artifacts h3 span { padding-left: 5px; color: var(--yf-text-secondary); font-weight: 400; }
+.artifact { margin-top: 4px; }
+.artifact > :first-child {
+  min-width: 0;
+  height: auto;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.preview {
+  max-height: 60vh;
+  overflow: auto;
+  margin: 0;
+  padding: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--yf-bg-secondary);
+  border-radius: var(--yf-radius-sm);
+}
+.configuration { margin-top: 18px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron { transition: none; }
+}
