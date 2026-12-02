@@ -6,9 +6,10 @@ import { Alert, Button, Modal } from "antd";
 import { Download, FileText, Kanban, Settings2, Square, Workflow } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import type { Task } from "../types";
+import { WorkflowActivity } from "./WorkflowActivity";
 import { WorkflowRunConfig } from "./WorkflowRunConfig";
 import { WorkflowStages } from "./WorkflowStages";
-import { workflowRuns, workflowStages, type WorkflowRun } from "./runner";
+import { workflowRuns, type WorkflowRun } from "./runner";
 import styles from "./WorkflowRunPanel.module.css";
 
 interface WorkflowRunPanelProps {
@@ -74,12 +75,9 @@ export function WorkflowRunPanel({ projectId, projectName, workspacePath, issues
   const run = useSyncExternalStore(subscribe, () => workflowRuns.get(projectId));
   const busy = run?.status === "running" || run?.status === "stopping";
   const completedStages = run?.stages.filter((stage) => stage.status === "completed").length ?? 0;
-  const agentItems = run?.stages.filter((stage) => workflowStages.some((definition) =>
-    definition.id === stage.id && definition.kind === "agent",
-  )).flatMap((stage) => stage.items) ?? [];
-  const activeAgents = agentItems.filter((item) => item.status === "running").length;
-  const hasTokens = agentItems.some((item) => item.tokens !== undefined);
-  const tokens = hasTokens ? agentItems.reduce((total, item) => total + (item.tokens ?? 0), 0) : undefined;
+  const usage = run?.stages.flatMap((stage) => stage.items.map((item) => item.tokens))
+    .filter((tokens) => tokens !== undefined) ?? [];
+  const tokens = usage.length ? usage.reduce((total, count) => total + count, 0) : undefined;
 
   function stop() {
     setStopError("");
@@ -96,6 +94,7 @@ export function WorkflowRunPanel({ projectId, projectName, workspacePath, issues
         <div className={styles.titleRow}>
           <div className={styles.title}><Workflow size={18} aria-hidden="true" /><h2>议题工作流</h2></div>
           <div className={styles.actions}>
+            {run && <WorkflowActivity key={run.id} run={run} />}
             <Button size="small" type={run ? "default" : "primary"} icon={<Settings2 size={15} />}
               disabled={!workspacePath || busy} onClick={() => { setStopError(""); setConfigOpen(true); }}>
               {run ? "配置" : "配置并运行"}
@@ -107,7 +106,6 @@ export function WorkflowRunPanel({ projectId, projectName, workspacePath, issues
         {run && <div className={styles.summary} aria-live="polite">
           <span className={styles.runStatus} data-status={run.status}><i aria-hidden="true" />{statusText[run.status]}</span>
           <span>阶段 {completedStages}/{run.stages.length}</span>
-          <span>{activeAgents} 个代理工作中</span>
           <span>并发上限 {run.concurrency}</span>
           {run.model && <span>{run.model}</span>}
           {tokens !== undefined && <span>{tokens.toLocaleString("zh-CN")} tokens</span>}
