@@ -1,0 +1,24 @@
+/* 快速打开命令、会话状态与键盘定位。
+ * Created on 2026-12-03
+ * @author: https://github.com/Linmoqian
+ */
+.content { display: grid; justify-items: start; gap: 12px; }
+.content > :first-child, .results, .hints { width: 100%; }
+.results { max-height: min(48vh, 370px); overflow: auto; overscroll-behavior: contain; }
+.results:empty { display: none; }
+.result { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 6px 8px; border-radius: var(--yf-radius-sm); color: var(--yf-text-secondary); cursor: pointer; }
+.result[aria-selected="true"] { background: var(--yf-bg-secondary); color: var(--yf-brand-primary); }
+.result > svg { flex: none; }
+.itemText { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.itemText strong, .itemText small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.itemText strong { color: var(--yf-text-primary); font-size: 13px; font-weight: 550; }
+.itemText small, .itemStatus, .hints { color: var(--yf-text-secondary); font-size: 11px; }
+.itemStatus { flex: none; }
+.result[data-tone="running"] .itemStatus { color: var(--yf-brand-primary); }
+.result[data-tone="attention"] .itemStatus, .result[data-tone="waiting_approval"] .itemStatus { color: var(--yf-semantic-warning); }
+.arrow { opacity: 0; }
+.result[aria-selected="true"] .arrow { opacity: 1; }
+.empty { margin: 6px 0 14px; color: var(--yf-text-secondary); }
+.count { margin: 0; color: var(--yf-text-secondary); font-size: 11px; }
+.hints { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 10px; border-top: 1px solid var(--yf-border-divider); }
+.hints kbd { padding: 1px 4px; border: 1px solid var(--yf-border-divider); border-radius: 4px; font: inherit; }

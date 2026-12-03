@@ -1,0 +1,23 @@
+/* 工作台的运行队列及人工处理状态。
+ * Created on 2026-12-03
+ * @author: https://github.com/Linmoqian
+ */
+.queue { display: grid; gap: 10px; margin: 0 0 12px; }
+.group { min-width: 0; }
+.heading { min-height: 24px; display: flex; align-items: center; gap: 6px; padding-inline: 8px; }
+.heading h3 { margin: 0; font-weight: 550; font-size: 11px; color: var(--yf-text-secondary); }
+.heading span { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--yf-text-secondary); }
+.more { margin-left: auto; display: grid; place-items: center; width: 26px; height: 24px; border: 0; border-radius: var(--yf-radius-sm); background: transparent; color: var(--yf-text-secondary); cursor: pointer; }
+.task { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; text-align: left; padding: 5px 8px; border: 0; border-radius: var(--yf-radius-sm); background: transparent; color: var(--yf-text-secondary); cursor: pointer; }
+.task > svg { flex: none; }
+.task[data-tone="running"] > svg:first-child { color: var(--yf-brand-primary); }
+.task[data-tone="attention"] > svg:first-child, .task[data-tone="waiting_approval"] > svg:first-child { color: var(--yf-semantic-warning); }
+.task[data-tone="completed"] > svg:first-child { color: var(--yf-semantic-success); }
+.task > span { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.task strong, .task small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task strong { font-size: 12px; color: var(--yf-text-primary); font-weight: 500; }
+.task small, .empty { font-size: 11px; color: var(--yf-text-secondary); }
+.task:hover, .task:focus-visible, .task[aria-current="true"], .more:hover { background: var(--yf-bg-secondary); }
+.arrow { opacity: 0; }
+.task:hover .arrow, .task:focus-visible .arrow { opacity: 1; }
+.empty { margin: 4px 8px; }

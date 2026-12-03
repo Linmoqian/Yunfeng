@@ -1,6 +1,6 @@
 /* 工作区快照、连接状态与会话选择组装。
  * 沿用现有路由编排，本次仅补充读取状态，避免变更任务生命周期。
- * Created on 2026-10-16
+ * Created on 2026-12-03
  * @author: https://github.com/Linmoqian
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -269,7 +269,7 @@ export function WorkbenchPage() {
   return (
     <WorkspaceView
       navigationLoading={snapshotLoading} navigationError={null}
-      tasks={tasks} sessions={sessions} summaries={filteredSummaries}
+      tasks={tasks} sessions={sessions} summaries={filteredSummaries} allSummaries={allSummaries}
       currentTaskId={currentTaskId} currentSessionId={currentSessionId}
       initialMessage={initialMessage} search={search}
       modelCatalog={modelCatalog} modelSelection={modelSelection}

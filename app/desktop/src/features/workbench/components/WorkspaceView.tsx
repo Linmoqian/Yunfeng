@@ -1,10 +1,10 @@
 /* 三栏与会话标签组装；已打开会话保持挂载，切换不打断流或清空草稿。
- * Created on 2026-11-30
+ * Created on 2026-12-03
  * @author: https://github.com/Linmoqian
  */
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { App } from "antd";
-import type { ModelCatalog, ModelSelection, SessionSnapshot, TaskState } from "../../../services/taskService";
+import { loadTask, type ModelCatalog, type ModelSelection, type SessionSnapshot, type TaskState } from "../../../services/taskService";
 import { sessionToLegacySummary, taskToSummary, type TaskSummary } from "../taskPresentation";
 import { useWorkspaceTabs, type WorkspaceTab } from "../hooks/useWorkspaceTabs";
 import { useTeamWorkspace } from "../hooks/useTeamWorkspace";
@@ -30,12 +30,13 @@ import type { PaperSource } from "./paperSource";
 import { isResearchTool, RESEARCH_TOOLS } from "../research-tools/model";
 import { usePaperResearch } from "../hooks/usePaperResearch";
 import { ResearchPaperIntakeContext } from "./ResearchPaperIntake";
+import { WorkspaceQuickOpen, type QuickOpenFilter } from "./WorkspaceQuickOpen";
 
 const TaskFocusPanel = lazy(() => import("../TaskFocusPanel").then((module) => ({ default: module.TaskFocusPanel })));
 const TaskboardPage = lazy(() => import("../../../routes/taskboard/TaskboardPage").then((module) => ({ default: module.TaskboardPage })));
 interface WorkspaceViewProps {
   navigationLoading?: boolean; navigationError?: string | null;
-  tasks: TaskState[]; sessions: SessionSnapshot[]; summaries: TaskSummary[];
+  tasks: TaskState[]; sessions: SessionSnapshot[]; summaries: TaskSummary[]; allSummaries: TaskSummary[];
   currentTaskId: string | null; currentSessionId: string | null;
   initialMessage: { taskId: string; text: string } | null; search: string;
   modelCatalog: ModelCatalog; modelSelection: ModelSelection | null;
@@ -58,6 +59,10 @@ export function WorkspaceView(props: WorkspaceViewProps) {
   const research = isResearchTool(researchId) ? RESEARCH_TOOLS.find((tool) => tool.id === researchId) : undefined;
   useEffect(() => { if (isResearchTool(researchId)) paper.open(researchId); }, [researchId]);
   const [teamOpen, setTeamOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickFilter, setQuickFilter] = useState<QuickOpenFilter>("all");
+  const [workflowRequested, setWorkflowRequested] = useState(false);
+  const workflowOpened = useCallback(() => setWorkflowRequested(false), []);
   const team = useTeamWorkspace(teamOpen);
   const [infoContainer, setInfoContainer] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -97,6 +102,21 @@ export function WorkspaceView(props: WorkspaceViewProps) {
     if (id === "tool-writing" && !paperTaskId && props.currentTaskId) setPaperTaskId(props.currentTaskId);
     tabs.open({ id, title, kind: "utility" });
   }
+
+  function openQuickOpen(filter: QuickOpenFilter = "all") {
+    setQuickFilter(filter);
+    setQuickOpen(true);
+  }
+
+  async function openAgentTask(id: string) {
+    try {
+      const task = props.tasks.find((item) => item.id === id) ?? await loadTask(id);
+      props.onTaskUpdated(task);
+      openTask(taskToSummary(task));
+    } catch (error) {
+      void message.error(error instanceof Error ? error.message : "无法打开代理会话");
+    }
+  }
   async function collectResearchMaterial(id: string) {
     const result = await intake.addMaterial(id);
     if (result && !paperTaskId && props.currentTaskId) setPaperTaskId(props.currentTaskId);
@@ -117,7 +137,16 @@ export function WorkspaceView(props: WorkspaceViewProps) {
   }
   useEffect(() => {
     const shortcuts = (event: KeyboardEvent) => {
-      if ((!event.metaKey && !event.ctrlKey) || props.settings.open || event.isComposing) return;
+      if ((!event.metaKey && !event.ctrlKey) || event.altKey || props.settings.open || event.isComposing || event.defaultPrevented) return;
+      if (event.key.toLowerCase() === "k" && !event.shiftKey) {
+        const modalOpen = Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]'))
+          .some((dialog) => dialog.getClientRects().length > 0);
+        if (modalOpen && !quickOpen) return;
+        event.preventDefault();
+        if (!quickOpen) openQuickOpen();
+        return;
+      }
+      if (quickOpen) return;
       if (event.key.toLowerCase() === "t") { event.preventDefault(); if (event.shiftKey) reopen(); else startNew(); }
       if (event.key.toLowerCase() === "w") { event.preventDefault(); close(tabs.active); }
     };
@@ -133,7 +162,8 @@ export function WorkspaceView(props: WorkspaceViewProps) {
     const task = props.tasks.find((item) => item.id === tab.entityId);
     const session = props.sessions.find((item) => item.id === tab.entityId);
     if (tab.kind === "utility") {
-      if (tab.id === "board") return tabs.active === tab.id && !teamOpen ? <TaskboardPage embedded /> : null;
+      if (tab.id === "board") return tabs.active === tab.id && !teamOpen ? <TaskboardPage embedded workflowRequested={workflowRequested}
+        onWorkflowOpened={workflowOpened} onOpenAgentTask={(id) => void openAgentTask(id)} /> : null;
       if (isResearchTool(tab.id.replace(/^tool-/, ""))) return tabs.active === tab.id ? <PaperWriting onReviewSource={reviewPaperSource} /> : null;
       return <WorkspaceUtility id={tab.id} title={tab.title} />;
     }
@@ -159,9 +189,10 @@ export function WorkspaceView(props: WorkspaceViewProps) {
           onClose={() => reviewPaperSource(null)} /> } : undefined,
       } : undefined}
       navigation={<><div className={shell.dockStage} hidden={teamOpen}><WorkspaceNavigation loading={props.navigationLoading && !props.tasks.length && !props.sessions.length} error={props.navigationError} onRetry={props.onReconnect} tasks={props.summaries} activeId={props.currentTaskId ?? props.currentSessionId ?? undefined}
-        search={props.search} onSearch={props.onSearch} onOpen={openTask} onNew={startNew} onUtility={openUtility} onTeam={() => setTeamOpen(true)} onSettings={props.onSettings} onRename={props.onRename} onArchive={props.onArchive} onReopen={props.onReopen} archived={props.archived} onArchivedChange={props.onArchivedChange} /></div>
+        search={props.search} onSearch={props.onSearch} onOpen={openTask} onNew={startNew} onUtility={openUtility} onQuickOpen={() => openQuickOpen()} onTeam={() => setTeamOpen(true)} onSettings={props.onSettings} onRename={props.onRename} onArchive={props.onArchive} onReopen={props.onReopen} archived={props.archived} onArchivedChange={props.onArchivedChange} /></div>
         <div className={shell.dockStage} hidden={!teamOpen}><TeamContacts state={team} onBack={() => setTeamOpen(false)} /></div></>}
-      workbench={<><div className={shell.dockStage} hidden={teamOpen}><WorkspaceWorkbench tasks={props.summaries} onOpen={openTask} onUtility={openUtility} infoRef={setInfoContainer} onPaperMaterialDrop={dropResearchOnTab} /></div>
+      workbench={<><div className={shell.dockStage} hidden={teamOpen}><WorkspaceWorkbench tasks={props.allSummaries} activeId={props.currentTaskId ?? undefined}
+        onOpen={openTask} onBrowse={openQuickOpen} onUtility={openUtility} infoRef={setInfoContainer} onPaperMaterialDrop={dropResearchOnTab} /></div>
         <div className={shell.dockStage} hidden={!teamOpen}><TeamWorkbench state={team} /></div></>}>
       {teamOpen ? <TeamChat state={team} onBack={() => setTeamOpen(false)} /> : <>
         <WorkspaceTabs tabs={tabs} onActivate={activate} onClose={close} onNew={startNew} onReopen={reopen} resolveTitle={resolveTitle} onPaperMaterialDrop={dropResearchOnTab} />
@@ -173,5 +204,14 @@ export function WorkspaceView(props: WorkspaceViewProps) {
       </div>
     </WorkspaceShell>
     <WorkspaceSettings {...props.settings} />
+    <WorkspaceQuickOpen open={quickOpen} filter={quickFilter} onFilter={setQuickFilter} tasks={props.allSummaries}
+      onClose={() => setQuickOpen(false)} onOpenTask={openTask} commands={[
+        { id: "new", label: "新建任务", keywords: "会话 new task", run: startNew },
+        { id: "board", label: "任务看板", keywords: "项目 board", run: () => openUtility("board", "任务看板") },
+        { id: "workflow", label: "议题工作流", keywords: "运行 审阅 workflow", run: () => { setWorkflowRequested(true); openUtility("board", "任务看板"); } },
+        { id: "resources", label: "资源", keywords: "文件 files", run: () => openUtility("resources", "资源") },
+        { id: "writing", label: "论文文稿", keywords: "写作 导出 paper", run: () => openUtility("tool-writing", "论文文稿") },
+        { id: "settings", label: "设置", keywords: "模型 配置 settings", run: props.onSettings },
+      ]} />
   </ResearchPaperIntakeContext.Provider></PaperWritingContext.Provider></WorkspaceLoadingProvider>;
 }

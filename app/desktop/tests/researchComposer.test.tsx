@@ -1,9 +1,9 @@
-/* 科研补充目标保持单一发送路径，开发会话仍可停止生成。
- * Created on 2026-10-15
+/* 会话输入的发送、排队、失败保留和键盘规则。
+ * Created on 2026-12-03
  * @author: https://github.com/Linmoqian
  */
 import { afterEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Composer } from "../src/features/workbench/components/Composer";
 
@@ -27,10 +27,44 @@ test("开发会话运行时可停止生成，输入消息直接排队", async ()
   const onStop = vi.fn(async () => {});
   const onSubmit = vi.fn(async () => {});
   render(<Composer {...props} onSubmit={onSubmit} onStop={onStop} />);
+  const input = screen.getByRole<HTMLTextAreaElement>("textbox");
+  await userEvent.type(input, "补充需求");
   await userEvent.click(screen.getByRole("button", { name: "停止生成" }));
   expect(onStop).toHaveBeenCalledOnce();
-  await userEvent.type(screen.getByRole("textbox"), "补充需求");
-  expect(screen.queryByRole("button", { name: "消息处理方式" })).toBeNull();
-  await userEvent.click(screen.getByRole("button", { name: "发送到下一轮" }));
+  expect(input.value).toBe("补充需求");
+  expect(onSubmit).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "排队到下一轮" }));
   expect(onSubmit).toHaveBeenCalledExactlyOnceWith("补充需求");
+});
+
+test("提交失败后保持完整原稿，重试被接受后才清空", async () => {
+  const onSubmit = vi.fn<(text: string) => Promise<void>>()
+    .mockRejectedValueOnce(new Error("连接中断"))
+    .mockResolvedValueOnce();
+  render(<Composer {...props} running={false} streamStatus="idle" onSubmit={onSubmit} onStop={vi.fn()} />);
+  const input = screen.getByRole<HTMLTextAreaElement>("textbox");
+  const original = "  首行\n  次行  ";
+  fireEvent.change(input, { target: { value: original } });
+  const submit = screen.getByRole("button", { name: "发送消息" });
+  await userEvent.click(submit);
+  expect((await screen.findByRole("alert")).textContent).toBe("连接中断");
+  expect(input.value).toBe(original);
+  await userEvent.click(submit);
+  expect(onSubmit.mock.calls).toEqual([["首行\n  次行"], ["首行\n  次行"]]);
+  expect(input.value).toBe("");
+});
+
+test("中文输入候选确认不提交，Shift+Enter 换行，Enter 提交", async () => {
+  const onSubmit = vi.fn(async () => {});
+  render(<Composer {...props} running={false} streamStatus="idle" onSubmit={onSubmit} onStop={vi.fn()} />);
+  const input = screen.getByRole<HTMLTextAreaElement>("textbox");
+  await userEvent.type(input, "首行");
+  fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+  fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
+  expect(onSubmit).not.toHaveBeenCalled();
+  await userEvent.keyboard("{Shift>}{Enter}{/Shift}");
+  await userEvent.type(input, "次行");
+  expect(input.value).toBe("首行\n次行");
+  await userEvent.keyboard("{Enter}");
+  expect(onSubmit).toHaveBeenCalledExactlyOnceWith("首行\n次行");
 });

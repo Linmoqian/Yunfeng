@@ -1,5 +1,5 @@
 // 任务展示层：以服务端状态和模式组织会话，旧会话不推断科研身份。
-// Created on 2026-10-19
+// Created on 2026-12-03
 // @author: https://github.com/Linmoqian
 
 import type { SessionSnapshot, TaskState } from "../../services/taskService";
@@ -34,6 +34,10 @@ export interface TaskSectionGroup {
   id: TaskSection;
   label: string;
   tasks: TaskSummary[];
+}
+
+export function needsTaskAttention(task: TaskSummary) {
+  return task.section === "waiting_approval" || task.section === "attention";
 }
 
 const SECTION_ORDER: Array<{ id: TaskSection; label: string }> = [

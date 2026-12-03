@@ -1,5 +1,5 @@
 /* 项目任务看板的导航、视图切换、议题操作、状态投影与工作流入口。
- * Created on 2026-12-02
+ * Created on 2026-12-03
  * @author: https://github.com/Linmoqian
  */
 
@@ -475,7 +475,14 @@ function LocalRealtimeSync({
   return null;
 }
 
-export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
+interface TaskboardAppProps {
+  onBackToWorkspace?: () => void;
+  workflowRequested?: boolean;
+  onWorkflowOpened?: () => void;
+  onOpenAgentTask?: (id: string) => void;
+}
+
+export function App({ onBackToWorkspace, workflowRequested, onWorkflowOpened, onOpenAgentTask }: TaskboardAppProps) {
   const query = useMemo(() => new URLSearchParams(window.location.search), []);
   const host = query.get("host");
   const embedded = host === "codex" || host === "workbuddy";
@@ -993,6 +1000,13 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
   useEffect(() => {
     if (selectedProjectId) setBoardView(readProjectBoardView(selectedProjectId));
   }, [selectedProjectId]);
+
+  useEffect(() => {
+    if (!workflowRequested) return;
+    setBoardView("workflow-run");
+    if (selectedProjectId) window.localStorage.setItem(`${PROJECT_VIEW_KEY_PREFIX}${selectedProjectId}`, "workflow-run");
+    onWorkflowOpened?.();
+  }, [workflowRequested, selectedProjectId, onWorkflowOpened]);
 
   useEffect(() => {
     if (!selectedProjectId) {
@@ -1894,6 +1908,7 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
     setProjectContextMenu(null);
     setProjectMenuOpen(false);
     setDetailTaskIdentifier(null);
+    if (boardView === "workflow-run") window.localStorage.setItem(`${PROJECT_VIEW_KEY_PREFIX}${projectId}`, boardView);
     setBoardView(readProjectBoardView(projectId));
     rememberProjectOpen(projectId);
     setSelectedProjectId(projectId);
@@ -2372,6 +2387,11 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
               workspacePath={selectedProject?.workspacePath}
               issues={tasks.filter((task) => task.projectId === selectedProjectId)}
               onOpenBoard={() => selectBoardView("issues")}
+              onOpenIssue={(id) => {
+                const issue = tasks.find((task) => task.id === id);
+                if (issue) openTaskDetail(issue);
+              }}
+              onOpenAgentTask={onOpenAgentTask}
             />
           </Suspense>
         ) : boardView === "workflow" ? (
