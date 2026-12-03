@@ -1,5 +1,5 @@
 // 会话展示映射与分组核心回归。
-// Created on 2026-10-19
+// Created on 2026-12-03
 // @author: https://github.com/Linmoqian
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -69,6 +69,14 @@ test("会话模式来自任务事实，旧任务遵循开发默认值且不按�
   assert.equal(taskToSummary(taskState({ mode: "research", title: "你好" })).mode, "research");
   assert.equal(taskToSummary(taskState({ mode: "development", title: "科研实验" })).mode, "development");
   assert.equal(taskToSummary(taskState({})).mode, "development");
+});
+
+test("运行中的任务等待审批时优先在待处理队列展示，解决后恢复运行中", () => {
+  const awaiting = taskToSummary(taskState({ status: "running", pendingApprovalIds: ["request-1"] }));
+  assert.equal(awaiting.section, "waiting_approval");
+  assert.equal(awaiting.statusLabel, "等待审批");
+  assert.equal(awaiting.status, "running");
+  assert.equal(taskToSummary(taskState({ status: "running" })).section, "running");
 });
 
 test("buildTaskSections 按介入优先级分组，并隐藏空分组", () => {

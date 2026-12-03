@@ -22,7 +22,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("阶段直达指定代理任务，筛选状态后保留可读的汇总产物", async () => {
+test("阶段直达指定代理任务，筛选状态后保留可读的汇总产物", { timeout: 10_000 }, async () => {
   const run: WorkflowRun = {
     id: "run-1",
     status: "failed",

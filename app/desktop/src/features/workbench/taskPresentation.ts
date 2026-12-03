@@ -75,7 +75,9 @@ export function sectionForTask(task: TaskState | { status: TaskState["status"] |
 
 export function taskToSummary(task: TaskState): TaskSummary {
   const title = task.title.trim() || "未命名任务";
-  const section = sectionForTask(task);
+  // 运行中的轮次可以挂起在审批点，持久化执行状态仍由运行器负责。
+  const displayStatus = task.status === "running" && task.pendingApprovalIds?.length ? "waiting_approval" : task.status;
+  const section = sectionForTask({ status: displayStatus });
   const attention = task.status === "failed";
   return {
     id: task.id,
@@ -83,8 +85,8 @@ export function taskToSummary(task: TaskState): TaskSummary {
     title,
     projectName: getProjectName(task.cwd),
     section,
-    statusLabel: STATUS_LABELS[task.status],
-    currentAction: task.currentAction || defaultAction(task.status),
+    statusLabel: STATUS_LABELS[displayStatus],
+    currentAction: task.currentAction || defaultAction(displayStatus),
     ...(attention && task.attentionReason ? { attentionReason: task.attentionReason } : {}),
     updatedAt: task.updatedAt,
     isLegacy: task.source === "legacy",
