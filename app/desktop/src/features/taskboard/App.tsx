@@ -1908,7 +1908,10 @@ export function App({ onBackToWorkspace, workflowRequested, onWorkflowOpened, on
     setProjectContextMenu(null);
     setProjectMenuOpen(false);
     setDetailTaskIdentifier(null);
-    if (boardView === "workflow-run") window.localStorage.setItem(`${PROJECT_VIEW_KEY_PREFIX}${projectId}`, boardView);
+    // 从总览直达工作流后，首次选择项目时沿用工作流入口。
+    if (selectedProjectId === GLOBAL_PROJECT_ID && boardView === "workflow-run") {
+      window.localStorage.setItem(`${PROJECT_VIEW_KEY_PREFIX}${projectId}`, boardView);
+    }
     setBoardView(readProjectBoardView(projectId));
     rememberProjectOpen(projectId);
     setSelectedProjectId(projectId);
