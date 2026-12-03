@@ -1,5 +1,5 @@
-//! 文稿包与 Word 导出；仅读取 SQLite 快照和受控素材。
-//! Created on 2026-10-15
+//! 文稿包、Word 和 PowerPoint 导出；仅读取 SQLite 快照和受控素材。
+//! Created on 2026-12-02
 //! @author: https://github.com/Linmoqian
 use super::{
     assets,
@@ -78,9 +78,14 @@ pub fn render(
     if format == "zip" {
         return archive(path, snapshot, tool, body);
     }
-    if format != "docx" {
-        return Err(error("INVALID_STATE", "导出格式无效"));
-    }
+    let (writer, output_name) = match format {
+        "docx" => ("--to=docx", "paper.docx"),
+        "pptx" if body.trim().is_empty() => {
+            return Err(error("EXPORT_FAILED", "演示文稿正文为空"));
+        }
+        "pptx" => ("--to=pptx", "paper.pptx"),
+        _ => return Err(error("INVALID_STATE", "导出格式无效")),
+    };
     let conn = database(path)?;
     let mut images = std::collections::HashMap::new();
     let mut total = 0;
@@ -88,7 +93,7 @@ pub fn render(
         let (mime, bytes) = assets::read(&conn, id)?;
         total += bytes.len();
         if total > 100 * 1024 * 1024 {
-            return Err(error("EXPORT_FAILED", "Word 图片超过 100 MiB"));
+            return Err(error("EXPORT_FAILED", "文稿图片超过 100 MiB"));
         }
         let name = format!("figure-{}.png", images.len());
         images.insert(
@@ -104,28 +109,30 @@ pub fn render(
     std::fs::write(dir.path().join("paper.html"), html)
         .map_err(|_| error("EXPORT_FAILED", "无法准备文稿"))?;
     let mut command = Command::new(pdf::program("YUNFENG_PANDOC_BIN", "pandoc")?);
+    // 由 Pandoc 根据实际标题层级确定 PPTX 分页，横线可以显式分页。
     command.args([
         "--sandbox",
         "--from=html",
-        "--to=docx",
+        writer,
         "--standalone",
         "paper.html",
-        "--output=paper.docx",
+        "--output",
+        output_name,
     ]);
     pdf::run(
         &mut command,
         dir.path(),
         Instant::now() + Duration::from_secs(30),
     )?;
-    let output = dir.path().join("paper.docx");
+    let output = dir.path().join(output_name);
     if std::fs::metadata(&output)
-        .map_err(|_| error("EXPORT_FAILED", "未生成 Word 文稿"))?
+        .map_err(|_| error("EXPORT_FAILED", "未生成导出文稿"))?
         .len()
         > 128 * 1024 * 1024
     {
-        return Err(error("EXPORT_FAILED", "Word 文稿超过上限"));
+        return Err(error("EXPORT_FAILED", "导出文稿超过 128 MiB"));
     }
-    std::fs::read(output).map_err(|_| error("EXPORT_FAILED", "无法读取 Word 文稿"))
+    std::fs::read(output).map_err(|_| error("EXPORT_FAILED", "无法读取导出文稿"))
 }
 fn archive(
     path: &Path,
@@ -205,26 +212,32 @@ fn entry(
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    #[ignore = "需要本机 Pandoc"]
-    fn native_word_export() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("store.sqlite3");
+    use std::io::Read;
+
+    fn register_image(path: &Path) -> String {
         let mut png = Cursor::new(Vec::new());
         image::DynamicImage::new_rgb8(2, 2)
             .write_to(&mut png, image::ImageFormat::Png)
             .unwrap();
         let image = assets::execute(
-            &path,
+            path,
             assets::Request::Import {
                 name: "图.png".into(),
                 bytes: png.into_inner(),
             },
         )
         .unwrap();
+        image["id"].as_str().unwrap().into()
+    }
+
+    #[test]
+    #[ignore = "需要本机 Pandoc"]
+    fn native_word_export() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("store.sqlite3");
+        let image = register_image(&path);
         let body = format!(
-            "# 中文验收\n\n|项目|结果|\n|---|---|\n|Word|通过|\n\n![图注](paper-asset:{})",
-            image["id"].as_str().unwrap()
+            "# 中文验收\n\n|项目|结果|\n|---|---|\n|Word|通过|\n\n![图注](paper-asset:{image})"
         );
         let snapshot = Snapshot {
             component: "writing".into(),
@@ -233,7 +246,6 @@ mod tests {
         };
         let bytes = render(&path, &snapshot, "writing", "docx").unwrap();
         let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
-        use std::io::Read;
         let mut xml = String::new();
         archive
             .by_name("word/document.xml")
@@ -246,6 +258,98 @@ mod tests {
             .file_names()
             .any(|name| name.starts_with("word/media/")));
     }
+    fn presentation(body: &str) -> Snapshot {
+        Snapshot {
+            component: "writing".into(),
+            revision: 0,
+            state: serde_json::json!({"name": "学术演示", "body": body}),
+        }
+    }
+
+    fn slide_xml(archive: &mut zip::ZipArchive<Cursor<Vec<u8>>>) -> Vec<String> {
+        let names = archive
+            .file_names()
+            .filter(|name| name.starts_with("ppt/slides/slide") && name.ends_with(".xml"))
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        names
+            .iter()
+            .map(|name| {
+                let mut xml = String::new();
+                archive
+                    .by_name(name)
+                    .unwrap()
+                    .read_to_string(&mut xml)
+                    .unwrap();
+                xml
+            })
+            .collect()
+    }
+
+    #[test]
+    #[ignore = "需要本机 Pandoc"]
+    fn native_powerpoint_export_splits_sections_and_embeds_image() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("store.sqlite3");
+        let image = register_image(&path);
+        let body = format!(
+            "# 中文学术演示\n\n## 研究方法\n\n方法正文\n\n## 研究结果\n\n结果正文\n\n![实验图](paper-asset:{image})"
+        );
+        let bytes = render(&path, &presentation(&body), "writing", "pptx").unwrap();
+        let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+        assert!(archive.by_name("ppt/presentation.xml").is_ok());
+        let slides = slide_xml(&mut archive);
+        assert!(slides.iter().any(|slide| slide.contains("研究方法")
+            && slide.contains("方法正文")
+            && !slide.contains("结果正文")));
+        assert!(slides.iter().any(|slide| slide.contains("研究结果")
+            && slide.contains("结果正文")
+            && slide.contains("<p:pic>")));
+        assert!(archive
+            .file_names()
+            .any(|name| name.starts_with("ppt/media/") && name.ends_with(".png")));
+    }
+
+    #[test]
+    #[ignore = "需要本机 Pandoc"]
+    fn native_powerpoint_export_supports_top_level_headings() {
+        let dir = tempfile::tempdir().unwrap();
+        let body = "# 第一章\n\n甲正文\n\n# 第二章\n\n乙正文\n\n---\n\n附注";
+        let bytes = render(
+            &dir.path().join("store.sqlite3"),
+            &presentation(body),
+            "writing",
+            "pptx",
+        )
+        .unwrap();
+        let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+        let slides = slide_xml(&mut archive);
+        assert_eq!(slides.len(), 3);
+        assert!(slides
+            .iter()
+            .any(|slide| slide.contains("第一章") && slide.contains("甲正文")));
+        assert!(slides
+            .iter()
+            .any(|slide| slide.contains("第二章") && slide.contains("乙正文")));
+        assert!(slides
+            .iter()
+            .any(|slide| slide.contains("附注") && !slide.contains("第二章")));
+    }
+
+    #[test]
+    fn powerpoint_export_rejects_empty_document() {
+        let dir = tempfile::tempdir().unwrap();
+        let error = render(
+            &dir.path().join("store.sqlite3"),
+            &presentation(" \n"),
+            "writing",
+            "pptx",
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "EXPORT_FAILED");
+        assert_eq!(error.message, "演示文稿正文为空");
+    }
+
     #[test]
     fn each_tool_exports_its_own_body_with_stable_citations() {
         let snapshot = Snapshot {

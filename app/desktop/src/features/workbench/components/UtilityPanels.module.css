@@ -37,6 +37,10 @@
 .linkRow > span, .linkRow > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .linkRow a { color: var(--yf-brand-primary); }
 .toolCard { overflow: hidden; border: 1px solid var(--yf-border-divider); border-radius: var(--yf-radius-md); background: var(--yf-bg-canvas); }
+.toolCard[data-drag-over] { border-color: var(--yf-brand-primary); box-shadow: inset 0 0 0 1px var(--yf-brand-primary); }
+@media (prefers-reduced-motion: no-preference) {
+  .toolCard { transition: border-color 120ms ease, box-shadow 120ms ease; }
+}
 .toolHeader { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 10px; font-size: 12px; }
 .toolTitle { display: flex; flex: 1; align-items: center; gap: 7px; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--yf-text-primary); text-align: left; cursor: pointer; }
 .toolTitle:hover { color: var(--yf-brand-primary); }

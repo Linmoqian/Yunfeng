@@ -24,3 +24,8 @@
 .activity small { color: var(--yf-text-tertiary); font-size: 11px; }
 .attention { margin: 10px 0; padding: 8px 10px; border-radius: 10px; color: var(--yf-text-primary); background: color-mix(in srgb, var(--yf-semantic-warning) 8%, var(--yf-bg-canvas)); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .activity { padding: 12px; } .activityHeading { flex-wrap: wrap; } }
+.intake { padding: 4px 8px; font-size: 12px; color: var(--yf-text-secondary); }
+.intake summary { cursor: pointer; }
+.intakeRows { display: flex; flex-wrap: wrap; gap: 5px; padding-block: 4px; }
+.intakeRow { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--yf-border-soft); border-radius: 6px; padding: 2px 4px; cursor: grab; }
+.intakeRow:active { cursor: grabbing; }

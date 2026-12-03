@@ -285,6 +285,16 @@
 
 [实施议题与验收条件](docs/design/agent-runtime/implementation.md)
 
+## 论文写作工作台
+
+- [x] 收敛三栏布局，接入本机文献、Agent 索引和同项目科研素材
+- [x] 通过 Pandoc 和本机 LaTeX 验收中文学术通用稿
+- [x] 文稿导出支持可编辑 PPTX，并验证中文章节与已登记图片
+- [ ] 用本机 MinerU 模型验收多栏 PDF、表格与公式转换
+- [ ] 根据目标期刊核验官方模板、引用体例和复杂公式
+
+[工作台设计与验收条件](docs/design/agent-runtime/paper-writing-workbench.md)
+
 ## 独立桌面发布包
 
 - [x] 增加固定版本 Node 发行包的平台选择、SHA-256 校验和提取准备入口

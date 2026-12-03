@@ -18,6 +18,6 @@ Rust 是保存权威。writing 快照的 name/body 继续代表论文，新增 a
 
 沿用每篇 64 KiB 文稿限制；文本全文和摘录同为 64 KiB，文献最多 200 篇，摘录最多 20 份，快照最多 4 MiB。图片与 PDF 共用 SQLite 素材库：100 项、200 MiB，每项 20 MiB。PDF 仅校验头尾标识和容量，全文阅读由系统 PDF 组件负责。
 
-Markdown、PDF、Word 和 ZIP 导出由 Rust 从已保存快照生成。PDF 需 Pandoc、XeLaTeX；Word 需 Pandoc。ZIP 包含当前正文、引用图片、文献 PDF、数据摘录和四工具元数据。目标写入使用临时文件与原子替换。
+Markdown、PDF、Word、PPTX 和 ZIP 导出由 Rust 从已保存快照生成。PDF 使用 Pandoc 与本地 LaTeX 引擎，Word 和 PPTX 使用 Pandoc。PPTX 按标题与正文层级自动分页，水平线强制换页，保留可编辑的正文与列表。ZIP 包含当前正文、引用图片、文献 PDF、数据摘录和四工具元数据。目标写入使用临时文件与原子替换。
 
 CodeMirror 6 与 Lezer 使用 MIT 许可；复用官方 Markdown 语言支持。zip 沿用参考仓库 2.4 系列，禁用默认特性，启用 deflate 以核验 Word 的压缩内容；文稿包写入使用 Stored。
