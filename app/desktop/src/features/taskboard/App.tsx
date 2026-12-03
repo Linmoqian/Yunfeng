@@ -1,7 +1,8 @@
-/* 项目任务看板的导航、视图切换、任务操作与状态投影。
- * Created on 2026-11-30
+/* 项目任务看板的导航、视图切换、议题操作、状态投影与工作流入口。
+ * Created on 2026-12-02
  * @author: https://github.com/Linmoqian
  */
+
 import {
   lazy,
   Suspense,
@@ -114,13 +115,16 @@ import { createRevisionPoller, getRevisionPollingInterval } from "./revisionPoll
 
 type ConnectionState = "connecting" | "live" | "reconnecting";
 type Theme = "light" | "dark";
-type BoardView = "dashboard" | "issues" | "list" | "gantt" | "workflow";
+type BoardView = "dashboard" | "issues" | "list" | "gantt" | "workflow" | "workflow-run";
 type GanttZoom = "day" | "week" | "month";
 const SHOW_WORKFLOW_BOARD_ENTRY = false;
 const GANTT_ZOOM_OPTIONS: GanttZoom[] = ["day", "week", "month"];
 
 const WorkflowBoard = lazy(() => import("./components/WorkflowBoard").then((module) => ({
   default: module.WorkflowBoard,
+})));
+const WorkflowRunPanel = lazy(() => import("./workflow/WorkflowRunPanel").then((module) => ({
+  default: module.WorkflowRunPanel,
 })));
 const GanttView = lazy(() => import("./components/GanttView").then((module) => ({
   default: module.GanttView,
@@ -254,7 +258,7 @@ function readIssueActivityKeys(storageKey: string): Record<string, string> {
 
 function readProjectBoardView(projectId: string): BoardView {
   const view = window.localStorage.getItem(`${PROJECT_VIEW_KEY_PREFIX}${projectId}`);
-  return view === "dashboard" || view === "list" || view === "gantt" || view === "issues"
+  return view === "dashboard" || view === "list" || view === "gantt" || view === "issues" || view === "workflow-run"
     ? view
     : "issues";
 }
@@ -1396,6 +1400,7 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
         && !event.ctrlKey
         && selectedProjectId
         && boardView !== "workflow"
+        && boardView !== "workflow-run"
       ) {
         event.preventDefault();
         setEditor({ task: null, status: "todo" });
@@ -2200,6 +2205,14 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
             >
               甘特图
             </button>
+            <button
+              className={`view-tab${boardView === "workflow-run" ? " active" : ""}`}
+              type="button"
+              aria-pressed={boardView === "workflow-run"}
+              onClick={() => selectBoardView("workflow-run")}
+            >
+              工作流
+            </button>
             {SHOW_WORKFLOW_BOARD_ENTRY && (
               <button
                 className={`view-tab${boardView === "workflow" ? " active" : ""}`}
@@ -2348,6 +2361,17 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
               todayRequest={ganttTodayRequest}
               onOpenTask={openTaskDetail}
               onUpdate={updateTaskProperties}
+            />
+          </Suspense>
+        ) : boardView === "workflow-run" ? (
+          <Suspense fallback={<div className="workflow-board-loading">正在打开工作流…</div>}>
+            <WorkflowRunPanel
+              key={selectedProjectId}
+              projectId={selectedProjectId}
+              projectName={selectedProject?.name ?? "当前项目"}
+              workspacePath={selectedProject?.workspacePath}
+              issues={tasks.filter((task) => task.projectId === selectedProjectId)}
+              onOpenBoard={() => selectBoardView("issues")}
             />
           </Suspense>
         ) : boardView === "workflow" ? (
