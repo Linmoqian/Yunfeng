@@ -3,7 +3,8 @@
 //! @author: https://github.com/Linmoqian
 use std::io::{self, BufReader, Cursor, Read};
 use yunfeng_hardware::{
-    serve,
+    can::{Adapter, Bus, Driver as CanDriver, Frame},
+    serve_with_can,
     uart::{Driver, Port},
 };
 
@@ -34,13 +35,52 @@ impl Driver for Fixture {
     }
 }
 
+struct TestCan(u8);
+impl CanDriver for TestCan {
+    fn adapters(&mut self) -> Result<Vec<Adapter>, &'static str> {
+        Ok(vec![Adapter {
+            handle: 81,
+            device_id: 42,
+            available: true,
+        }])
+    }
+    fn open(&mut self, _: &Adapter, _: u32) -> Result<Box<dyn Bus>, &'static str> {
+        Ok(Box::new(Self(0)))
+    }
+}
+impl Bus for TestCan {
+    fn listening(&self) -> bool {
+        true
+    }
+    fn read(&mut self) -> Result<Option<Frame>, &'static str> {
+        if self.0 >= 2 {
+            return Ok(None);
+        }
+        self.0 += 1;
+        let extended = self.0 == 2;
+        Ok(Some(Frame {
+            can_id: 291,
+            extended,
+            rtr: false,
+            dlc: 2,
+            data: if extended {
+                [1, 0, 0, 0, 0, 0, 0, 0]
+            } else {
+                [254, 255, 0, 0, 0, 0, 0, 0]
+            },
+            device_us: 100 + u64::from(self.0),
+        }))
+    }
+}
+
 fn main() -> io::Result<()> {
     if std::env::args().nth(1).as_deref() == Some("--program") {
         return yunfeng_hardware::programmer::serve_with(&mut Fixture::default());
     }
-    serve(
+    serve_with_can(
         BufReader::new(io::stdin()),
         io::stdout().lock(),
         Fixture::default(),
+        TestCan(0),
     )
 }

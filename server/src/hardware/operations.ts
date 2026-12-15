@@ -47,6 +47,10 @@ export function parseOperation(data: unknown): Reservation | undefined {
     || data.ttlMs < 1 || data.ttlMs > 300000) return;
   const args = { id: data.id, taskId: data.taskId, resource: data.resource, ttlMs: data.ttlMs };
   if (data.action === "resource.reserve" && Object.keys(data).length === 5) return { ...args, action: data.action };
+  if (data.action === "can.capture" && Object.keys(data).length === 6 && "baud" in data
+    && typeof data.baud === "number" && [125000,250000,500000,1000000].includes(data.baud)) {
+    return {...args, action:data.action, baud:data.baud};
+  }
   if (data.action === "uart.capture" && Object.keys(data).length === 6 && "baud" in data
     && typeof data.baud === "number" && Number.isInteger(data.baud) && data.baud >= 300 && data.baud <= 4000000) {
     return { ...args, action: data.action, baud: data.baud };
@@ -133,7 +137,7 @@ export async function operations(req: IncomingMessage, route: string, ids: Insta
     return { status: 200, body: await refresh(old, ledger, hardware) };
   }
   const resources = bindings(home, ids.memberId);
-  if (!resources.some(row => row.resource === request.resource && (request.action !== "uart.capture" || row.uart))) {
+  if (!resources.some(row => row.resource === request.resource && (request.action !== "uart.capture" || row.uart) && (request.action !== "can.capture" || row.pcan))) {
     return { status: 404, body: { error: "RESOURCE_UNKNOWN" } };
   }
   const receipt = ledger.begin(ids, request);
@@ -147,8 +151,9 @@ export async function dispatch(receipt: Receipt, resources: ReturnType<typeof bi
     const result = await hardware.reserve(request.id, request.resource, request.ttlMs,
       resources.map(({ resource, physical }) => ({ resource, physical })));
     if (result === "reserved") {
-      if (request.action === "uart.capture") {
-        const state = await hardware.openUart(request.id, request.resource, request.baud);
+      if (request.action === "uart.capture" || request.action === "can.capture") {
+        const state = request.action==="can.capture" ? await hardware.openCan(request.id,request.resource,request.baud)
+          : await hardware.openUart(request.id, request.resource, request.baud);
         if (state !== "connected") {
           const released = await hardware.release(request.id, request.resource).catch(() => false);
           return { status: 200, body: ledger.save({ ...receipt, state: released ? "failed" : "unknown", reason: state }) };
@@ -180,17 +185,17 @@ export async function dispatch(receipt: Receipt, resources: ReturnType<typeof bi
 
 export async function readUart(ids:Instance, id:string, task:string, after:number, ledger:StationLedger, hardware:HardwareHost) {
   const receipt = ledger.get(ids, id);
-  if (receipt?.action !== "uart.capture" || receipt.taskId !== task || receipt.state !== "running"
+  if ((receipt?.action !== "uart.capture" && receipt?.action!=="can.capture") || receipt.taskId !== task || receipt.state !== "running"
     || receipt.cancel || receipt.session !== hardware.session || receipt.expiresAt <= Date.now()) {
     return { status: 404, body: { error: "NOT_FOUND" } };
   }
-  const batch = await hardware.uart(receipt.id, receipt.resource, after);
+  const batch = receipt.action==="can.capture" ? await hardware.can(receipt.id,receipt.resource,after) : await hardware.uart(receipt.id, receipt.resource, after);
   const current = ledger.get(ids, receipt.id);
   if (current?.state !== "running" || current.cancel || current.expiresAt <= Date.now()) {
     return { status: 404, body: { error: "NOT_FOUND" } };
   }
   if (batch.disconnected) {
-    ledger.save({ ...current, state: "interrupted", reason: "UART_DISCONNECTED" });
+    ledger.save({ ...current, state: "interrupted", reason: receipt.action==="can.capture" ? "CAN_DISCONNECTED" : "UART_DISCONNECTED" });
     await hardware.release(receipt.id, receipt.resource).catch(() => false);
   }
   return { status: 200, body: { nodeId:ids.nodeId,memberId:ids.memberId, id: receipt.id, taskId: receipt.taskId, resource: receipt.resource, ...batch } };

@@ -53,6 +53,13 @@ export class HardwareAdmin {
       || auth.length !== this.token.length || !timingSafeEqual(auth, this.token)) {
       return { status: 403, body: { error: "STATION_AUTH_REQUIRED" } };
     }
+    if (route === "/hardware/adapters" && req.method === "GET") {
+      try {
+        const ids = identify(this.home);
+        if ((await this.hardware.status(host)).status !== 200) throw Error("NOT_READY");
+        return {status:200,body:{...ids,adapters:await this.hardware.adapters()}};
+      } catch { return {status:503,body:{error:"PCAN_UNAVAILABLE"}}; }
+    }
     if (route === "/hardware/ports" && req.method === "GET") {
       try {
         const ids = identify(this.home);

@@ -31,7 +31,7 @@ export async function receive(envelope: Record<string,unknown> | undefined, prog
       if (typeof id !== "string") return false;
       const op = ledger.get(program,id);
       if (op?.callerNodeId !== nodeId || op.callerMemberId !== memberId || op.taskId !== task
-        || !op.delegationId || op.action !== "uart.capture") return false;
+        || !op.delegationId || (op.action !== "uart.capture" && op.action!=="can.capture")) return false;
       const grant = ledger.delegation(program,op.delegationId);
       return grant && grant.scope.trust === trust && grant.scope.ownerId === program.ownerId
         && grant.revokedAt === null && grant.expiresAt > Date.now() && grant.createdAt <= Date.now();

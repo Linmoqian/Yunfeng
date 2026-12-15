@@ -14,7 +14,7 @@ function decode(row: Record<string,unknown>): Delegation {
 
 export type Instance = { nodeId: string; memberId: string };
 export type Reservation = { id: string; taskId: string; resource: string; ttlMs: number } & (
-  { action: "resource.reserve"; baud?: never } | { action: "uart.capture"; baud: number }
+  { action: "resource.reserve"; baud?: never } | { action: "uart.capture"; baud: number } | { action: "can.capture"; baud: number }
 );
 export type Upload = {action:"artifact.receive"|"firmware.receive";manifest?:import("./firmware.js").Firmware;
   id:string;taskId:string;resource:string;ttlMs:number;baud?:never;
@@ -119,11 +119,11 @@ export class StationLedger {
   /** 仅列指定任务的运行中采集，忽略过期和历史进程的操作。 */
   channels(ids: Instance, taskId: string, session: number) {
     return this.use(db => db.prepare(`SELECT id, json_extract(receipt,'$.resource') AS resource,
-      json_extract(receipt,'$.baud') AS baud FROM operation WHERE node=? AND member=?
+      json_extract(receipt,'$.baud') AS baud, json_extract(receipt,'$.action') AS action FROM operation WHERE node=? AND member=?
       AND json_extract(receipt,'$.taskId')=? AND json_extract(receipt,'$.session')=?
-      AND json_extract(receipt,'$.state')='running' AND json_extract(receipt,'$.action')='uart.capture'
+      AND json_extract(receipt,'$.state')='running' AND json_extract(receipt,'$.action') IN ('uart.capture','can.capture')
       AND json_extract(receipt,'$.cancel') IS NULL AND json_extract(receipt,'$.expiresAt')>?
-      ORDER BY resource LIMIT 128`).all(ids.nodeId, ids.memberId, taskId, session, Date.now()));
+      ORDER BY resource LIMIT 128`).all(ids.nodeId, ids.memberId, taskId, session, Date.now()).map(({action,...row})=>action==="can.capture"?{...row,kind:"can"}:row));
   }
 
   active({nodeId,memberId}:Instance, grantId:string) {

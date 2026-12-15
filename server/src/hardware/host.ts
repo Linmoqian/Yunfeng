@@ -163,6 +163,24 @@ export class HardwareHost {
     return "reserved";
   }
 
+  async adapters() {
+    const {result}=await this.send(randomUUID(),{action:"can.list"});
+    if (!record(result) || !Array.isArray(result.adapters)) throw Error("PCAN_UNAVAILABLE");
+    return result.adapters;
+  }
+
+  async openCan(id:string,resource:string,bitrate:number) {
+    const reply=await this.send(id,{action:"can.open",resource,bitrate});
+    if (typeof reply.error==="string" && /^[A-Z_]{1,40}$/.test(reply.error)) return reply.error;
+    if (!record(reply.result) || reply.result.state!=="listening" || reply.result.bitrate!==bitrate) throw Error("INVALID_RESPONSE");
+    return "connected";
+  }
+
+  async can(id:string,resource:string,after:number) {
+    const result=await this.send(id,{action:"can.read",resource,after});
+    return parseUartBatch(result.result,after,true);
+  }
+
   async openUart(id: string, resource: string, baud: number) {
     const reply = await this.send(id, { action: "uart.open", resource, baud });
     if (typeof reply.error === "string" && /^[A-Z_]{1,40}$/.test(reply.error)) return reply.error;
@@ -227,16 +245,26 @@ export class HardwareHost {
 }
 
 /** 本机与定向读取共用序列、容量和数据校验，拒绝游标回退。 */
-export function parseUartBatch(value:unknown, after:number) {
-  if (!record(value) || !Array.isArray(value.rows) || value.rows.length > 4 || typeof value.disconnected !== "boolean"
+export function parseUartBatch(value:unknown, after:number,can=false) {
+  if (record(value) && value.kind==="can") can=true;
+  if (!record(value) || !Array.isArray(value.rows) || value.rows.length > (can?128:4) || typeof value.disconnected !== "boolean"
     || typeof value.gap !== "number" || !Number.isSafeInteger(value.gap) || value.gap < 0
     || value.cursor !== after + value.gap + value.rows.length) throw Error("INVALID_RESPONSE");
   let seq = after + value.gap;
   const rows = value.rows.map((item: unknown) => {
     if (!record(item) || item.seq !== ++seq || typeof item.timeUs !== "number" || !Number.isSafeInteger(item.timeUs)
-      || typeof item.hex !== "string" || !/^(?:[a-f0-9]{2}){1,1024}$/.test(item.hex)
+      || typeof item.hex !== "string" || !/^(?:[a-f0-9]{2}){0,1024}$/.test(item.hex) || (!can && !item.hex)
       || typeof item.text !== "string" || item.text.length > 1026) throw Error("INVALID_RESPONSE");
-    return { seq, timeUs: item.timeUs, text: item.text, hex: item.hex };
+    const row={seq,timeUs:item.timeUs,text:item.text,hex:item.hex};
+    if (!can) return row;
+    if (!record(item.frame)) throw Error("INVALID_FRAME");
+    const {canId,extended,dlc,rtr,deviceUs}=item.frame;
+    if (typeof canId!=="number" || !Number.isInteger(canId) || canId<0 || canId>(extended?0x1fffffff:0x7ff)
+      || typeof extended!=="boolean" || typeof rtr!=="boolean" || typeof dlc!=="number" || !Number.isInteger(dlc)
+      || dlc<0 || dlc>8 || item.hex.length!==(rtr?0:dlc*2) || typeof deviceUs!=="number"
+      || !Number.isSafeInteger(deviceUs) || deviceUs<0) throw Error("INVALID_FRAME");
+    return {...row,frame:{canId,extended,dlc,rtr,deviceUs}};
   });
-  return { rows, gap: value.gap, cursor: value.cursor, disconnected: value.disconnected };
+  return { rows, gap: value.gap, cursor: value.cursor, disconnected: value.disconnected,
+    ...(can ? {kind:"can",error:typeof value.error==="string" && /^[A-Z_]{1,40}$/.test(value.error)?value.error:null} : {}) };
 }

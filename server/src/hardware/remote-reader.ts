@@ -44,9 +44,9 @@ async function read(home:string, runtime:Local, {nodeId,memberId}:Instance, task
     if (result?.status !== 200 || data?.nodeId !== nodeId || data.memberId !== memberId || data.taskId !== taskId) return unavailable;
     if (!tail.length) {
       if (!Array.isArray(data.channels) || data.channels.length > 128) return unavailable;
-      const channels = data.channels.map(({id,resource,baud})=>{
+      const channels = data.channels.map(({id,resource,baud,kind})=>{
         if (!valid(id) || !valid(resource) || !Number.isInteger(baud) || baud < 300 || baud > 4000000) throw Error("INVALID_CHANNEL");
-        return {id,resource,baud};
+        return {id,resource,baud,...(kind==="can"?{kind}:{})};
       });
       return ok({nodeId,memberId,taskId,channels});
     }

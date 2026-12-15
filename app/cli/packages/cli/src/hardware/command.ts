@@ -7,7 +7,7 @@ import { stationRequest, manage, running } from './runtime.js';
 import { start } from './start.js';
 import { program, register, setEnabled } from './program.js';
 import { network } from './network.js';
-import { bind, ports } from './bindings.js';
+import { adapters, bind, ports } from './bindings.js';
 import { remote } from './remote.js';
 import { transfer } from './transfer.js';
 import { assignment } from './assignment.js';
@@ -34,7 +34,8 @@ const optionsByAction: Record<string, string[]> = {
 	'check-send': ['--delegation','--project','--task','--resource','--action'],
 	invoke: ['--id','--delegation','--project','--task','--resource','--action','--baud','--ttl-ms'],
 	capture: ['--id', '--task', '--resource', '--ttl-ms', '--baud'], read: ['--id', '--task', '--after'],
-	bind: ['--resource', '--kind', '--port'],
+	bind: ['--resource', '--kind', '--port','--device-id'],
+	'can-capture':['--id','--task','--resource','--ttl-ms','--bitrate'],
 	submit: ['--id','--task','--resource','--ttl-ms'], operation: ['--id'], cancel: ['--id'],
 	pair: ['--address'], confirm: ['--session'], unpair: ['--peer'],
 };
@@ -69,6 +70,7 @@ function help() {
 		invoke: 'invoke --id <id> --delegation <grant> --project <project> --task <task> --resource <name> --action <resource.reserve|uart.capture> [--baud <rate>] --ttl-ms <ms>',
 		authority: 'delegate --caller-node <node> --caller-member <member> --project <project> --task <task> --resource <name> --action <resource.reserve|uart.capture> [--baud <rate>] --ttl-ms <ms> --max-ms <ms> --count <n> | revoke --id <grant>',
 		uart: 'capture --id <id> --task <task> --resource <alias> --ttl-ms <milliseconds> --baud <rate> | read --id <id> --task <task> --after <cursor>',
+		can:'adapters | bind --kind pcan --device-id <id> --resource <alias> | can-capture --bitrate <rate> (capture options) | delegate and remote --action can.capture --bitrate <rate>',
 		bind: 'ports | bind --resource <alias> --kind <board|uart|probe|pcan> (stdin JSON or --port COMn for uart)',
 		operations: 'submit --id <id> --task <task> --resource <alias> --ttl-ms <milliseconds> | operation --id <id> | cancel --id <id>',
 	};
@@ -78,7 +80,7 @@ async function execute([action, ...args]: string[]) {
 	if (!action || action === 'help') return help();
 	const options = new Map<string,string>();
 	for (let i = 0; i < args.length; i += 2) {
-		const key = args[i], value = args[i + 1];
+		const key = args[i]==='--bitrate' && ['remote','delegate','invoke'].includes(action)?'--baud':args[i], value = args[i + 1];
 		if (!key || !value || options.has(key) || (key !== '--home' && !optionsByAction[action]?.includes(key))) {
 			throw new StationError('INVALID_ARGUMENT');
 		}
@@ -139,7 +141,7 @@ async function execute([action, ...args]: string[]) {
 			...(['uart.send','can.send'].includes(options.get('--action') ?? '') ? { template:await readTemplate() } : {}),
 		});
 	}
-	if (['submit', 'operation', 'cancel', 'capture', 'read'].includes(action)) {
+	if (['submit', 'operation', 'cancel', 'can-capture','capture', 'read'].includes(action)) {
 		const id = options.get('--id');
 		if (!id || !/^[a-zA-Z0-9_-][a-zA-Z0-9_.:-]{0,95}$/.test(id)) throw new StationError('INVALID_ARGUMENT');
 		if (action === 'operation') return stationRequest(home, runtime, 'operations/' + id);
@@ -152,16 +154,18 @@ async function execute([action, ...args]: string[]) {
 			}
 			return stationRequest(home, runtime, 'operations/' + id + '/uart/' + task + '/' + after);
 		}
-		const operation = action === 'capture' ? { action: 'uart.capture', baud: Number(options.get('--baud')) }
+		const operation = action==='can-capture'?{action:'can.capture',baud:Number(options.get('--bitrate'))}
+			: action === 'capture' ? { action: 'uart.capture', baud: Number(options.get('--baud')) }
 			: { action: 'resource.reserve' };
 		return stationRequest(home, runtime, 'operations', { id, ...operation, taskId: options.get('--task'),
 			resource: options.get('--resource'), ttlMs: Number(options.get('--ttl-ms')) });
 	}
 	if (['network','pair','pairings','confirm','unpair','callers'].includes(action)) return network(home, runtime, action, options);
 	if (action === 'register') return register(home, runtime, options);
-	if (action === 'bind' || action === 'ports') {
+	if (action === 'adapters' || action === 'bind' || action === 'ports') {
 		const instance = await program(home, runtime);
 		if (!instance?.available) throw new StationError('PROGRAM_UNAVAILABLE');
+		if (action === 'adapters') return {adapters:await adapters(home,runtime,instance.memberId)};
 		if (action === 'ports') {
 			const rows = await ports(home, runtime, instance.memberId);
 			return { ports: rows.map(row => ({ port: row.port, bindable: !!row.fingerprint })) };

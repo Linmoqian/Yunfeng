@@ -17,7 +17,7 @@ export type Program = Instance & { ownerId: string };
 export type Scope = {
   ownerId: string; callerNodeId: string; callerMemberId: string; project: string;
   resource: string; physical: string; trust: string; maxMs: number;
-  action: "uart.capture" | "resource.reserve" | "uart.send" | "can.send" | "artifact.receive" | "sequence" | "firmware.receive" | "firmware.flash";
+  action: "can.capture" | "uart.capture" | "resource.reserve" | "uart.send" | "can.send" | "artifact.receive" | "sequence" | "firmware.receive" | "firmware.flash";
   firmware?:{board:string;recipeDigest:string;profileDigest?:string};
   sequence?:Approved; sequenceDigest?:string;
   baud?: number; templateDigest?: string; artifact?: {digest:string;bytes:number};
@@ -79,7 +79,7 @@ export function summary({scope,...rest}: Delegation) {
 async function issue(home: string, program: Program, data: Record<string,unknown>): Promise<Delegation | undefined> {
   const {callerNodeId,callerMemberId,project,taskId,resource,action,baud,ttlMs,maxMs,count} = data;
   if (!id(callerNodeId) || !id(callerMemberId) || !name(project) || !name(taskId) || !name(resource)
-    || (action !== "resource.reserve" && action !== "uart.capture" && action !== "uart.send" && action !== "can.send" && action !== "artifact.receive" && action !== "sequence" && action !== "firmware.receive" && action !== "firmware.flash")
+    || (action !== "resource.reserve" && action !== "uart.capture" && action !== "can.capture" && action !== "uart.send" && action !== "can.send" && action !== "artifact.receive" && action !== "sequence" && action !== "firmware.receive" && action !== "firmware.flash")
     || !integer(ttlMs,1,86400000) || !integer(maxMs,1,Math.min(ttlMs,300000)) || !integer(count,1,1000)) return;
   const digest = templateDigest(action,data.template);
   if (Object.keys(data).length !== (action.endsWith(".receive") || action==="firmware.flash" ? 11 : action === "resource.reserve" ? 9 : 10)) return;
@@ -88,12 +88,13 @@ async function issue(home: string, program: Program, data: Record<string,unknown
     if (count !== 1 || !integer(data.bytes,1,16777216) || typeof data.digest !== "string" || !/^[a-f0-9]{64}$/.test(data.digest)) return;
     artifact={bytes:data.bytes,digest:data.digest};
   }
+  if (action === "can.capture" && (typeof baud!=="number" || ![125000,250000,500000,1000000].includes(baud))) return;
   if (action === "uart.capture" && !integer(baud,300,4000000)) return;
   if ((action === "uart.send" || action === "can.send") && !digest) return;
   const trust = await verifyTrust(home,program,callerNodeId,callerMemberId);
   if (!trust) return;
   const binding = bindings(home,program.memberId).find(item => item.resource === resource);
-  if (!binding || (action.startsWith("uart.") && !binding.uart) || (action === "can.send" && !binding.pcan)) return;
+  if (!binding || (action.startsWith("uart.") && !binding.uart) || (action.startsWith("can.") && !binding.pcan)) return;
   let firmware;
   if (action==="firmware.receive" || action==="firmware.flash") {
     if (!binding.board || (data.board!=="STM32F407" && data.board!=="ESP32-S3")
@@ -102,7 +103,7 @@ async function issue(home: string, program: Program, data: Record<string,unknown
     if (action==="firmware.flash" && (!profile || profile.config.board!==data.board)) return;
     firmware={board:data.board,recipeDigest:data.recipeDigest,...(profile ? {profileDigest:profile.digest} : {})};
   }
-  const sequence = action === "sequence" ? parseSequence(data.sequence,taskId,resource,maxMs,count,binding.uart) : undefined;
+  const sequence = action === "sequence" ? parseSequence(data.sequence,taskId,resource,maxMs,count,binding.uart,binding.pcan) : undefined;
   if (action === "sequence" && !sequence) return;
   const createdAt = Date.now();
   return {id:randomUUID(),taskId,createdAt,expiresAt:createdAt+ttlMs,remaining:count,revokedAt:null,
@@ -153,7 +154,7 @@ export async function invoke(data: Record<string,unknown>, caller: Instance & {g
     || scope.action !== request.action || scope.baud !== request.baud || request.ttlMs > scope.maxMs) return denied;
   const resources = bindings(home,program.memberId);
   if (!resources.some(row => row.resource === request.resource && row.physical === scope.physical
-    && (request.action !== "uart.capture" || row.uart))) return denied;
+    && (request.action !== "uart.capture" || row.uart) && (request.action !== "can.capture" || row.pcan))) return denied;
   const receipt = ledger.admit(program,request,grant);
   return receipt ? dispatch(receipt,resources,ledger,hardware) : denied;
 }

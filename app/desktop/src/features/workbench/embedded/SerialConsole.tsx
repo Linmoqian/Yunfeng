@@ -8,9 +8,10 @@ import { useSelection } from "./Selection";
 import { RecordButton } from "./Recording";
 
 export type Source = { taskId: string; nodeId: string; memberId: string };
-type Channel = { id: string; resource: string; baud: number };
+type Channel = { id: string; resource: string; baud: number; kind?:"can" };
 class Interrupted extends Error {}
-export type Row = { seq: number; timeUs: number; text: string; hex: string; gap: number };
+export type Row = { seq: number; timeUs: number; text: string; hex: string; gap: number;
+  frame?:{canId:number;extended:boolean;rtr:boolean;dlc:number;deviceUs:number} };
 
 function endpoint({ taskId, nodeId, memberId }: Source) {
   return "/api/hardware/workspaces/" + [taskId, nodeId, memberId].map(encodeURIComponent).join("/") + "/uart";
@@ -27,7 +28,7 @@ async function load(source: Source, suffix: string, signal: AbortSignal) {
   return data;
 }
 
-export function SerialConsole({ source, hidden }: { source: Source; hidden: boolean }) {
+export function SerialConsole({ source, hidden,can=false }: { source: Source; hidden: boolean;can?:boolean }) {
   const [channels, setChannels] = useState<Channel[]>([]);
   const [opened, setOpened] = useState<string[]>([]);
   const [message, show] = useState("正在查询串口采集");
@@ -40,7 +41,7 @@ export function SerialConsole({ source, hidden }: { source: Source; hidden: bool
       if (!Array.isArray(data.channels)) throw Error("无效通道");
       setChannels(data.channels);
       setOpened(ids => ids.filter(id => data.channels.some((c: Channel) => c.id === id)));
-      show(data.channels.length ? "" : "当前任务没有运行中的串口采集");
+      show("");
     }).catch(() => {
       if (!request.signal.aborted) { setChannels([]); show("无法读取设备站，请检查本机连接和任务关联。"); }
     });
@@ -49,22 +50,24 @@ export function SerialConsole({ source, hidden }: { source: Source; hidden: bool
   function toggle(id: string) {
     setOpened(ids => ids.includes(id) ? ids.filter(value => value !== id) : ids.concat(id));
   }
-  return <section hidden={hidden} className={styles.console} aria-label="串口观测">
+  const options=channels.filter(c=>(c.kind==="can")===can);
+  return <section hidden={hidden} className={styles.console} aria-label={can?"CAN 观测":"串口观测"}>
     <div className={styles.tools}>
-      {channels.map(channel => <button type="button" key={channel.id} aria-pressed={opened.includes(channel.id)}
+      {options.map(channel => <button type="button" key={channel.id} aria-pressed={opened.includes(channel.id)}
         title={channel.id} onClick={() => toggle(channel.id)}>{channel.resource} · {channel.baud}</button>)}
       <button type="button" onClick={() => refresh(n => n + 1)}>刷新通道</button>
     </div>
+    {!message && !options.length && <p role="status">{can?"当前任务没有运行中的 CAN 采集":"当前任务没有运行中的串口采集"}</p>}
     {message && <p role="status">{message}</p>}
     {channels.filter(channel => opened.includes(channel.id)).map(channel =>
-      <Stream key={channel.id} source={source} channel={channel} attempt={attempt} />)}
+      <div key={channel.id} hidden={!options.includes(channel)}><Stream source={source} channel={channel} attempt={attempt} /></div>)}
   </section>;
 }
 
 function useStream({ taskId, nodeId, memberId }: Source, { id, resource }: Channel, attempt: number) {
   const last = useRef(0);
   const [rows, update] = useState<Row[]>([]);
-  const [stopped, stop] = useState(false);
+  const [stopped, stop] = useState("");
   const [lost, clear] = useState(false);
   const [clock, setClock] = useState("");
   useEffect(() => {
@@ -88,8 +91,8 @@ function useStream({ taskId, nodeId, memberId }: Source, { id, resource }: Chann
           update(prev => prev.concat(next).slice(-256));
           last.current = cursor = data.cursor;
         }
-        if (data.disconnected) { stop(true); return; }
-        timer = window.setTimeout(receive, data.rows.length === 4 ? 10 : 120);
+        if (data.disconnected) { stop(data.error??"disconnected"); return; }
+        timer = window.setTimeout(receive, data.rows.length >= 4 ? 10 : 120);
       } catch (error) {
         if (request.signal.aborted) return;
         if (!(error instanceof Interrupted || error instanceof TypeError)) {
@@ -113,11 +116,13 @@ function Stream({ source, channel, attempt }: { source: Source; channel: Channel
 }
 
 function StreamView({ channel, rows, stopped, path, source, clock }: {
-  channel: Channel; rows: Row[]; stopped: boolean; path: string; source: Source; clock: string;
+  channel: Channel; rows: Row[]; stopped: string; path: string; source: Source; clock: string;
 }) {
   const selection = useSelection(path);
   const [frozen, freeze] = useState<Row[]>();
   const [filter, search] = useState("");
+  const [kind,setKind]=useState("all");
+  const can=channel.kind==="can";
   const [hex, format] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const visible = frozen ?? rows;
@@ -133,16 +138,29 @@ function StreamView({ channel, rows, stopped, path, source, clock }: {
         selection.reset();
         freeze(frozen ? undefined : rows);
       }}>{frozen ? "继续滚动" : "暂停滚动"}</button>
+      {can ? <>
+        <select aria-label="帧格式" value={kind} onChange={e=>setKind(e.target.value)}>
+          <option value="all">全部格式</option><option value="standard">标准帧</option><option value="extended">扩展帧</option>
+        </select>
+        <input type="search" aria-label="过滤 CAN 标识符" placeholder="十六进制 ID" value={filter} onChange={e=>search(e.target.value)}/>
+      </> : <>
       <button type="button" aria-pressed={hex} onClick={() => format(!hex)}>十六进制</button>
       <input type="search" aria-label="过滤串口记录" placeholder="过滤记录" value={filter} onChange={e => search(e.target.value)} />
+      </>}
     </div>
-    {stopped && <p role="status">串口已断开，显示最后收到的记录。</p>}
+    {stopped && <p role="status">{can?"CAN 停止采集 · "+stopped:"串口已断开，显示最后收到的记录。"}</p>}
     {selection.controls}
     {frozen && <p>已新增 {rows.filter(row => row.seq > (frozen.at(-1)?.seq ?? 0)).length} 批</p>}
     <div className={styles.rows} ref={list} tabIndex={0}>
       {visible.map((row, i) => {
-        const value = hex ? row.hex.match(/../g)?.join(" ").toUpperCase() ?? "" : row.text;
-        const match = value.toLowerCase().includes(filter.toLowerCase());
+        const bytes=row.hex.match(/../g)?.join(" ").toUpperCase() ?? "";
+        const frame=row.frame;
+        const id=frame?.canId.toString(16).toUpperCase();
+        const value = frame ? [frame.extended?"扩展":"标准","0x"+id,"DLC "+frame.dlc,frame.rtr?"RTR":bytes,frame.deviceUs+" µs"].join("  ")
+          : hex ? bytes : row.text;
+        const match = frame ? (kind==="all" || kind===(frame.extended?"extended":"standard"))
+          && (!filter || (/^(0x)?[0-9a-f]+$/i.test(filter) && parseInt(filter,16)===frame.canId))
+          : value.toLowerCase().includes(filter.toLowerCase());
         const gap = i ? row.gap : row.seq - 1;
         return <div key={row.seq}>
           {gap > 0 && <p>缺失 {gap} 批</p>}

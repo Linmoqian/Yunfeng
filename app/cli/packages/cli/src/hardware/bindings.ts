@@ -61,13 +61,30 @@ export async function ports(home: string, runtime: Runtime, memberId: string) {
 	});
 }
 
+export async function adapters(home:string,runtime:Runtime,memberId:string) {
+	const result=await stationRequest(home,runtime,'adapters');
+	if(result.memberId!==memberId || !Array.isArray(result.adapters)) throw new StationError('PCAN_UNAVAILABLE');
+	return result.adapters.map((row:unknown)=>{
+		if (!record(row) || typeof row.deviceId!=='number' || !Number.isInteger(row.deviceId)
+			|| typeof row.available!=='boolean' || (row.fingerprint!==null && row.fingerprint!==digest('PCAN-USB:'+row.deviceId))) {
+			throw new StationError('INVALID_RESPONSE');
+		}
+		return {deviceId:row.deviceId,available:row.available,bindable:!!row.fingerprint};
+	});
+}
+
 export async function bind(home: string, memberId: string, options: Map<string, string>, runtime: Runtime) {
 	const id = options.get('--resource');
 	const kind = options.get('--kind');
 	if (!id || !alias.test(id) || !kind || !kinds.has(kind)) throw new StationError('INVALID_BINDING');
 	const port = options.get('--port');
 	if (port && (kind !== 'uart' || !/^COM[0-9]+$/i.test(port))) throw new StationError('INVALID_ARGUMENT');
-	const fingerprint = port ? (await ports(home, runtime, memberId)).find(row => row.port === port.toUpperCase())?.fingerprint
+	const deviceId=options.get('--device-id');
+	if(deviceId && (kind!=='pcan' || !/^[1-9][0-9]{0,9}$/.test(deviceId)
+		|| !(await adapters(home,runtime,memberId)).some(row=>String(row.deviceId)===deviceId && row.bindable))) {
+		throw new StationError('DEVICE_UNVERIFIED');
+	}
+	const fingerprint = deviceId ? digest('PCAN-USB:'+deviceId) : port ? (await ports(home, runtime, memberId)).find(row => row.port === port.toUpperCase())?.fingerprint
 		: await descriptor();
 	if (!fingerprint) throw new StationError('PORT_UNVERIFIED');
 	const directory = join(home, 'bindings', digest(memberId));

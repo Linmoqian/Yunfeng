@@ -338,3 +338,7 @@ Windows 使用系统目录的 PCANBasic.dll。依据 [PEAK 参数说明](https:/
 - can.list 无需占用。返回 adapters，每项为 deviceId、available、fingerprint。只处理经典 PCAN-USB 的首通道。0、255、全一和重复设备号不提供指纹。缺库返回 PCAN_UNAVAILABLE。
 - can.open 要求预留的 id、resource 和 bitrate（125000、250000、500000、1000000）。重枚举核对唯一身份与通道可用性。先设置并读回监听，再初始化，复核设备号和监听。成功返回 state=listening 和 bitrate。监听不确定返回 LISTEN_UNCONFIRMED。release、租约到期与退出释放通道。
 - can.read 参数同 uart.read，最多返回 128 行，缓存最近 4096 帧。每行追加 frame，包含 canId、extended、rtr、dlc、deviceUs。timeUs 是采集进程单调时间，deviceUs 来自适配器。远程请求帧没有数据字节。通道故障通过 error 报告，缓存读完后 disconnected 为真。
+
+### 站点与任务读取
+
+本机管理凭据 GET `/api/hardware/adapters` 返回 nodeId、memberId 和 adapters，与 can.list 同形。驱动不可用返回 503 PCAN_UNAVAILABLE。操作、委托和预核清单增加 can.capture，沿用 baud 字段传每秒比特数。资源须为绑定的 pcan。定向读取复用现有 channels、read 和工作台的 /uart 路径。CAN 通道额外返回 kind=can 和每行的 frame，串口保持原有结构。工作台按格式和十六进制 ID 精确过滤，保存与录制仍以完整原始区间为准。CAN 证据 decoder 为 can-v1。

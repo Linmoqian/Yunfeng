@@ -10,7 +10,7 @@ import { bindings, cancel, dispatch, parseOperation, refresh } from "./operation
 export type Approved = {id:string;steps:Reservation[]};
 const denied = {status:403,body:{error:"DELEGATION_DENIED"}};
 
-export function parseSequence(value:unknown,taskId:string,resource:string,maxMs:number,count:number,uart:boolean) {
+export function parseSequence(value:unknown,taskId:string,resource:string,maxMs:number,count:number,uart:boolean,pcan=false) {
   if (!value || typeof value !== "object" || Object.keys(value).length!==2 || !("id" in value)
     || typeof value.id !== "string" || !/^[a-zA-Z0-9_-]{1,96}$/.test(value.id) || !("steps" in value)
     || !Array.isArray(value.steps) || value.steps.length!==count || count>8) return;
@@ -20,7 +20,7 @@ export function parseSequence(value:unknown,taskId:string,resource:string,maxMs:
   for (const row of value.steps) {
     if (!row || typeof row!=="object" || "taskId" in row || "resource" in row) return;
     const step=parseOperation({...row,taskId,resource});
-    if (!step || ids.has(step.id) || (step.action==="uart.capture" && !uart)) return;
+    if (!step || ids.has(step.id) || (step.action==="uart.capture" && !uart) || (step.action==="can.capture" && !pcan)) return;
     elapsed+=step.ttlMs;
     if (elapsed>maxMs) return;
     steps.push(step);
@@ -55,7 +55,7 @@ export function executeSequence(program:Program,grant:Delegation,home:string,led
       const resources=bindings(home,instance.memberId);
       if (!active()) return;
       if (currentTrust!==grant.scope.trust || !latest || latest.revokedAt!==null
-        || !resources.some(row=>row.resource===resource && row.physical===physical && (step.action!=="uart.capture" || row.uart))) {
+        || !resources.some(row=>row.resource===resource && row.physical===physical && (step.action!=="uart.capture" || row.uart) && (step.action!=="can.capture" || row.pcan))) {
         return end("cancelled","AUTHORITY_LOST");
       }
       if (ledger.get(instance,step.id) || Date.now()+step.ttlMs>receipt.expiresAt) return end("failed","STEP_UNAVAILABLE");

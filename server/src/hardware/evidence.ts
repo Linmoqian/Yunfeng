@@ -13,7 +13,7 @@ import { readStation } from "./station-reader.js";
 export type Source = Instance & { taskId: string; operation: string };
 export type Row = { seq: number; timeUs: number; text: string; hex: string };
 type Evidence = Source & {
-  id: string; version: 1; resource: string; label: string; decoder: "utf8-v1"; createdAt: number;
+  id: string; version: 1; resource: string; label: string; decoder: "utf8-v1"|"can-v1"; createdAt: number;
   from: number; to: number; firstUs: number; lastUs: number; digest: string; kind: "clip";
 };
 const directory = (task: string) => join(getTasksDir(), task, "embedded", "evidence");
@@ -100,5 +100,5 @@ export async function saveClip(req: IncomingMessage, station: string | undefined
   }
   if (!linked()) return missing;
   return publish({ ...source, id: randomUUID(), version: 1, resource, label: label.trim(), kind: "clip",
-    decoder: "utf8-v1", createdAt: Date.now(), from, to, firstUs: rows[0].timeUs, lastUs: rows[rows.length-1].timeUs }, rows);
+    decoder: "frame" in rows[0] ? "can-v1" : "utf8-v1", createdAt: Date.now(), from, to, firstUs: rows[0].timeUs, lastUs: rows[rows.length-1].timeUs }, rows);
 }

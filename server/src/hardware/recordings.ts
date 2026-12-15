@@ -12,7 +12,7 @@ import { readStation } from "./station-reader.js";
 
 type Meta = Source & {
   version: 1; id: string; kind: "recording"; state: "recording" | "stopped"; createdAt: number;
-  label: string; resource: string; maxBytes: number; bytes: number; gap: number; decoder: "utf8-v1";
+  label: string; resource: string; maxBytes: number; bytes: number; gap: number; decoder: "utf8-v1"|"can-v1";
   from: number; to: number; firstUs: number; lastUs: number; reason?: string; digest?: string;
 };
 const active = new Map<string, Recorder>();
@@ -113,7 +113,7 @@ export async function startRecording(req: IncomingMessage, station: string | und
   if (!linked() || !/^[a-zA-Z0-9_-][a-zA-Z0-9_.:-]{0,95}$/.test(source.operation)) return fail(404,"CAPTURE_NOT_FOUND");
   const available = await readStation(station,source,source.taskId,[]);
   if (available.status !== 200) return available;
-  const { channels } = available.body as { channels: { id: string; resource: string }[] };
+  const { channels } = available.body as { channels: { id: string; resource: string; kind?:string }[] };
   const channel = channels.find(item => item.id === source.operation);
   if (!channel || !linked()) return fail(404,"CAPTURE_NOT_FOUND");
   const previous = recordings(source.taskId);
@@ -124,7 +124,7 @@ export async function startRecording(req: IncomingMessage, station: string | und
   try {
     const session = new Recorder({ ...source, id: randomUUID(), version:1, kind:"recording", state:"recording",
       createdAt:Date.now(), label:data.label.trim(), resource:channel.resource, maxBytes:data.maxBytes, bytes:0, gap:0,
-      decoder:"utf8-v1", from:0, to:0, firstUs:0, lastUs:0 },station,linked);
+      decoder:channel.kind==="can"?"can-v1":"utf8-v1", from:0, to:0, firstUs:0, lastUs:0 },station,linked);
     active.set(session.meta.id,session);
     return ok(await session.tick());
   } catch { return fail(507,"EVIDENCE_WRITE_FAILED"); }
