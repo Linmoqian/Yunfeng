@@ -288,3 +288,26 @@ it("串口提问必须明确确认预览，迟到的回答不抢占新选区，�
   expect(await screen.findByText("只读回放 · 异常片段")).toBeTruthy();
   expect(posts).toEqual([diag+"/preview",diag+"/ask"]);
 });
+
+it("远端读取中断后从原游标恢复，可见缺批与跨机时差范围", async () => {
+  const user = userEvent.setup();
+  let phase = 0;
+  const ids = serveConsole(async after => {
+    if (phase === 1) return Response.json({}, {status:503});
+    const cursor = phase ? 5 : 1;
+    return Response.json({ ...ids, cursor, gap:Math.max(0,cursor-after-1), disconnected:false,
+      clock:{offsetMs:35,uncertaintyMs:70},
+      rows:after < cursor ? [{seq:cursor,timeUs:cursor*1000,text:phase ? "POST" : "PRE",hex:"41"}] : [] });
+  });
+  openConsole();
+  await user.click(await screen.findByRole("button",{name:"console · 115200"}));
+  expect(await screen.findByText("PRE")).toBeTruthy();
+  phase=1;
+  expect(await screen.findByText("采集已中断或不可访问，请刷新通道。")).toBeTruthy();
+  phase=2;
+  await user.click(screen.getByRole("button",{name:"刷新通道"}));
+  expect(await screen.findByText("POST")).toBeTruthy();
+  expect(screen.getAllByText("PRE")).toHaveLength(1);
+  expect(screen.getByText("缺失 3 批")).toBeTruthy();
+  expect(screen.getByText("设备站时差 +35 ± 70 ms")).toBeTruthy();
+});

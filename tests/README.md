@@ -27,3 +27,5 @@ Windows 串口任务测试用 `uart_fixture` 替换真实外设，经过独立 C
 串口证据和任务问答运行 `node --test tests/station-evidence.test.mjs tests/hardware-diagnosis.test.mjs`。Windows 下使用支持所有者核验的团队节点运行 `node --test tests/station-delegation.test.mjs`。旧节点不具备签发条件。
 
 带直接信任扩展时设置 `YUNFENG_TEST_STATION_TLS=1` 并运行 `node --test tests/station-remote.test.mjs`。测试在两个回环节点上完成成员同步、委托、设备操作查询、撤销配对和重新配对隔离。
+
+三节点定向文件和双节点任务读取也在 station-remote 中。各站点套件默认使用同一个模拟串口身份，原生跨进程锁会拒绝同时占用。组合运行请用 `node --test --test-concurrency=1 tests/station*.test.mjs tests/hardware*.test.mjs`。

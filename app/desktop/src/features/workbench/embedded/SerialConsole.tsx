@@ -9,6 +9,7 @@ import { RecordButton } from "./Recording";
 
 export type Source = { taskId: string; nodeId: string; memberId: string };
 type Channel = { id: string; resource: string; baud: number };
+class Interrupted extends Error {}
 export type Row = { seq: number; timeUs: number; text: string; hex: string; gap: number };
 
 function endpoint({ taskId, nodeId, memberId }: Source) {
@@ -17,6 +18,7 @@ function endpoint({ taskId, nodeId, memberId }: Source) {
 
 async function load(source: Source, suffix: string, signal: AbortSignal) {
   const response = await fetch(endpoint(source) + suffix, { cache: "no-store", signal });
+  if (response.status === 503) throw new Interrupted();
   if (!response.ok) throw Error("读取失败");
   const data = await response.json();
   if (data.taskId !== source.taskId || data.nodeId !== source.nodeId || data.memberId !== source.memberId) {
@@ -64,6 +66,7 @@ function useStream({ taskId, nodeId, memberId }: Source, { id, resource }: Chann
   const [rows, update] = useState<Row[]>([]);
   const [stopped, stop] = useState(false);
   const [lost, clear] = useState(false);
+  const [clock, setClock] = useState("");
   useEffect(() => {
     const request = new AbortController();
     let cursor = last.current;
@@ -73,7 +76,12 @@ function useStream({ taskId, nodeId, memberId }: Source, { id, resource }: Chann
         const data = await load({ taskId, nodeId, memberId }, "/" + encodeURIComponent(id) + "/" + cursor, request.signal);
         if (request.signal.aborted) return;
         if (data.id !== id || data.resource !== resource || !Array.isArray(data.rows)
+          || !Number.isSafeInteger(data.gap) || data.gap < 0
+          || data.rows.some((row:Row,i:number)=>row.seq !== cursor + data.gap + i + 1)
           || data.cursor !== cursor + data.gap + data.rows.length) throw Error("通道已变更");
+        const estimate = data.clock;
+        setClock(estimate ? "设备站时差 " + (estimate.offsetMs >= 0 ? "+" : "") + estimate.offsetMs
+          + " ± " + estimate.uncertaintyMs + " ms" : "");
         clear(false);
         if (data.rows.length) {
           const next = data.rows.map((row: Row, i: number) => ({ ...row, gap: i ? 0 : data.gap }));
@@ -82,25 +90,30 @@ function useStream({ taskId, nodeId, memberId }: Source, { id, resource }: Chann
         }
         if (data.disconnected) { stop(true); return; }
         timer = window.setTimeout(receive, data.rows.length === 4 ? 10 : 120);
-      } catch {
-        if (!request.signal.aborted) { last.current = 0; update([]); clear(true); }
+      } catch (error) {
+        if (request.signal.aborted) return;
+        if (!(error instanceof Interrupted || error instanceof TypeError)) {
+          last.current = 0;
+          update([]);
+        }
+        clear(true);
       }
     }
     void receive();
     return () => { request.abort(); window.clearTimeout(timer); };
   }, [taskId, nodeId, memberId, id, resource, attempt]);
-  return { rows, stopped, lost };
+  return { rows, stopped, lost, clock };
 }
 
 function Stream({ source, channel, attempt }: { source: Source; channel: Channel; attempt: number }) {
-  const { rows, stopped, lost } = useStream(source, channel, attempt);
+  const { rows, stopped, lost, clock } = useStream(source, channel, attempt);
   if (lost) return <p role="status">采集已中断或不可访问，请刷新通道。</p>;
   const path = endpoint(source) + "/" + encodeURIComponent(channel.id);
-  return <StreamView source={source} channel={channel} path={path} rows={rows} stopped={stopped} />;
+  return <StreamView source={source} channel={channel} path={path} rows={rows} stopped={stopped} clock={clock} />;
 }
 
-function StreamView({ channel, rows, stopped, path, source }: {
-  channel: Channel; rows: Row[]; stopped: boolean; path: string; source: Source;
+function StreamView({ channel, rows, stopped, path, source, clock }: {
+  channel: Channel; rows: Row[]; stopped: boolean; path: string; source: Source; clock: string;
 }) {
   const selection = useSelection(path);
   const [frozen, freeze] = useState<Row[]>();
@@ -114,6 +127,7 @@ function StreamView({ channel, rows, stopped, path, source }: {
   return <section className={styles.channel} aria-label={channel.resource}>
     <div className={styles.tools}>
       <strong>{channel.resource}</strong>
+      {clock && <span title="设备站相对本机的估算时差，误差范围按本次往返耗时计算">{clock}</span>}
       {!stopped && <RecordButton path={path} source={source} operation={channel.id} resource={channel.resource} />}
       <button type="button" disabled={selection.busy} onClick={() => {
         selection.reset();

@@ -4,7 +4,7 @@
 import type { HardwareHost } from "./host.js";
 import type { StationLedger } from "./ledger.js";
 import { invoke, verifyTrust, type Program } from "./delegations.js";
-import { cancel, refresh } from "./operations.js";
+import { cancel, readUart, refresh } from "./operations.js";
 import { transfer } from "./transfer.js";
 
 const denied = { status:403,body:{error:"DELEGATION_DENIED"} };
@@ -20,10 +20,33 @@ export async function receive(envelope: Record<string,unknown> | undefined, prog
   const {method,...data} = request as Record<string,unknown>;
   const caller={nodeId,memberId,generation};
   if (method === "invoke") return invoke(data,caller,program,home,ledger,hardware);
-  if (!uuid(data.delegationId) || typeof data.id !== "string" || typeof data.taskId !== "string") return denied;
+  if (typeof data.taskId !== "string" || !/^[a-zA-Z0-9_-]{1,96}$/.test(data.taskId)) return denied;
   const trust = await verifyTrust(home,program,nodeId,memberId,generation);
+  if (!trust) return denied;
+  if (method === "channels" || method === "read") {
+    const task = data.taskId;
+    const allowed = (id:unknown) => {
+      if (typeof id !== "string") return false;
+      const op = ledger.get(program,id);
+      if (op?.callerNodeId !== nodeId || op.callerMemberId !== memberId || op.taskId !== task
+        || !op.delegationId || op.action !== "uart.capture") return false;
+      const grant = ledger.delegation(program,op.delegationId);
+      return grant && grant.scope.trust === trust && grant.scope.ownerId === program.ownerId
+        && grant.revokedAt === null && grant.expiresAt > Date.now() && grant.createdAt <= Date.now();
+    };
+    if (method === "channels" && Object.keys(data).length === 1) {
+      const channels = ledger.channels(program,task,hardware.session).filter(row=>allowed(row.id));
+      return {status:200,body:{nodeId:program.nodeId,memberId:program.memberId,taskId:task,channels}};
+    }
+    if (method !== "read" || Object.keys(data).length !== 3 || typeof data.id !== "string"
+      || typeof data.after !== "number" || !Number.isSafeInteger(data.after) || data.after < 0 || !allowed(data.id)) return denied;
+    const reply = await readUart(program,data.id,task,data.after,ledger,hardware);
+    return reply.status === 200 && allowed(data.id)
+      ? {status:200,body:{...reply.body,stationMs:Date.now()}} : denied;
+  }
+  if (!uuid(data.delegationId) || typeof data.id !== "string") return denied;
   const grant = ledger.delegation(program,data.delegationId);
-  if (!trust || grant?.scope.trust !== trust || grant.scope.ownerId !== program.ownerId
+  if (grant?.scope.trust !== trust || grant.scope.ownerId !== program.ownerId
     || grant.scope.callerMemberId !== memberId || grant.scope.callerNodeId !== nodeId) return denied;
   const receipt = ledger.get(program,data.id);
   if (method === "put" || method === "transfer-status") {

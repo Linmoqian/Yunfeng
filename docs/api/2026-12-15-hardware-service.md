@@ -191,7 +191,7 @@ HW-10 在 Windows 声明只读 `uart.read`。限已握手的私有标准流。�
 | --- | --- |
 | 设备站管理端 `/api/hardware/operations/uart/{taskId}` | 当前程序、任务和进程代次下运行中的 channels，最多 128 项，每项含 id、resource、baud |
 | 设备站管理端 `/api/hardware/operations/{id}/uart/{taskId}/{after}` | 按原号、任务和游标读取，返回 id、resource 以及串口快照的 rows、gap、cursor、disconnected |
-| 桌面 `/api/hardware/workspaces/{taskId}/{nodeId}/{memberId}/uart` | 同上方通道列表。只读已关联的本机实例 |
+| 桌面 `/api/hardware/workspaces/{taskId}/{nodeId}/{memberId}/uart` | 返回已关联的本机实例或直接配对的远端实例中该任务可读的通道 |
 | 桌面 `/api/hardware/workspaces/{taskId}/{nodeId}/{memberId}/uart/{id}/{after}` | 同上方采集快照。调用前后核对关联仍在，访问失效时停止读取 |
 
 响应均附 nodeId、memberId、taskId，禁止缓存。游标为最多 15 位十进制非负整数。桌面使用现有任务标识，任务程序关联规则同前。无匹配或已失效返回 404，越权来源或未提供管理凭据返回 403，站点不可用返回 503。
@@ -277,3 +277,9 @@ TLS 信封 op 为 program，含 v、method、id、caller、target、team、progr
 沿用直接配对及设备站委托。artifact.receive 委托额外指定 bytes 和 digest，限制为一次、1 至 16777216 字节，摘要为 64 位小写十六进制 SHA-256。程序信封 request 的 put 和 transfer-status 都需要 id、delegationId、taskId、project、resource。put 另带 bytes、digest、index、chunkDigest 和 content。每块原始长度为 49152 字节，尾块按剩余长度，编号从 0 起，逐块 SHA-256 和规范 Base64。禁止指定设备站文件路径。
 
 设备站核对直接信任代次、成员、程序和授权。首个合法块与扣次共同登记，返回含 missing 序号的 receiving 回执。同号同内容可补传，已写块冲突返回 409，非法内容、越权和撤权后写入返回 403。最后一块到达后按序重新核对长度与总摘要，回执为 succeeded 或 failed。站点私有 artifacts 目录以委托号和分块编号存储，不进入团队共享、广播或模型输入。保留到站点所有者清理，当前未自动回收。
+
+## 只读远端串口
+
+工作台沿用原有串口列表和按操作号、游标读取的 GET。目标宿主与本机站不同，任务 Server 通过 --read-station 指定的本机节点发起定向请求。channels 只带 taskId，read 额外带 id 和非负整数 after。设备站只返回直接信任代次、发起成员、任务、实例及有效委托均相符的采集。读后再次检查撤权，关联解除或授权失效返回 404。不可达返回 503，刷新通道后按旧游标继续。最多同时拉取 8 个不同来源或游标，同一在途请求共用一次结果，单次最多 4 批，超时 3500 ms。
+
+远端回执带设备站系统时间 stationMs。任务端只返回校验过的通道、批次及 clock。offsetMs 为设备站相对本机请求中点的毫秒差，uncertaintyMs 为往返时间一半向上取整再加 1 ms。该值是通信估计，不覆盖系统时钟跳变。timeUs 仍为硬件进程相对时间，缺批按 gap 标记。

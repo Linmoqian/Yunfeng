@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import type { RouteResult } from "../routes.js";
 import type { Instance } from "./ledger.js";
+import { remoteRead } from "./remote-reader.js";
 
 const unavailable = { status: 503, body: { error: "STATION_UNAVAILABLE" } };
 const missing = { status: 404, body: { error: "CAPTURE_NOT_FOUND" } };
@@ -20,10 +21,11 @@ export async function readStation(home: string | undefined, ids: Instance, task:
   }
   try {
     const runtime = JSON.parse(await readFile(join(home, "runtime.json"), "utf8"));
-    if (runtime?.nodeId !== ids.nodeId || typeof runtime.server !== "string"
+    if (typeof runtime?.nodeId !== "string" || typeof runtime.server !== "string"
       || !/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(runtime.server)
       || !Number.isSafeInteger(runtime.serverPid) || runtime.serverPid <= 0) return missing;
     process.kill(runtime.serverPid, 0);
+    if (runtime.nodeId !== ids.nodeId) return await remoteRead(home,runtime,ids,task,tail);
     const token = await readFile(join(home, "station.token"), "utf8");
     if (!/^[a-f0-9]{64}$/.test(token)) return unavailable;
     const response = await fetch(runtime.server + "/api/hardware/operations/" + path, {

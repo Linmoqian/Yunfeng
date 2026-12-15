@@ -92,21 +92,7 @@ export async function operations(req: IncomingMessage, route: string, ids: Insta
   }
   const read = route.match(/^\/hardware\/operations\/([a-zA-Z0-9_.:-]{1,96})\/uart\/([a-zA-Z0-9_.:-]{1,96})\/(\d{1,15})$/);
   if (req.method === "GET" && read) {
-    const receipt = ledger.get(ids, read[1]);
-    if (receipt?.action !== "uart.capture" || receipt.taskId !== read[2] || receipt.state !== "running"
-      || receipt.cancel || receipt.session !== hardware.session || receipt.expiresAt <= Date.now()) {
-      return { status: 404, body: { error: "NOT_FOUND" } };
-    }
-    const batch = await hardware.uart(receipt.id, receipt.resource, Number(read[3]));
-    const current = ledger.get(ids, receipt.id);
-    if (current?.state !== "running" || current.cancel || current.expiresAt <= Date.now()) {
-      return { status: 404, body: { error: "NOT_FOUND" } };
-    }
-    if (batch.disconnected) {
-      ledger.save({ ...current, state: "interrupted", reason: "UART_DISCONNECTED" });
-      await hardware.release(receipt.id, receipt.resource).catch(() => false);
-    }
-    return { status: 200, body: { ...ids, id: receipt.id, taskId: receipt.taskId, resource: receipt.resource, ...batch } };
+    return readUart(ids,read[1],read[2],Number(read[3]),ledger,hardware);
   }
   const cancellation = route.match(/^\/hardware\/operations\/([a-zA-Z0-9_.:-]{1,96})\/cancel$/);
   if (req.method === "POST" && cancellation) {
@@ -165,4 +151,22 @@ export async function dispatch(receipt: Receipt, resources: ReturnType<typeof bi
     receipt.state = "unknown";
   }
   return { status: 200, body: ledger.save(receipt) };
+}
+
+export async function readUart(ids:Instance, id:string, task:string, after:number, ledger:StationLedger, hardware:HardwareHost) {
+  const receipt = ledger.get(ids, id);
+  if (receipt?.action !== "uart.capture" || receipt.taskId !== task || receipt.state !== "running"
+    || receipt.cancel || receipt.session !== hardware.session || receipt.expiresAt <= Date.now()) {
+    return { status: 404, body: { error: "NOT_FOUND" } };
+  }
+  const batch = await hardware.uart(receipt.id, receipt.resource, after);
+  const current = ledger.get(ids, receipt.id);
+  if (current?.state !== "running" || current.cancel || current.expiresAt <= Date.now()) {
+    return { status: 404, body: { error: "NOT_FOUND" } };
+  }
+  if (batch.disconnected) {
+    ledger.save({ ...current, state: "interrupted", reason: "UART_DISCONNECTED" });
+    await hardware.release(receipt.id, receipt.resource).catch(() => false);
+  }
+  return { status: 200, body: { nodeId:ids.nodeId,memberId:ids.memberId, id: receipt.id, taskId: receipt.taskId, resource: receipt.resource, ...batch } };
 }

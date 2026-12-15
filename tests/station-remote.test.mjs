@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { components, ext, launch, station } from "./station-fixture.mjs";
+import { start, seedTasks } from "./hardware-server.mjs";
 
 const tls = {skip:process.platform!=="win32" || process.env.YUNFENG_TEST_STATION_TLS!=="1", timeout:160000};
 
@@ -190,4 +191,33 @@ test("三节点只向获批设备定向分块，缺块不完成，重复不扣�
   assert.deepEqual(snapshot.files.map(f=>f.name),["public.txt"]);
   assert.doesNotMatch(JSON.stringify(snapshot),/private-upload|selected\.bin|PRIVATE-FIRMWARE-FIXTURE/);
   assert.ok(!JSON.stringify(snapshot).includes(digest));
+});
+
+test("任务经发起站只读远端已授权串口，按游标去重，撤销后禁止续读",tls,async t=>{
+  const {a,b,dest,grant}=await pair(t);
+  const permission=await grant();
+  const target=["--peer",dest.nodeId,"--program",dest.memberId,"--delegation",permission.id,"--task","dev","--id","uart-remote"];
+  await a.run("remote",...target,"--project","monitor","--resource","console","--action","uart.capture",
+    "--baud","115200","--ttl-ms","58000");
+  const get=await start(t,undefined,false,seedTasks,a.home);
+  const link=task=>"/hardware/workspaces/"+task+"/"+dest.nodeId+"/"+dest.memberId;
+  const path=link("dev")+"/uart";
+  for (const task of ["dev","other"]) assert.equal((await get({method:"POST",headers:{"Content-Type":"application/json"}},link(task))).status,200);
+  const list=await get({},path);
+  assert.equal(list.status,200);
+  assert.deepEqual((await list.json()).channels,[{id:"uart-remote",resource:"console",baud:115200}]);
+  const read=cursor=>get({},path+"/uart-remote/"+cursor);
+  const first=await (await read(0)).json();
+  assert.equal(first.rows[0].text,"模拟启动\nFAULT 07\n");
+  assert.ok(Number.isSafeInteger(first.clock.offsetMs) && first.clock.uncertaintyMs>=1);
+  assert.equal((await (await read(first.cursor)).json()).rows.length,0);
+  assert.equal((await get({},link("other")+"/uart/uart-remote/0")).status,404);
+  const burst=Array.from({length:16},()=>read(first.cursor));
+  const before=Date.now();
+  assert.equal((await a.run("remote-operation",...target)).state,"running");
+  assert.ok(Date.now()-before < 8000,"读取积压阻塞了状态查询");
+  for (const response of await Promise.all(burst)) assert.equal(response.status,200);
+  await b.run("revoke","--id",permission.id);
+  assert.equal((await read(0)).status,404);
+  assert.deepEqual((await (await get({},path)).json()).channels,[]);
 });

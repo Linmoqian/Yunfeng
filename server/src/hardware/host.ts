@@ -149,18 +149,7 @@ export class HardwareHost {
 
   async uart(id: string, resource: string, after: number) {
     const reply = await this.send(id, { action: "uart.read", resource, after });
-    const value = reply.result;
-    if (!record(value) || !Array.isArray(value.rows) || value.rows.length > 4 || typeof value.disconnected !== "boolean"
-      || typeof value.gap !== "number" || !Number.isSafeInteger(value.gap) || value.gap < 0
-      || value.cursor !== after + value.gap + value.rows.length) throw Error("INVALID_RESPONSE");
-    let seq = after + value.gap;
-    const rows = value.rows.map((item: unknown) => {
-      if (!record(item) || item.seq !== ++seq || typeof item.timeUs !== "number" || !Number.isSafeInteger(item.timeUs)
-        || typeof item.hex !== "string" || !/^(?:[a-f0-9]{2}){1,1024}$/.test(item.hex)
-        || typeof item.text !== "string" || item.text.length > 1026) throw Error("INVALID_RESPONSE");
-      return { seq, timeUs: item.timeUs, text: item.text, hex: item.hex };
-    });
-    return { rows, gap: value.gap, cursor: value.cursor, disconnected: value.disconnected };
+    return parseUartBatch(reply.result,after);
   }
 
   /** 仅供设备站管理者登记时枚举，歧义或缺少稳定身份时不允许绑定。 */
@@ -212,4 +201,19 @@ export class HardwareHost {
     }
     return reply.result.state === "reserved";
   }
+}
+
+/** 本机与定向读取共用序列、容量和数据校验，拒绝游标回退。 */
+export function parseUartBatch(value:unknown, after:number) {
+  if (!record(value) || !Array.isArray(value.rows) || value.rows.length > 4 || typeof value.disconnected !== "boolean"
+    || typeof value.gap !== "number" || !Number.isSafeInteger(value.gap) || value.gap < 0
+    || value.cursor !== after + value.gap + value.rows.length) throw Error("INVALID_RESPONSE");
+  let seq = after + value.gap;
+  const rows = value.rows.map((item: unknown) => {
+    if (!record(item) || item.seq !== ++seq || typeof item.timeUs !== "number" || !Number.isSafeInteger(item.timeUs)
+      || typeof item.hex !== "string" || !/^(?:[a-f0-9]{2}){1,1024}$/.test(item.hex)
+      || typeof item.text !== "string" || item.text.length > 1026) throw Error("INVALID_RESPONSE");
+    return { seq, timeUs: item.timeUs, text: item.text, hex: item.hex };
+  });
+  return { rows, gap: value.gap, cursor: value.cursor, disconnected: value.disconnected };
 }
