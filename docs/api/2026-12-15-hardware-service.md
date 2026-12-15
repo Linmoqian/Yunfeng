@@ -216,3 +216,20 @@ HW-10 在 Windows 声明只读 `uart.read`。限已握手的私有标准流。�
 每任务最多各 128 条片段与录制。录制预算总共 64 MiB，包含活动预留，单进程同时最多 8 条，同一操作不重复启动。界面离开后任务 Server 继续录制。停止原因包括 manual、capacity、storage、changed、unlinked、unavailable、disconnected。重启遗留的未完成录制显示 interrupted，缺少有效摘要时不能作为完整录制回放。未提供自动清理或覆盖。硬件进程按同一操作号排队，所有操作合计最多 32 个在途请求。
 
 非法参数返回 400，来源或证据不存在返回 404，选区缺失、录制冲突或完整性异常返回 409，站点不可用可能返回 503，超出配额或写入失败返回 507。旧任务无证据目录时返回空列表。
+
+## 任务内证据问答
+
+普通任务 Server 在 `/api/hardware/workspaces/{taskId}/diagnosis` 下提供以下 JSON 接口，继承本机访问检查、任务隔离与归档限制。开发及科研共用，每次须显式授权。只使用任务明确指定且处于可用范围的 Pi 模型，无模型时先选择模型。问答不改变任务目标，不使用普通对话上下文、工具、扩展或自动重试。
+
+| 相对路径 | 请求 | 成功返回 |
+| --- | --- | --- |
+| POST `/preview` | evidenceId、from、to、question。问题最多 512 个 UTF-16 码元，起止批次必须存在，跨度最多 256 批 | ticket、expires、provider、modelId、本地 citation 和实际发送的用户消息 payload。无模型推理 |
+| POST `/ask` | 上述四字段加 ticket 和 approved，后者必须为 true | id、taskId、createdAt、provider、modelId、question、citation、answer |
+| POST `/revoke` | ticket | revoked 为 true。撤销未发出的预览，已发出则请求中止并拒绝迟到结果。无法收回服务商已收到的数据 |
+| GET `/history` | 无 | items 为当前任务最新在前的本地问答，最多 128 条，旧任务默认为空 |
+
+payload 上限 16 KiB，包含问题、批次范围、解码版本、缺失批数与每批的序号、时间和文本。SDK 另有固定诊断指令和协议字段。不外发证据标签、路径、原始十六进制、其他批次或任务身份。进程内最多 128 份预览，五分钟有效，一次提交消耗一份。发出前复核任务、服务商、模型、API、目标地址、选区、内容和问题。变更后重新预览。诊断请求限时 60 秒。
+
+本地引用由 Server 绑定原 evidenceId、实例、操作号、通道、解码器、摘要、序号和时间范围。模型仅输出 observed、hypothesis、unknown、verify 四段文本，每段最多 2048 个 UTF-16 码元。历史保存在本任务 embedded/diagnosis.json（版本 1），不把模型文本解释成操作或验收。
+
+无效参数 400，缺少有效预览或未批准 403，任务或接口不存在 404，中止或超时 408，模型未选或工作台不可用 409，区间无效或内容过大 422，预览过多 429，模型不可用或输出无效 502，历史容量或写入失败 507。网络中断导致结果不明时先查历史，不自动重发。

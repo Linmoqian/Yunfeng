@@ -9,3 +9,5 @@
 `station-reader.ts` 只读显式指定的本机站点。串口采集须由设备端先发起，使用授权任务的操作号分批读取。
 
 evidence.ts 从原始通道复取选定批次。recordings.ts 管理用户主动开启的有界录制与停止。任务证据只在本任务目录保存，回放不访问设备。见[接口约定](../../../docs/api/2026-12-15-hardware-service.md)。
+
+diagnosis.ts 使用 Pi ModelRuntime 的独立无工具请求，只发送本次预览授权的用户消息。运行 `node --test tests/hardware-diagnosis.test.mjs` 通过回环模型替身验证发出的内容与拒绝行为。

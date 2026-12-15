@@ -9,6 +9,7 @@ import styles from "./Embedded.module.css";
 import { Columns, useColumns } from "./Columns";
 import { Devices, Instruments } from "./Instruments";
 import { useProgramTree } from "./ProgramTree";
+import { DiagnosisSlot } from "./Diagnosis";
 
 type Props = { taskId?: string; research: boolean; onGoal: (text: string) => void; children: ReactNode };
 
@@ -26,6 +27,7 @@ export function TaskSurface({ taskId, research, onGoal, children }: Props) {
   }, []);
   const open = Boolean(taskId && taskId === selected);
   const layout = useColumns();
+  const [slot, mount] = useState<HTMLDivElement | null>(null);
   function change(next: boolean) {
     const url = new URL(window.location.href);
     if (url.searchParams.get("task") === taskId) {
@@ -43,9 +45,15 @@ export function TaskSurface({ taskId, research, onGoal, children }: Props) {
     <div className={open ? styles.workbench : styles.normal} role={open ? "region" : undefined}
       aria-label={open ? "嵌入式工作台" : undefined}>
       {open && <Columns layout={layout} close={() => change(false)} />}
-      {open && taskId && <Panes key={taskId} taskId={taskId} layout={layout} />}
+      {open && taskId && <DiagnosisSlot.Provider value={{slot, reveal: pane => {
+        if (!layout.visible(pane)) layout.toggle(pane);
+      }}}>
+        <Panes key={taskId} taskId={taskId} layout={layout} />
+      </DiagnosisSlot.Provider>}
       <div key="conversation" hidden={open && !layout.visible("chat")} className="focus-panel__body"
-        role={open ? "region" : undefined} aria-label={open ? "任务对话" : undefined}>{children}</div>
+        role={open ? "region" : undefined} aria-label={open ? "任务对话" : undefined}>
+        {open && <div ref={mount} className={styles.diagnosis} />}{children}
+      </div>
     </div>
   </>;
 }
@@ -58,7 +66,7 @@ function Panes({ taskId, layout }: { taskId: string; layout: ReturnType<typeof u
       {tree}
     </section>
     <section className={styles.content} hidden={!layout.visible("content")} aria-label="通道与操作">
-      <Instruments key={source ? source.nodeId + source.memberId : "none"} taskId={taskId} source={source} />
+      <Instruments taskId={taskId} source={source} />
     </section>
   </>;
 }

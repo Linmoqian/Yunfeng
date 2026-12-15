@@ -3,7 +3,7 @@
  * @author: https://github.com/Linmoqian
  */
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TaskSurface } from "../src/features/workbench/embedded/TaskSurface";
 import { ProgramTasks, ProgramNavigation } from "../src/features/workbench/embedded/ProgramTasks";
@@ -183,7 +183,7 @@ function evidenceConsole(handler: (path: string, init: RequestInit) => Promise<R
   const ids = serveConsole(async after => Response.json({ ...ids, cursor:2, gap:0, disconnected:false, rows:logRows.slice(after) }));
   const read = window.fetch;
   vi.stubGlobal("fetch", (url: string, init: RequestInit) =>
-    url.includes("/evidence") || init?.method === "POST" ? handler(url, init) : read(url,init));
+    url.includes("/evidence") || url.includes("/diagnosis/") || init?.method === "POST" ? handler(url, init) : read(url,init));
   return openConsole();
 }
 
@@ -247,6 +247,44 @@ it("手动开启录制，证据页可停止录制并区分容量耗尽", async (
   await user.click(screen.getByRole("button",{name:"证据"}));
   expect(await screen.findByText("达到容量上限")).toBeTruthy();
   await user.click(screen.getByRole("button",{name:"停止录制"}));
-  expect(await screen.findByText("已手动停止")).toBeTruthy();
+  const evidence = within(screen.getByRole("region",{name:"任务证据"}));
+  expect(await evidence.findByText("已手动停止")).toBeTruthy();
   expect(posts).toEqual([source+"/read-1/record",savedPath+"/rec/stop"]);
+});
+
+it("串口提问必须明确确认预览，迟到的回答不抢占新选区，按引用回到原批次", async () => {
+  const user = userEvent.setup();
+  const items = ["one","two"].map((id,i)=>({ id,taskId:"dev",nodeId:member.nodeId,memberId:member.id,
+    operation:"read-1",digest:id,resource:"console",label:i?"下一片段":"异常片段",kind:"clip",from:i+1,to:i+1 }));
+  const posts: string[] = [];
+  let finish!: (reply: Response) => void;
+  const answer = new Promise<Response>(resolve=>{finish=resolve;});
+  const citation = { evidenceId:"one",from:1,to:1,operation:"read-1",digest:"one",resource:"console",decoder:"utf8-v1" };
+  const diag = "/api/hardware/workspaces/dev/diagnosis";
+  evidenceConsole(async (url,init) => {
+    if (init.method === "POST") posts.push(url);
+    if (url === savedPath) return Response.json({items});
+    if (url === diag+"/preview") return Response.json({provider:"local-test",modelId:"test",ticket:"approval",
+      citation,payload:{from:1,to:1,question:"为何重启",missing:0,rows:[logRows[0]]}});
+    if (url === diag+"/ask") return answer;
+    const index=items.findIndex(item=>url.endsWith("/"+item.id));
+    if (index >= 0) return Response.json({...items[index],rows:[logRows[index]]});
+    return Response.json({items:[]});
+  });
+  await user.click(await screen.findByRole("button",{name:"证据"}));
+  await user.click(await screen.findByRole("button",{name:"异常片段"}));
+  await user.click(await screen.findByRole("button",{name:"选区提问"}));
+  await user.type(screen.getByLabelText("诊断问题"),"为何重启");
+  await user.click(screen.getByRole("button",{name:"预览外发内容"}));
+  expect(await screen.findByText(/local-test/)).toBeTruthy();
+  expect(posts).toEqual([diag+"/preview"]);
+  await user.click(screen.getByRole("button",{name:"授权本次并提问"}));
+  await user.click(screen.getByRole("button",{name:"下一片段"}));
+  finish(Response.json({id:"reply",taskId:"dev",provider:"local-test",modelId:"test",question:"为何重启",citation,
+    answer:{observed:"已出现启动标识",hypothesis:"未知原因",unknown:"缺少前文",verify:"核对复位来源"}}));
+  expect(await screen.findByText("已出现启动标识")).toBeTruthy();
+  expect(await screen.findByText("只读回放 · 下一片段")).toBeTruthy();
+  await user.click(screen.getByRole("button",{name:"回看 console 第 1–1 批"}));
+  expect(await screen.findByText("只读回放 · 异常片段")).toBeTruthy();
+  expect(posts).toEqual([diag+"/preview",diag+"/ask"]);
 });

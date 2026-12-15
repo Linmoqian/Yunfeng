@@ -44,3 +44,6 @@
 @container embedded (min-width:800px) {
   .devices:not(:has(+ [hidden] + [hidden])) {flex:0 0 auto; width:190px; min-width:158px; max-width:min(32%, calc(100% - 610px)); resize:horizontal}
 }
+
+.diagnosis { flex: 0 1 auto; max-height: 60%; min-height: 0; overflow: auto; scrollbar-width: none; }
+.diagnosis:empty { display: none; }

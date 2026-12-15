@@ -7,13 +7,14 @@ import type { Row, Source } from "./SerialConsole";
 import styles from "./Serial.module.css";
 import { postAction } from "./Selection";
 import { statusText } from "./Recording";
+import { useDiagnosis } from "./Diagnosis";
 
 type Item = Source & {
   id: string; resource: string; operation: string; label: string; createdAt: number;
   from: number; to: number; digest?: string; kind: "clip" | "recording";
   state?: "recording" | "stopped"; reason?: string; gap?: number;
 };
-type Saved = Item & { rows: Row[] };
+type Saved = Item & { rows: Row[]; decoder: string };
 
 async function read(path: string, signal: AbortSignal) {
   const response = await fetch(path, { cache: "no-store", signal });
@@ -28,6 +29,14 @@ export function EvidencePanel({ taskId }: { taskId: string }) {
   const [selected, choose] = useState<Item>();
   const [error, show] = useState("");
   const [busy, wait] = useState(false);
+  const [focus, limit] = useState<{from:number;to:number}>();
+  const diagnosis = useDiagnosis(taskId,citation => {
+    const match = items?.find(item => item.id === citation.evidenceId && item.digest === citation.digest);
+    if (!match) { show("原始证据缺失或已变化，请刷新证据"); return; }
+    limit({from:citation.from,to:citation.to});
+    choose(match);
+    show("");
+  });
   async function stop(id: string) {
     wait(true);
     try {
@@ -52,17 +61,21 @@ export function EvidencePanel({ taskId }: { taskId: string }) {
   return <section className={styles.console} aria-label="任务证据">
     <div className={styles.tools}>
       <strong>已保存的片段和录制</strong>
+      <button type="button" onClick={() => diagnosis.start()}>问答记录</button>
       <button type="button" onClick={() => refresh(n => n + 1)}>刷新证据</button>
     </div>
     {error && <p role="alert">{error}</p>}
     {items?.length === 0 && <p>当前任务没有保存的证据</p>}
-    {selected && <Replay key={selected.id} item={selected} path={path} />}
+    {diagnosis.panel}
+    {selected && <Replay key={[selected.id,focus?.from,focus?.to].join("/")} item={selected} path={path}
+      focus={focus} ask={() => diagnosis.start({...selected,...focus})} />}
     {items?.map(item => <div key={item.id} className={styles.channel}>
       <div className={styles.tools}>
         {item.state === "recording" ? <>
           <strong>{item.label}</strong>
           <button type="button" disabled={busy} onClick={() => stop(item.id)}>停止录制</button>
-        </> : <button type="button" aria-pressed={selected?.id === item.id} onClick={() => choose(item)}>{item.label}</button>}
+        </> : <button type="button" aria-pressed={selected?.id === item.id}
+          onClick={() => { limit(undefined); choose(item); }}>{item.label}</button>}
         {item.kind === "recording" && <span>{statusText(item)}</span>}
         {!!item.gap && <span>缺失 {item.gap} 批</span>}
         <span>{item.resource} · 第 {item.from}–{item.to} 批</span>
@@ -72,7 +85,9 @@ export function EvidencePanel({ taskId }: { taskId: string }) {
   </section>;
 }
 
-function Replay({ item, path }: { item: Item; path: string }) {
+function Replay({ item, path, ask, focus }: {
+  item: Item; path: string; ask: () => void; focus?: { from:number; to:number };
+}) {
   const [data, set] = useState<Saved>();
   const [page, turn] = useState(0);
   const [error, fail] = useState(false);
@@ -82,15 +97,17 @@ function Replay({ item, path }: { item: Item; path: string }) {
     read(path + "/" + encodeURIComponent(item.id), request.signal).then(saved => {
       if (request.signal.aborted) return;
       if (saved.taskId !== item.taskId || saved.id !== item.id || saved.digest !== item.digest || !Array.isArray(saved.rows)) throw Error();
-      set(saved);
+      set(focus ? {...saved,rows:saved.rows.filter((row:Row) => row.seq >= focus.from && row.seq <= focus.to)} : saved);
     }).catch(() => { if (!request.signal.aborted) fail(true); });
     return () => request.abort();
-  }, [item, path]);
+  }, [item, path, focus]);
   if (error) return <p role="alert">证据不完整或无法读取</p>;
   if (!data) return <p role="status">正在读取证据</p>;
   return <div className={styles.channel}>
     <div className={styles.tools}>
       <strong>只读回放 · {item.label}</strong>
+      {!!data.rows.length && <button type="button" onClick={ask}>选区提问</button>}
+      {focus && <span>第 {focus.from}–{focus.to} 批 · {item.operation} · {data.decoder}</span>}
       {data.rows.length > size && <>
         <button type="button" disabled={!page} onClick={() => turn(page-1)}>上一页</button>
         <span>{page+1} / {Math.ceil(data.rows.length/size)}</span>
@@ -99,7 +116,7 @@ function Replay({ item, path }: { item: Item; path: string }) {
     </div>
     <div key={page} className={styles.rows} tabIndex={0}>
       {data.rows.slice(page*size,(page+1)*size).map((row,i) => {
-        const last = data.rows[page*size+i-1]?.seq ?? item.from-1;
+        const last = data.rows[page*size+i-1]?.seq ?? (focus?.from ?? item.from)-1;
         return <div key={row.seq}>
           {row.seq > last+1 && <p>缺失 {row.seq-last-1} 批</p>}
           <div className={styles.line}><time>{(row.timeUs/1e6).toFixed(3)}</time><code>{row.text}</code></div>

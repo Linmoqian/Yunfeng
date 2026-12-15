@@ -24,3 +24,15 @@
 .console :is(p, strong, button, span) { overflow-wrap: anywhere; }
 .tools + .tools { margin-top: 8px; }
 .tools button:disabled { opacity: .55; cursor: default; }
+
+.diagnosis { font-size: 13px; padding: 12px; color: var(--yf-text-primary); border-bottom: 1px solid var(--yf-border-divider);
+  line-height: 1.6; overflow-wrap: anywhere; }
+.diagnosis :is(dt, p) { color: var(--yf-text-secondary); margin: 5px 0; }
+.diagnosis dd { margin-left: 0; white-space: pre-wrap; }
+.question { display: grid; gap: 8px; margin-top: 12px; }
+.question input { min-width: 48px; }
+.question textarea, .question pre { width: 100%; min-height: 4em; resize: vertical; padding: 8px; color: inherit;
+  background: var(--yf-bg-secondary); border-radius: var(--yf-radius-sm); border: 1px solid var(--yf-border-divider);
+  font: inherit; }
+.question pre { margin: 0; font-family: monospace; max-height: min(12em, 17vh); white-space: pre-wrap; overflow: auto; scrollbar-width: none; }
+.question > .tools:last-of-type { position: sticky; bottom: 0; background: var(--yf-bg-surface); padding: 4px 0; }

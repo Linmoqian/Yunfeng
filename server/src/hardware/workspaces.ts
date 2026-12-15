@@ -12,6 +12,7 @@ import type { Instance } from "./ledger.js";
 import { readStation } from "./station-reader.js";
 import { evidence, saveClip } from "./evidence.js";
 import { recording, recordings, startRecording } from "./recordings.js";
+import { diagnosis } from "./diagnosis.js";
 
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const taskId = /^[a-zA-Z0-9_-]{1,128}$/;
@@ -70,6 +71,7 @@ export async function workspaceRoute(req: IncomingMessage, route: string, statio
     }
     const task = taskId.test(id) && store.get(id);
     if (kind !== "workspaces" || !task || task.status === "archived") return missing;
+    if (parts[2] === "diagnosis" && parts.length === 4) return await diagnosis(req,id,parts[3]);
     if (parts[2] === "evidence") {
       if (req.method === "POST" && parts.length === 5 && parts[4] === "stop") return recording(id,parts[3],true);
       if (req.method !== "GET") return missing;

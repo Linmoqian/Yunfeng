@@ -66,7 +66,7 @@ export function Instruments({ source, taskId }: { source?: Source; taskId: strin
       {views.map(view => <button key={view.label} type="button" aria-pressed={current === view}
         onClick={() => select(view)}><view.icon size={15} aria-hidden />{view.label}</button>)}
     </div>
-    {source && <SerialConsole source={source} hidden={current !== views[0]} />}
+    {source && <SerialConsole key={source.nodeId + source.memberId} source={source} hidden={current !== views[0]} />}
     {current.label === "证据" ? <EvidencePanel taskId={taskId} /> : (!source || current !== views[0]) && <div className={styles.empty}>
       <current.icon size={36} strokeWidth={1.4} aria-hidden />
       <strong>{current.title}</strong>
