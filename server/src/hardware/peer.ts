@@ -5,6 +5,7 @@ import type { HardwareHost } from "./host.js";
 import type { StationLedger } from "./ledger.js";
 import { invoke, verifyTrust, type Program } from "./delegations.js";
 import { cancel, readUart, refresh, revokeGrant } from "./operations.js";
+import { transmit } from "./transmit.js";
 import { flash } from "./flash.js";
 import { transfer } from "./transfer.js";
 import { executeSequence } from "./sequence.js";
@@ -21,6 +22,7 @@ export async function receive(envelope: Record<string,unknown> | undefined, prog
     || !request || typeof request !== "object" || Array.isArray(request)) return denied;
   const {method,...data} = request as Record<string,unknown>;
   const caller={nodeId,memberId,generation};
+  if (method === "send") return transmit(home,program,caller,ledger,hardware,data);
   if (method === "invoke") return invoke(data,caller,program,home,ledger,hardware);
   if (typeof data.taskId !== "string" || !/^[a-zA-Z0-9_-]{1,96}$/.test(data.taskId)) return denied;
   const trust = await verifyTrust(home,program,nodeId,memberId,generation);

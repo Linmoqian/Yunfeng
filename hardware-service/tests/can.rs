@@ -23,6 +23,10 @@ impl Driver for Usb {
     }
 }
 impl Bus for Channel {
+    fn send_once(&mut self, id: u32, extended: bool, data: &[u8]) -> Result<(), &'static str> {
+        assert_eq!((id, extended, data), (291, false, &[1, 2][..]));
+        Ok(())
+    }
     fn listening(&self) -> bool {
         self.0
     }
@@ -86,4 +90,19 @@ fn listen_must_be_confirmed_and_released() {
     assert_eq!(batch["rows"][1]["frame"]["deviceUs"], 1002);
     assert_eq!(batch["rows"][1]["hex"], "02fe");
     assert_eq!(batch["error"], "CAN_BUS_OFF");
+    let request = json!({"action":"can.send","id":"tx","resource":"bus","template":{"bitrate":500000,"canId":291,"extended":false,"hex":"0102"}});
+    let tx = call(
+        true,
+        vec![
+            request.clone(),
+            json!({"action":"release","id":"run","resource":"bus"}),
+            json!({"action":"reserve","id":"tx","resource":"bus","ttlMs":5000}),
+            request.clone(),
+            request,
+        ],
+    );
+    assert_eq!(tx[5]["error"], "NOT_OWNER");
+    assert_eq!(tx[8]["result"]["driverAccepted"], true);
+    assert_eq!(tx[8]["result"]["listeningRestored"], true);
+    assert_eq!(tx[9]["error"], "ALREADY_ATTEMPTED");
 }

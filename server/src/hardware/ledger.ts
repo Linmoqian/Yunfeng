@@ -24,7 +24,9 @@ type Sequence = {action:"sequence"; id:string;taskId:string;resource:string;ttlM
 export type Write = {action:"firmware.flash";id:string;taskId:string;resource:string;ttlMs:number;baud?:never;
   buildId:string;digest:string;board:string;stage:string;verified?:boolean;boot?:import("./boot.js").Boot;
   gap?:{from:string;at:number;resumeId?:string;resumedAt?:number}};
-export type Receipt = (Reservation | Upload | Sequence | Write) & Instance & {
+type Send={action:"uart.send"|"can.send";id:string;taskId:string;resource:string;ttlMs:number;baud?:never;
+  templateDigest:string;reception:"unverified";driverAccepted?:boolean;listeningRestored?:boolean};
+export type Receipt = (Reservation | Upload | Sequence | Write | Send) & Instance & {
   delegationId?: string; callerNodeId?: string; callerMemberId?: string; project?: string;
   state: "dispatching" | "running" | "unknown" | "interrupted" | "failed" | "succeeded" | "cancelled" | "receiving";
   createdAt: number; expiresAt: number; reason?: string; session?: number;
@@ -91,7 +93,7 @@ export class StationLedger {
   }
 
   /** 写入首次下发意图与扣次共用一个事务。禁止跨异步调用保留事务。 */
-  admit({nodeId,memberId}: Instance, request: Reservation | Upload | Write, grant: Delegation): Receipt | undefined {
+  admit({nodeId,memberId}: Instance, request: Reservation | Upload | Write | Send, grant: Delegation): Receipt | undefined {
     const {project,callerNodeId,callerMemberId} = grant.scope;
     return this.use(db => {
       db.exec("BEGIN IMMEDIATE");

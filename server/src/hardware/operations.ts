@@ -145,7 +145,7 @@ export async function operations(req: IncomingMessage, route: string, ids: Insta
 }
 
 export async function dispatch(receipt: Receipt, resources: ReturnType<typeof bindings>, ledger: StationLedger, hardware: HardwareHost) {
-  if (receipt.action === "artifact.receive" || receipt.action === "firmware.receive" || receipt.action === "sequence" || receipt.action === "firmware.flash") throw Error("INVALID_OPERATION");
+  if (receipt.action === "artifact.receive" || receipt.action === "firmware.receive" || receipt.action === "sequence" || receipt.action === "firmware.flash" || receipt.action==="can.send" || receipt.action==="uart.send") throw Error("INVALID_OPERATION");
   const request = receipt;
   try {
     const result = await hardware.reserve(request.id, request.resource, request.ttlMs,

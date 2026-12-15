@@ -45,7 +45,7 @@ export async function deliver(home:string, runtime:Runtime, options:Map<string,s
 	const peer = options.get('--peer'), program = options.get('--program');
 	const {taskId,id,delegationId} = request;
 	if (!peer || !program || !taskId || !id || !delegationId) throw new StationError('INVALID_ARGUMENT');
-	if (request.method === 'flash' || request.method === 'invoke' || request.method === 'put' || request.method === 'sequence') {
+	if (request.method === 'send' || request.method === 'flash' || request.method === 'invoke' || request.method === 'put' || request.method === 'sequence') {
 		checkRevocation(home,String(delegationId));
 	}
 	const call = (msg: object) => control(home,runtime,{action:'programTransport',peer,program,...msg})

@@ -166,6 +166,14 @@ export class HardwareHost {
     return "reserved";
   }
 
+  async transmit(id:string,resource:string,action:"uart.send"|"can.send",template:unknown) {
+    const reply=await this.send(id,{action,resource,template});
+    if (typeof reply.error==="string" && /^[A-Z_]{1,40}$/.test(reply.error)) return reply.error;
+    if (!record(reply.result) || reply.result.driverAccepted!==true ||
+      (action==="can.send" && reply.result.listeningRestored!==true)) throw Error("SEND_UNKNOWN");
+    return "accepted";
+  }
+
   async adapters() {
     const {result}=await this.send(randomUUID(),{action:"can.list"});
     if (!record(result) || !Array.isArray(result.adapters)) throw Error("PCAN_UNAVAILABLE");

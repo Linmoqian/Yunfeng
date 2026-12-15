@@ -12,6 +12,10 @@ pub struct Port {
 
 /// 驱动只提供枚举和有界超时的被动读接口，不能从请求注入实现。
 pub trait Driver {
+    /// 只允许一次系统调用，短写或超时由上层作为未知结果保留。
+    fn send_once(&mut self, _key: &str, _baud: u32, _data: &[u8]) -> Result<(), &'static str> {
+        Err("UART_UNAVAILABLE")
+    }
     fn ports(&mut self) -> io::Result<Vec<Port>>;
     fn open(&mut self, port: &Port, baud: u32) -> io::Result<Box<dyn Read>>;
 }

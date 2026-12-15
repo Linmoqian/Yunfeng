@@ -196,3 +196,7 @@ ESP32-S3 的 uid 为冒号分隔的六字节 MAC，不传 serial，interface 与
 绑定设备号时可额外指定 `--dbc <本机绝对路径.dbc>`，仅在设备端保存 UTF-8 定义快照。选择的文件名、版本、摘要和信号名、值、单位将随已授权数据传输，请使用可共享的文件名。原文件与本机路径不传到对端。当前上限 32 KiB，转为 JSON 后不超过 60000 字节。换定义使用新的资源别名。
 
 发起端把已核对的写入回执摘要保存在本机站点的 receipts 下。任务 Server 指向该 --read-station 后，可在同一程序的固件和时间轴页签核对。RECEIPT_NOT_SAVED 表示本地保存失败，设备端可能已有结果，需用原号查询。
+
+## 单次发送
+
+使用 check-send 所示参数与标准输入，把命令名改成 `send` 并增加 `--id <新操作号>`。本地通过设备站所有者核验。远端同时指定 --peer 和 --program，要求调用者拥有对应的委托。必须使用空闲通道。模板之外的字段、周期和多帧均拒绝。受理后消耗一次额度，即使通道忙也不会自动重试。用 operation 或 remote-operation 核对原号。driverAccepted 只代表驱动受理。CAN 的 listeningRestored 表示驱动报告已恢复被动监听。两类 reception 均为 unverified，实际收帧应在独立接收端验证。

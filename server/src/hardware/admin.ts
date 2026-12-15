@@ -1,6 +1,7 @@
 // 仅允许无窗口设备站的本机管理者访问当前实例的授权记录。
 // Created on 2026-12-15
 // @author: https://github.com/Linmoqian
+import { transmit } from "./transmit.js";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
@@ -75,12 +76,13 @@ export class HardwareAdmin {
         return {status:200,body:{nodeId:program.nodeId,result}};
       } catch { return {status:503,body:{error:"STATION_UNAVAILABLE"}}; }
     }
-    if (["/hardware/invoke","/hardware/check-send"].includes(route)
+    if (["/hardware/invoke","/hardware/check-send","/hardware/send"].includes(route)
       && req.method === "POST" && req.headers["content-type"] === "application/json") {
       try {
         const program = identify(this.home,true);
         const caller = {nodeId:program.nodeId,memberId:program.ownerId};
         const data = await requestFields(req);
+        if (data && route === "/hardware/send") return await transmit(this.home,program,caller,this.ledger,this.hardware,data);
         if (data && route === "/hardware/check-send") return await checkSend(this.home,program,data,this.ledger);
         if (data) return await invoke(data,caller,program,this.home,this.ledger,this.hardware);
       } catch { return { status:503,body:{error:"STATION_UNAVAILABLE"} }; }

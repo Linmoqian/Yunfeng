@@ -8,7 +8,7 @@ import { start } from './start.js';
 import { program, register, setEnabled } from './program.js';
 import { network } from './network.js';
 import { adapters, bind, ports } from './bindings.js';
-import { remote } from './remote.js';
+import { deliver,remote } from './remote.js';
 import { transfer } from './transfer.js';
 import { assignment } from './assignment.js';
 import { iterate } from './iterate.js';
@@ -31,6 +31,7 @@ const optionsByAction: Record<string, string[]> = {
 	transfer: [...target,'--project','--resource','--file','--part'],
 	'transfer-status': [...target,'--project','--resource'],
 	revoke: ['--id'],
+	send:[...target,'--action','--project','--resource'],
 	'check-send': ['--delegation','--project','--task','--resource','--action'],
 	invoke: ['--id','--delegation','--project','--task','--resource','--action','--baud','--ttl-ms'],
 	capture: ['--id', '--task', '--resource', '--ttl-ms', '--baud'], read: ['--id', '--task', '--after'],
@@ -70,14 +71,14 @@ function help() {
 		invoke: 'invoke --id <id> --delegation <grant> --project <project> --task <task> --resource <name> --action <resource.reserve|uart.capture> [--baud <rate>] --ttl-ms <ms>',
 		authority: 'delegate --caller-node <node> --caller-member <member> --project <project> --task <task> --resource <name> --action <resource.reserve|uart.capture> [--baud <rate>] --ttl-ms <ms> --max-ms <ms> --count <n> | revoke --id <grant>',
 		uart: 'capture --id <id> --task <task> --resource <alias> --ttl-ms <milliseconds> --baud <rate> | read --id <id> --task <task> --after <cursor>',
+		send:'send --delegation <id> --task <task> --id <operation> --action <uart.send|can.send> --project <project> --resource <alias> [--peer <node> --program <program>] (stdin JSON)',
 		can:'adapters | bind --kind pcan --device-id <id> --resource <alias> [--dbc <absolute path>] | can-capture --bitrate <rate> (capture options) | delegate and remote --action can.capture --bitrate <rate>',
 		bind: 'ports | bind --resource <alias> --kind <board|uart|probe|pcan> (stdin JSON or --port COMn for uart)',
 		operations: 'submit --id <id> --task <task> --resource <alias> --ttl-ms <milliseconds> | operation --id <id> | cancel --id <id>',
 	};
 }
 
-async function execute([action, ...args]: string[]) {
-	if (!action || action === 'help') return help();
+function parseOptions(action:string,args:string[]) {
 	const options = new Map<string,string>();
 	for (let i = 0; i < args.length; i += 2) {
 		const key = args[i]==='--bitrate' && ['remote','delegate','invoke'].includes(action)?'--baud':args[i], value = args[i + 1];
@@ -86,6 +87,12 @@ async function execute([action, ...args]: string[]) {
 		}
 		options.set(key, value);
 	}
+	return options;
+}
+
+async function execute([action, ...args]: string[]) {
+	if (!action || action === 'help') return help();
+	const options=parseOptions(action,args);
 	const home = options.get('--home');
 	if (!home || !isAbsolute(home)) throw new StationError('ABSOLUTE_HOME_REQUIRED');
 	if (action === 'install') return install(home, options);
@@ -111,6 +118,12 @@ async function execute([action, ...args]: string[]) {
 	if (['transfer','transfer-status','publish'].includes(action)) return transfer(home,runtime,action,options);
 	if (['flash','remote','remote-operation','remote-cancel','remote-revoke','remote-sequence'].includes(action)) return remote(home,runtime,action,options);
 	if (action === 'delegations') return stationRequest(home, runtime, 'delegations');
+	if(action==='send'){
+		const fields={delegationId:options.get('--delegation'),taskId:options.get('--task'),id:options.get('--id'),
+			resource:options.get('--resource'),project:options.get('--project'),action:options.get('--action'),template:await readTemplate()};
+		return options.has('--peer') || options.has('--program') ? deliver(home,runtime,options,{method:'send',...fields})
+			: stationRequest(home,runtime,'send',fields);
+	}
 	if (action === 'check-send') return stationRequest(home,runtime,'check-send',{
 		delegationId: options.get('--delegation'), taskId: options.get('--task'), project: options.get('--project'),
 		action: options.get('--action'), resource: options.get('--resource'), template: await readTemplate(),

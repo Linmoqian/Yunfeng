@@ -352,3 +352,9 @@ can.open 可选 dbc 对象，包含 source 文件名和 text 定义，由设备�
 发起站从 flash、remote-operation 的直接回执投影固件摘要到本地 receipts。工作台通过既有 GET operations 在原任务、宿主与程序实例下读取最近 128 条写入摘要，不返回委托号。若仅受理便离线，需要用原号查询更新终态。固件视图单列写入和启动判定。
 
 读取批次与启动观测增加 clockId，每次硬件进程启动重新生成。时间轴仅在 clockId 一致时按 timeUs 叠加启动版本事件。缺少共同时钟时单列通道。时间轨可缩放和定位。串口提取名称等于数值或名称后接冒号和数值的样本，CAN 读取各 DBC 信号。最多显示每通道 16 组曲线，缺口断线，原记录仍可展开。
+
+## 单次发送
+
+本机所有者凭站点管理凭据调用 POST /api/hardware/send，或由已配对成员使用定向 method=send。请求为 id、delegationId、taskId、project、resource、action、template，模板同 check-send。核对调用者、模板、授权与物理绑定后按操作号扣一次。原号同内容只查询，冲突返回 409，拒绝返回 403。不提供周期下发。
+
+Rust 私有 uart.send 和 can.send 接收独占租约的 id、resource、template。每份租约最多尝试一次。串口复验身份后单次写入，短写不补发。经典 CAN 在已确认监听状态下才尝试切换，单次调用 CAN_Write 并复核恢复。SEND_UNKNOWN 和 RESTORE_UNKNOWN 必须独立核实。回执仅保留模板摘要、状态、driverAccepted、CAN 的 listeningRestored 和 reception=unverified。无论驱动成功与否都不能据此判定物理接收。

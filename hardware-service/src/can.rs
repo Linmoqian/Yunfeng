@@ -18,6 +18,10 @@ pub struct Frame {
     pub device_us: u64,
 }
 pub trait Bus {
+    /// 驱动只受理一帧，退出前必须恢复监听并允许调用方复查。
+    fn send_once(&mut self, _id: u32, _extended: bool, _data: &[u8]) -> Result<(), &'static str> {
+        Err("CAN_UNAVAILABLE")
+    }
     fn listening(&self) -> bool;
     fn read(&mut self) -> Result<Option<Frame>, &'static str>;
 }

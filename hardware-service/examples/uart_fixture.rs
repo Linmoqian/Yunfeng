@@ -11,6 +11,13 @@ use yunfeng_hardware::{
 #[derive(Default)]
 struct Fixture(u32);
 impl Driver for Fixture {
+    fn send_once(&mut self, _: &str, baud: u32, data: &[u8]) -> Result<(), &'static str> {
+        if baud == 115200 && data == b"AB" {
+            Ok(())
+        } else {
+            Err("INVALID_FIXTURE")
+        }
+    }
     fn ports(&mut self) -> io::Result<Vec<Port>> {
         Ok(vec![Port {
             name: "COM9".to_owned(),
@@ -49,6 +56,13 @@ impl CanDriver for TestCan {
     }
 }
 impl Bus for TestCan {
+    fn send_once(&mut self, id: u32, extended: bool, data: &[u8]) -> Result<(), &'static str> {
+        if id == 291 && !extended && data == [1, 2] {
+            Ok(())
+        } else {
+            Err("INVALID_FIXTURE")
+        }
+    }
     fn listening(&self) -> bool {
         true
     }

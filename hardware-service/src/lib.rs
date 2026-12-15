@@ -8,6 +8,7 @@ pub mod dbc;
 pub mod flash;
 pub mod programmer;
 mod resources;
+mod transmit;
 pub mod uart;
 #[cfg(windows)]
 mod windows_can;
@@ -47,6 +48,8 @@ fn handle(input: Value, ready: &mut bool, resources: &mut Resources) -> Value {
                 "can.list",
                 "can.open",
                 "can.read",
+                "uart.send",
+                "can.send",
             ]);
         }
         return json!({"id": id, "result": {

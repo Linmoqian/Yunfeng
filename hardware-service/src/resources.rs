@@ -19,6 +19,7 @@ struct Binding {
 struct Lease {
     uart: Option<Capture>,
     can: Option<crate::can_capture::Capture>,
+    attempted: bool,
     _lock: File,
     owner: String,
     expires: Instant,
@@ -123,7 +124,9 @@ impl Resources {
         if !matches!(
             input["action"].as_str(),
             Some(
-                "reserve"
+                "uart.send"
+                    | "can.send"
+                    | "reserve"
                     | "release"
                     | "inspect"
                     | "can.open"
@@ -141,6 +144,28 @@ impl Resources {
             return json!({"id":id,"error":"RESOURCE_UNKNOWN"});
         };
         let now = Instant::now();
+        if matches!(input["action"].as_str(), Some("uart.send" | "can.send")) {
+            let Some(lease) = self.leases.get_mut(key).filter(|l| l.owner == id) else {
+                return json!({"id":id,"error":"NOT_OWNER"});
+            };
+            if lease.attempted {
+                return json!({"id":id,"error":"ALREADY_ATTEMPTED"});
+            }
+            if lease.uart.is_some() || lease.can.is_some() {
+                return json!({"id":id,"error":"RESOURCE_BUSY"});
+            }
+            lease.attempted = true;
+            return match crate::transmit::send(
+                input,
+                key,
+                self.driver.as_mut(),
+                self.can.as_mut(),
+                lease.expires,
+            ) {
+                Ok(result) => json!({"id":id,"result":result}),
+                Err(code) => json!({"id":id,"error":code}),
+            };
+        }
         if input["action"] == "can.read" {
             let Some(lease) = self.leases.get(key).filter(|l| l.owner == id) else {
                 return json!({"id":id,"error":"NOT_OWNER"});
@@ -263,6 +288,7 @@ impl Resources {
             Lease {
                 uart: None,
                 can: None,
+                attempted: false,
                 _lock: lock,
                 owner: id.to_owned(),
                 expires: now + Duration::from_millis(ttl),

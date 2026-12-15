@@ -40,6 +40,7 @@ const _: () =
 type ValueFn = unsafe extern "system" fn(u16, u8, *mut c_void, u32) -> u32;
 type Init = unsafe extern "system" fn(u16, u16, u8, u32, u16) -> u32;
 type Close = unsafe extern "system" fn(u16) -> u32;
+type WriteFn = unsafe extern "system" fn(u16, *mut Message) -> u32;
 type ReadFn = unsafe extern "system" fn(u16, *mut Message, *mut Stamp) -> u32;
 struct Module(HMODULE);
 impl Drop for Module {
@@ -55,6 +56,7 @@ struct Api {
     init: Init,
     close: Close,
     read: ReadFn,
+    write: WriteFn,
     _module: Module,
 }
 impl Api {
@@ -84,6 +86,7 @@ impl Api {
             set: symbol!("CAN_SetValue", ValueFn),
             init: symbol!("CAN_Initialize", Init),
             close: symbol!("CAN_Uninitialize", Close),
+            write: symbol!("CAN_Write", WriteFn),
             read: symbol!("CAN_Read", ReadFn),
             _module: module,
         })
@@ -180,7 +183,40 @@ impl Driver for Platform {
         Ok(Box::new(bus))
     }
 }
+impl Channel {
+    fn set_listening(&self, mut mode: u32) -> bool {
+        unsafe {
+            (self.api.set)(self.handle, 8, (&mut mode as *mut u32).cast(), 4) == 0
+                && self.api.value(self.handle, 8) == Ok(mode)
+        }
+    }
+}
 impl Bus for Channel {
+    fn send_once(&mut self, id: u32, extended: bool, data: &[u8]) -> Result<(), &'static str> {
+        if data.is_empty() || data.len() > 8 || id > if extended { 0x1fffffff } else { 0x7ff } {
+            return Err("INVALID_FRAME");
+        }
+        let mut msg = Message {
+            id,
+            flags: if extended { 2 } else { 0 },
+            len: data.len() as u8,
+            ..Default::default()
+        };
+        msg.data[..data.len()].copy_from_slice(data);
+        let status = if self.set_listening(0) {
+            if unsafe { (self.api.write)(self.handle, &mut msg) } == 0 {
+                Ok(())
+            } else {
+                Err("CAN_WRITE_REJECTED")
+            }
+        } else {
+            Err("MODE_UNCONFIRMED")
+        };
+        if !self.set_listening(1) {
+            return Err("RESTORE_UNKNOWN");
+        }
+        status
+    }
     fn listening(&self) -> bool {
         self.api.value(self.handle, 8) == Ok(1)
     }

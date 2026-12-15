@@ -2,7 +2,7 @@
 //! Created on 2026-12-15
 //! @author: https://github.com/Linmoqian
 use crate::uart::{Driver, Platform, Port};
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Devices::{Communication::*, DeviceAndDriverInstallation::*};
@@ -163,41 +163,58 @@ impl Driver for Platform {
     }
 
     fn open(&mut self, port: &Port, baud: u32) -> io::Result<Box<dyn Read>> {
-        let digits = port
-            .name
-            .strip_prefix("COM")
-            .ok_or(io::ErrorKind::InvalidInput)?;
-        if digits.is_empty() || !digits.bytes().all(|n| n.is_ascii_digit()) {
-            return Err(io::ErrorKind::InvalidInput.into());
-        }
-        let file = std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .share_mode(0)
-            .open(format!(r"\\.\COM{digits}"))?;
-        let handle = file.as_raw_handle();
-        let mut config = DCB {
-            DCBlength: size_of::<DCB>() as u32,
-            ..Default::default()
-        };
-        let timeouts = COMMTIMEOUTS {
-            ReadIntervalTimeout: u32::MAX,
-            ..Default::default()
-        };
-        // Win32 串口配置沿用驱动保留字段。只启用二进制模式，不做软件流控、周期写入或手动复位。
-        unsafe {
-            if GetCommState(handle, &mut config) == 0 {
-                return Err(io::Error::last_os_error());
-            }
-            config.BaudRate = baud;
-            config.ByteSize = 8;
-            config.Parity = NOPARITY;
-            config.StopBits = ONESTOPBIT;
-            config._bitfield = 1;
-            if SetCommState(handle, &config) == 0 || SetCommTimeouts(handle, &timeouts) == 0 {
-                return Err(io::Error::last_os_error());
-            }
-        }
-        Ok(Box::new(file))
+        Ok(Box::new(open_port(port, baud)?))
     }
+    fn send_once(&mut self, key: &str, baud: u32, data: &[u8]) -> Result<(), &'static str> {
+        let before = self.ports().map_err(|_| "UART_UNAVAILABLE")?;
+        let port = crate::uart::resolve(&before, key)?;
+        let mut file = open_port(port, baud).map_err(|_| "UART_UNAVAILABLE")?;
+        let after = self.ports().map_err(|_| "UART_UNAVAILABLE")?;
+        if crate::uart::resolve(&after, key)?.name != port.name {
+            return Err("DEVICE_MISMATCH");
+        }
+        match file.write(data) {
+            Ok(n) if n == data.len() => Ok(()),
+            _ => Err("SEND_UNKNOWN"),
+        }
+    }
+}
+fn open_port(port: &Port, baud: u32) -> io::Result<std::fs::File> {
+    let digits = port
+        .name
+        .strip_prefix("COM")
+        .ok_or(io::ErrorKind::InvalidInput)?;
+    if digits.is_empty() || !digits.bytes().all(|n| n.is_ascii_digit()) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .share_mode(0)
+        .open(format!(r"\\.\COM{digits}"))?;
+    let handle = file.as_raw_handle();
+    let mut config = DCB {
+        DCBlength: size_of::<DCB>() as u32,
+        ..Default::default()
+    };
+    let timeouts = COMMTIMEOUTS {
+        ReadIntervalTimeout: u32::MAX,
+        WriteTotalTimeoutConstant: 1000,
+        ..Default::default()
+    };
+    // Win32 串口配置沿用驱动保留字段。只启用二进制模式，不做软件流控、周期写入或手动复位。
+    unsafe {
+        if GetCommState(handle, &mut config) == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        config.BaudRate = baud;
+        config.ByteSize = 8;
+        config.Parity = NOPARITY;
+        config.StopBits = ONESTOPBIT;
+        config._bitfield = 1;
+        if SetCommState(handle, &config) == 0 || SetCommTimeouts(handle, &timeouts) == 0 {
+            return Err(io::Error::last_os_error());
+        }
+    }
+    Ok(file)
 }
