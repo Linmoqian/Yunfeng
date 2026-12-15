@@ -1,5 +1,5 @@
 //! 自动对等同步：单个有界 I/O 工作线程，数据库始终归入口线程所有。
-//! Created on 2026-10-17
+//! Created on 2026-10-28
 //! @author: https://github.com/Linmoqian
 use super::{http, log, peers, presence, types::*, Node};
 use crate::model::{Error, Result};
@@ -88,6 +88,7 @@ fn drive(
     let mut busy = false;
     let mut scan = Instant::now();
     while !node.stopped {
+        node.network_tick()?;
         match replies.try_recv() {
             Ok(done) => {
                 busy = false;
@@ -115,6 +116,7 @@ fn drive(
         }
         match listener.accept() {
             Ok((mut stream, remote)) if remote.ip().is_loopback() => {
+                stream.set_nonblocking(false).map_err(network)?;
                 let result = http::read(&mut stream)
                     .and_then(|(route, token, value)| node.handle(&route, &token, value));
                 let _ = http::respond(&mut stream, result);

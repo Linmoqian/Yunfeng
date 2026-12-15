@@ -4,15 +4,19 @@
 pub mod client;
 mod commands;
 type ProgramControl = fn(&mut Node, Value) -> Result<Value>;
+mod grouping;
 mod http;
 mod log;
 mod member_api;
 mod member_view;
+mod network;
 mod organization;
+mod ownership;
 mod peers;
 mod presence;
 mod programs;
 mod runtime;
+mod secure_transport;
 mod transactions;
 pub mod types;
 use crate::{
@@ -32,6 +36,8 @@ pub struct Node {
     control: String,
     stopped: bool,
     sync_failures: usize,
+    network: Option<network::Network>,
+    network_cursor: usize,
 }
 impl Node {
     /// 打开独立节点数据库；拒绝非回环地址、名称变更及不兼容的存储版本。
@@ -58,7 +64,7 @@ impl Node {
                 }
             }
         }
-        Ok(Self {
+        let node = Self {
             store,
             programs: Default::default(),
             program_control: None,
@@ -66,7 +72,11 @@ impl Node {
             control,
             stopped: false,
             sync_failures: 0,
-        })
+            network: None,
+            network_cursor: 0,
+        };
+        ownership::initialize(&node)?;
+        Ok(node)
     }
     fn team(&self) -> Result<String> {
         self.store
@@ -82,7 +92,10 @@ impl Node {
         } else {
             vec![]
         };
-        snapshot.network_available = !peers.is_empty();
+        snapshot.network_available = !peers.is_empty()
+            || self.network_view()?["trusted"]
+                .as_array()
+                .is_some_and(|peers| !peers.is_empty());
         if let Some(team) = &mut snapshot.team {
             if !team.members.contains(&self.identity.name) {
                 team.members.push(self.identity.name.clone());
@@ -101,7 +114,7 @@ impl Node {
             .unwrap_or_default();
         let files: Vec<_> = events.iter().filter_map(|e| if let Mutation::File { name, sha256, size, .. } = &e.change { Some(json!({ "id": e.id, "name": name, "sha256": sha256, "size": size, "origin": e.origin })) } else { None }).collect();
         Ok(
-            json!({"node": self.identity, "snapshot": snapshot, "peers": peers.iter().map(|p| &p.node).collect::<Vec<_>>(), "files": files, "autoSync": {"failedPeers": self.sync_failures}}),
+            json!({"network": self.network_view()?, "node": self.identity, "ownership": self.ownership()?, "relationSources": self.relation_sources()?, "snapshot": snapshot, "peers": peers.iter().map(|p| &p.node).collect::<Vec<_>>(), "files": files, "autoSync": {"failedPeers": self.sync_failures}}),
         )
     }
     fn join(&mut self, invitation: Invitation) -> Result<Value> {
@@ -283,6 +296,7 @@ pub fn serve(directory: &Path, name: &str, bind: SocketAddr) -> Result<()> {
         "{}",
         serde_json::to_string(&node.identity).map_err(Error::storage)?
     );
+    node.start_network()?;
     runtime::run(&mut node, listener)?;
     Ok(())
 }

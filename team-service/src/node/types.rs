@@ -1,5 +1,5 @@
 //! 本机对等节点协议：控制接口、限额和不可变同步事件。
-//! Created on 2026-10-17
+//! Created on 2026-10-28
 //! @author: https://github.com/Linmoqian
 use crate::model::{Error, Link, Result};
 use serde::{Deserialize, Serialize};
@@ -28,6 +28,19 @@ pub enum Command {
         status: crate::presence::Activity,
     },
     Snapshot {},
+    Network {
+        operation: String,
+        address: Option<String>,
+        id: Option<String>,
+        code: Option<String>,
+    },
+    AutoGroup {},
+    Ownership {
+        #[serde(rename = "ownerId")]
+        owner_id: Option<String>,
+        #[serde(rename = "relationshipManagementAllowed")]
+        relationship_management_allowed: bool,
+    },
     Relation {
         relation: crate::relations::Relation,
     },

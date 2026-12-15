@@ -15,6 +15,12 @@ impl Node {
     }
     pub(super) fn command_as(&mut self, command: Command, sender: Option<Member>) -> Result<Value> {
         match command {
+            Command::Network {
+                operation,
+                address,
+                id,
+                code,
+            } => return self.network_control(&operation, address, id, code),
             Command::Presence { status } => {
                 let team = self.team()?;
                 let member =
@@ -29,24 +35,37 @@ impl Node {
                 return Ok(json!({"stopping":true}));
             }
             Command::Snapshot {} => {}
+            Command::AutoGroup {} => self.auto_group()?,
+            Command::Ownership {
+                owner_id,
+                relationship_management_allowed,
+            } => {
+                self.set_ownership(owner_id, relationship_management_allowed)?;
+            }
             Command::Relation { relation } => {
                 let team = self.team()?;
                 let child =
                     members::find(&self.store.db, &team, &relation.member_id)?.ok_or_else(input)?;
                 if child.node_id != self.identity.id {
-                    return Err(denied());
+                    self.remote_relation(&child.node_id, &relation)?;
+                    return self.snapshot();
                 }
                 crate::relations::validate(&self.store.db, &team, &relation)?;
                 if crate::relations::cycle(&self.store.db, &team, &relation)? {
                     return Err(input());
                 }
+                let member_id = relation.member_id.clone();
+                self.store.atomic(|store| {
                 log::publish(
-                    &mut self.store,
+                    store,
                     &self.identity.id,
                     &team,
                     uuid::Uuid::new_v4().to_string(),
                     Mutation::Relation { relation },
                 )?;
+                store.db.execute("INSERT OR REPLACE INTO node_relation_source(team,member,source) VALUES (?1,?2,'manual')", rusqlite::params![team,member_id]).map_err(Error::storage)?;
+                Ok(())
+                })?;
             }
             Command::Member { member } => {
                 let team = self.team()?;

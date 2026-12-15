@@ -15,6 +15,121 @@ fn command(node: &mut Node, value: Value) -> Value {
         .unwrap()
 }
 #[test]
+fn automatic_grouping_requires_consent_and_preserves_manual_independence() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut node = node(dir.path());
+    command(&mut node, json!({"action":"create","name":"自动组织"}));
+    let mut profile = node.store.snapshot().unwrap().participants[0]
+        .profile
+        .clone();
+    profile.kind = crate::members::MemberKind::Human;
+    let owner = uuid::Uuid::new_v4().to_string();
+    command(
+        &mut node,
+        json!({"action":"member","member":{"id":owner,"profile":profile}}),
+    );
+    profile.kind = crate::members::MemberKind::Agent;
+    let agent = uuid::Uuid::new_v4().to_string();
+    command(
+        &mut node,
+        json!({"action":"member","member":{"id":agent,"profile":profile}}),
+    );
+    assert!(node
+        .handle(
+            "/v1/local",
+            &node.control.clone(),
+            json!({"action":"autoGroup"})
+        )
+        .is_err());
+    command(
+        &mut node,
+        json!({"action":"ownership","ownerId":owner,"relationshipManagementAllowed":true}),
+    );
+    let grouped = command(&mut node, json!({"action":"autoGroup"}));
+    assert_eq!(grouped["snapshot"]["relations"][0]["parentId"], owner);
+    command(
+        &mut node,
+        json!({"action":"relation","relation":{"memberId":agent,"parentId":null}}),
+    );
+    let grouped = command(&mut node, json!({"action":"autoGroup"}));
+    assert!(grouped["snapshot"]["relations"][0]["parentId"].is_null());
+    let mut owner_profile = node
+        .store
+        .snapshot()
+        .unwrap()
+        .participants
+        .into_iter()
+        .find(|m| m.id == owner)
+        .unwrap()
+        .profile;
+    owner_profile.enabled = false;
+    command(
+        &mut node,
+        json!({"action":"member","member":{"id":owner,"profile":owner_profile}}),
+    );
+    command(
+        &mut node,
+        json!({"action":"ownership","ownerId":owner,"relationshipManagementAllowed":false}),
+    );
+    assert!(node
+        .handle(
+            "/v1/local",
+            &node.control.clone(),
+            json!({"action":"autoGroup"})
+        )
+        .is_err());
+}
+#[test]
+fn ownership_is_local_validated_and_persistent() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut node = node(dir.path());
+    let initial = command(&mut node, json!({"action":"create","name":"团队"}));
+    assert_eq!(initial["ownership"]["relationshipManagementAllowed"], false);
+    let mut profile = node.store.snapshot().unwrap().participants[0]
+        .profile
+        .clone();
+    profile.kind = crate::members::MemberKind::Human;
+    let owner = uuid::Uuid::new_v4().to_string();
+    command(
+        &mut node,
+        json!({"action":"member","member":{"id":owner,"profile":profile}}),
+    );
+    let state = command(
+        &mut node,
+        json!({"action":"ownership","ownerId":owner,"relationshipManagementAllowed":true}),
+    );
+    assert_eq!(state["ownership"]["ownerId"], owner);
+    assert_eq!(state["ownership"]["relationshipManagementAllowed"], true);
+    let bad = node.handle(
+        "/v1/local",
+        &node.control.clone(),
+        json!({"action":"ownership","ownerId":null,"relationshipManagementAllowed":true}),
+    );
+    assert!(bad.is_err());
+    assert!(node
+        .handle(
+            "/v1/local",
+            "invalid",
+            json!({"action":"ownership","ownerId":null,"relationshipManagementAllowed":false})
+        )
+        .is_err());
+    drop(node);
+    let mut reopened = Node::open(
+        &dir.path().join("store.sqlite3"),
+        "节点",
+        "http://127.0.0.1:19001",
+    )
+    .unwrap();
+    let state = command(&mut reopened, json!({"action":"snapshot"}));
+    assert_eq!(state["ownership"]["ownerId"], owner);
+    assert_eq!(state["ownership"]["relationshipManagementAllowed"], true);
+    let state = command(
+        &mut reopened,
+        json!({"action":"ownership","ownerId":owner,"relationshipManagementAllowed":false}),
+    );
+    assert_eq!(state["ownership"]["relationshipManagementAllowed"], false);
+}
+#[test]
 fn rejected_batch_rolls_back_business_views_and_log() {
     let dir = tempfile::tempdir().unwrap();
     let mut node = node(dir.path());

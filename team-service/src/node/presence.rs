@@ -1,5 +1,5 @@
 //! 同步心跳的团队与宿主校验；复用逻辑时钟，不将高频状态写入事件日志。
-//! Created on 2026-10-17
+//! Created on 2026-10-28
 //! @author: https://github.com/Linmoqian
 use super::{log, types::*};
 use crate::{
@@ -43,6 +43,24 @@ pub(super) fn merge(
     exchange: &Exchange,
     elapsed: Duration,
 ) -> Result<()> {
+    validate(exchange)?;
+    store.atomic(|s| {
+        log::merge(s, &exchange.team, &exchange.events)?;
+        for p in &exchange.presence {
+            let member = members::find(&s.db, &exchange.team, &p.member_id)?.ok_or_else(denied)?;
+            if member.node_id != p.origin {
+                return Err(denied());
+            }
+        }
+        Ok(())
+    })?;
+    store
+        .presence
+        .receive(&exchange.team, local, &exchange.presence, elapsed);
+    Ok(())
+}
+
+pub(super) fn validate(exchange: &Exchange) -> Result<()> {
     if exchange.presence.len() > 128 {
         return Err(input());
     }
@@ -59,18 +77,5 @@ pub(super) fn merge(
             return Err(input());
         }
     }
-    store.atomic(|s| {
-        log::merge(s, &exchange.team, &exchange.events)?;
-        for p in &exchange.presence {
-            let member = members::find(&s.db, &exchange.team, &p.member_id)?.ok_or_else(denied)?;
-            if member.node_id != p.origin {
-                return Err(denied());
-            }
-        }
-        Ok(())
-    })?;
-    store
-        .presence
-        .receive(&exchange.team, local, &exchange.presence, elapsed);
     Ok(())
 }
