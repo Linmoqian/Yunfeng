@@ -8,7 +8,7 @@ import type { Receipt } from "./ledger.js";
 import { bindings } from "./operations.js";
 
 export type Boot={state:"passed"|"failed"|"unverified";resource:string;at:number;
-  seq?:number;timeUs?:number;digest?:string;reason?:string};
+  clockId?:string;seq?:number;timeUs?:number;digest?:string;reason?:string};
 
 export async function observeBoot(home:string,hardware:HardwareHost,write:Receipt,
   config:{uart:string;baud:number},physical:string,expected:string,buildId:string,allowed:()=>boolean):Promise<Boot> {
@@ -40,7 +40,7 @@ export async function observeBoot(home:string,hardware:HardwareHost,write:Receip
           const version=line.slice(prefix.length,line.length-suffix.length);
           if (line!==expected && (!(prefix || suffix) || !line.startsWith(prefix) || !line.endsWith(suffix)
             || !/^[A-Za-z0-9_-]{1,96}$/.test(version))) continue;
-          return {state:line===expected?"passed":"failed",resource,seq:row.seq,timeUs:row.timeUs,at:Date.now(),
+          return {state:line===expected?"passed":"failed",resource,clockId:hardware.clockId,seq:row.seq,timeUs:row.timeUs,at:Date.now(),
             digest:createHash("sha256").update(line).digest("hex")};
         }
       }

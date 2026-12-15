@@ -7,6 +7,7 @@ import { join,resolve } from "node:path";
 import { writeFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
+import { start,seedTasks } from "./hardware-server.mjs";
 import { pair,tls } from "./station-pair.mjs";
 import { project } from "./firmware-fixture.mjs";
 
@@ -61,7 +62,7 @@ for(let i=0;i<3;i++) writeFileSync(join(process.env.YUNFENG_BUILD_DIR,"part"+i+"
     return call("remote",g.delegation,"listen","--project","test","--resource","console","--action","uart.capture",
       "--baud","115200","--ttl-ms","120000");
   };
-  return {a,b,flash,receive,write,publish,result,call,target,capture};
+  return {a,b,dest,flash,receive,write,publish,result,call,target,capture};
 }
 test("收件不能写板，烧录按独立授权扣次并复验存储内容",tls,async t=>{
   const {b,flash,receive,write,publish,result}=await setup(t);
@@ -112,7 +113,7 @@ test("只有无版本启动日志时不能通过启动验收",tls,async t=>{
 });
 
 test("自动迭代每轮重新构建并串联定向传输、写入和启动，耗尽后停止",tls,async t=>{
-  const {b,call,target,receive,write}=await setup(t,false,460800);
+  const {a,b,dest,call,target,receive,write}=await setup(t,false,460800);
   const run=n=>call("iterate",write,"write-"+n,...target,"--build","fw-0"+n,"--receive",receive.id);
   const one=await run(1);
   assert.equal(one.boot.state,"passed");
@@ -124,4 +125,16 @@ test("自动迭代每轮重新构建并串联定向传输、写入和启动，�
   assert.notEqual(one.digest,two.digest);
   await assert.rejects(run(3),/DELEGATION_DENIED/);
   await assert.rejects(b.run("operation","--id","write-3"));
+  const get=await start(t,undefined,false,seedTasks,a.home);
+  for(const task of ["dev","other"]){
+    const path="/hardware/workspaces/"+task+"/"+dest.nodeId+"/"+dest.memberId;
+    assert.equal((await get({method:"POST",headers:{"Content-Type":"application/json"}},path)).status,200);
+    const {items}=await (await get({},path+"/operations")).json();
+    if(task==="other"){assert.deepEqual(items,[]);continue;}
+    assert.deepEqual(items.map(item=>item.buildId),["fw-02","fw-01"]);
+    assert.equal(items[0].boot.state,"passed");
+    assert.equal(items[0].digest,two.digest);
+    assert.ok(items[0].boot.clockId);
+    assert.equal(items[0].delegationId,undefined);
+  }
 });

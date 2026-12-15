@@ -36,3 +36,11 @@
   font: inherit; }
 .question pre { margin: 0; font-family: monospace; max-height: min(12em, 17vh); white-space: pre-wrap; overflow: auto; scrollbar-width: none; }
 .question > .tools:last-of-type { position: sticky; bottom: 0; background: var(--yf-bg-surface); padding: 4px 0; }
+
+.time { margin: 12px 0; padding: 10px; border: 1px solid var(--yf-border-divider); border-radius: var(--yf-radius-sm); }
+.time section { margin-top: 12px; overflow-wrap: anywhere; }
+.time details { margin: 8px 0; font-size: 12px; }
+.time summary { cursor: pointer; }
+.curve { margin: 8px 0; color: var(--yf-brand-primary); background: var(--yf-bg-secondary); padding: 6px; border-radius: var(--yf-radius-sm); }
+.curve svg { display: block; width: 100%; }
+.curve figcaption { font-size: 12px; }

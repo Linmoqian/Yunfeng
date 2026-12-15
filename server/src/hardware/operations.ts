@@ -199,5 +199,5 @@ export async function readUart(ids:Instance, id:string, task:string, after:numbe
     ledger.save({ ...current, state: "interrupted", reason: receipt.action==="can.capture" ? "CAN_DISCONNECTED" : "UART_DISCONNECTED" });
     await hardware.release(receipt.id, receipt.resource).catch(() => false);
   }
-  return { status: 200, body: { nodeId:ids.nodeId,memberId:ids.memberId, id: receipt.id, taskId: receipt.taskId, resource: receipt.resource, ...batch } };
+  return { status: 200, body: { nodeId:ids.nodeId,memberId:ids.memberId, id: receipt.id, taskId: receipt.taskId, resource: receipt.resource, clockId:hardware.clockId,...batch } };
 }

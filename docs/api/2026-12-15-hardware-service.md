@@ -346,3 +346,9 @@ Windows 使用系统目录的 PCANBasic.dll。依据 [PEAK 参数说明](https:/
 ### DBC 信号
 
 can.open 可选 dbc 对象，包含 source 文件名和 text 定义，由设备站从绑定快照生成。支持经典 CAN 非复用整数信号，长度 1 到 53 位，每帧最多 32 个信号。标准和扩展 ID 独立匹配，扩展 ID 按 DBC 高位标志处理。按 Intel 或 Motorola 位序取值，符号扩展后应用比例与偏移。每帧的 frame.dbc 含 source、version、digest 和 signals（name、value、unit），或 reason。长度不符、未知帧、远程请求帧、复用或浮点定义均不生成虚假值。单次读取按 128 帧或约 48 KiB 截止。
+
+## 固件历史与联合时间轴
+
+发起站从 flash、remote-operation 的直接回执投影固件摘要到本地 receipts。工作台通过既有 GET operations 在原任务、宿主与程序实例下读取最近 128 条写入摘要，不返回委托号。若仅受理便离线，需要用原号查询更新终态。固件视图单列写入和启动判定。
+
+读取批次与启动观测增加 clockId，每次硬件进程启动重新生成。时间轴仅在 clockId 一致时按 timeUs 叠加启动版本事件。缺少共同时钟时单列通道。时间轨可缩放和定位。串口提取名称等于数值或名称后接冒号和数值的样本，CAN 读取各 DBC 信号。最多显示每通道 16 组曲线，缺口断线，原记录仍可展开。

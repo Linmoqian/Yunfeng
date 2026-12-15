@@ -5,7 +5,6 @@
 import { useEffect, useState } from "react";
 import { Cable, ChartNoAxesCombined, Cpu, Monitor, Radio, RefreshCw, Bookmark } from "lucide-react";
 import { EvidencePanel } from "./EvidencePanel";
-import { Operations } from "./Operations";
 import styles from "./Instruments.module.css";
 import { SerialConsole, type Source } from "./SerialConsole";
 
@@ -67,9 +66,8 @@ export function Instruments({ source, taskId }: { source?: Source; taskId: strin
       {views.map(view => <button key={view.label} type="button" aria-pressed={current === view}
         onClick={() => select(view)}><view.icon size={15} aria-hidden />{view.label}</button>)}
     </div>
-    {source && <SerialConsole key={"streams:"+taskId+source.nodeId + source.memberId} source={source} can={current===views[1]} hidden={current !== views[0] && current !== views[1]} />}
-    {source && current.label === "时间轴" ? <Operations key={taskId+source.nodeId+source.memberId} source={source} />
-      : current.label === "证据" ? <EvidencePanel taskId={taskId} /> : (!source || (current !== views[0] && current !== views[1])) && <div className={styles.empty}>
+    {source && <SerialConsole key={"streams:"+taskId+source.nodeId + source.memberId} source={source} view={current.label} can={current===views[1]} hidden={current !== views[0] && current !== views[1]} />}
+    {current.label === "证据" ? <EvidencePanel taskId={taskId} /> : !source && <div className={styles.empty}>
       <current.icon size={36} strokeWidth={1.4} aria-hidden />
       <strong>{current.title}</strong>
       <p>{current.hint}</p>

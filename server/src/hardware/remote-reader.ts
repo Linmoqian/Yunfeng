@@ -54,7 +54,7 @@ async function read(home:string, runtime:Local, {nodeId,memberId}:Instance, task
     if (data.id !== tail[0] || !valid(data.resource) || typeof data.stationMs !== "number"
       || !Number.isSafeInteger(data.stationMs) || end < start) return unavailable;
     const clock = {offsetMs:data.stationMs-Math.round((start+end)/2),uncertaintyMs:Math.ceil((end-start)/2)+1};
-    return ok({nodeId,memberId,taskId,id:data.id,resource:data.resource,clock,...parseUartBatch(data,after)});
+    return ok({nodeId,memberId,taskId,id:data.id,resource:data.resource,clock,clockId:typeof data.clockId==="string"?data.clockId:undefined,...parseUartBatch(data,after)});
   }
   return unavailable;
 }

@@ -30,6 +30,8 @@ export class HardwareHost {
   private child?: ChildProcessWithoutNullStreams;
   private handshake?: Promise<Status>;
   private generation = 0;
+  private epoch=randomUUID();
+  get clockId(){return this.epoch;}
   get session() { return this.child ? this.generation : 0; }
   constructor(private readonly binary?: string) {}
 
@@ -83,6 +85,7 @@ export class HardwareHost {
       env: { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP } });
     this.child = child;
     this.generation++;
+    this.epoch=randomUUID();
     child.stderr.resume();
     const fail = () => { if (this.child === child) this.close(); };
     child.once("error", fail);

@@ -13,6 +13,7 @@ import { readStation } from "./station-reader.js";
 import { evidence, saveClip } from "./evidence.js";
 import { recording, recordings, startRecording } from "./recordings.js";
 import { diagnosis } from "./diagnosis.js";
+import { writeHistory } from "./write-history.js";
 import { taskReceipts } from "./agent-run.js";
 
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
@@ -91,7 +92,7 @@ export async function workspaceRoute(req: IncomingMessage, route: string, statio
     const programs = load(id);
     if (req.method === "GET" && valid && parts.length===5 && parts[4]==="operations") {
       if (!programs.some(item=>matches(item,target))) return missing;
-      return {status:200,headers:{"Cache-Control":"no-store"},body:{items:taskReceipts(id,target)}};
+      return {status:200,headers:{"Cache-Control":"no-store"},body:{items:[...taskReceipts(id,target),...writeHistory(station,id,target)]}};
     }
     if (req.method === "POST" && valid && parts.length === 7 && parts[4] === "uart" && ["clips","record"].includes(parts[6])) {
       const linked = () => {

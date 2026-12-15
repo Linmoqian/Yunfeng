@@ -2,6 +2,7 @@
 // Created on 2026-12-15
 // @author: https://github.com/Linmoqian
 import { setTimeout as delay } from 'node:timers/promises';
+import { saveWrite } from './receipts.js';
 import { record, StationError } from './installation.js';
 import { control, stationRequest, type Runtime } from './runtime.js';
 import { checkRevocation, retryRevocations, revoke } from './revocations.js';
@@ -64,6 +65,7 @@ export async function deliver(home:string, runtime:Runtime, options:Map<string,s
 		if (status !== 200 || body.id !== id || body.nodeId !== peer || body.memberId !== program) break;
 		if (request.method !== 'cancel' && (body.callerNodeId !== runtime.nodeId || body.taskId !== taskId
 			|| body.delegationId !== delegationId)) break;
+		if(request.method==='flash' || request.method==='operation') await saveWrite(home,body);
 		return body;
 	}
 	throw new StationError('REMOTE_RESULT_UNKNOWN');

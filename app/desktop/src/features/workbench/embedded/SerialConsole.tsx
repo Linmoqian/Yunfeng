@@ -2,7 +2,9 @@
  * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
-import { useEffect, useRef, useState } from "react";
+import { Operations } from "./Operations";
+import type {Track} from "./Timeline";
+import { useCallback, useEffect, useRef, useState } from "react";
 import styles from "./Serial.module.css";
 import { useSelection } from "./Selection";
 import { RecordButton } from "./Recording";
@@ -29,7 +31,14 @@ async function load(source: Source, suffix: string, signal: AbortSignal) {
   return data;
 }
 
-export function SerialConsole({ source, hidden,can=false }: { source: Source; hidden: boolean;can?:boolean }) {
+export function SerialConsole({ source, hidden,can=false,view }: { source: Source; view?:string; hidden: boolean;can?:boolean }) {
+  const [tracks,setTracks]=useState<Record<string,Track>>({});
+  const report=useCallback((id:string,track?:Track)=>setTracks(all=>{
+    const next={...all};
+    if (track) next[id]=track;
+    else delete next[id];
+    return next;
+  }),[]);
   const [channels, setChannels] = useState<Channel[]>([]);
   const [opened, setOpened] = useState<string[]>([]);
   const [message, show] = useState("正在查询串口采集");
@@ -52,7 +61,9 @@ export function SerialConsole({ source, hidden,can=false }: { source: Source; hi
     setOpened(ids => ids.includes(id) ? ids.filter(value => value !== id) : ids.concat(id));
   }
   const options=channels.filter(c=>(c.kind==="can")===can);
-  return <section hidden={hidden} className={styles.console} aria-label={can?"CAN 观测":"串口观测"}>
+  return <>
+  {(view==="时间轴"||view==="固件") && <Operations key={view} source={source} tracks={Object.values(tracks)} firmware={view==="固件"}/>}
+  <section hidden={hidden} className={styles.console} aria-label={can?"CAN 观测":"串口观测"}>
     <div className={styles.tools}>
       {options.map(channel => <button type="button" key={channel.id} aria-pressed={opened.includes(channel.id)}
         title={channel.id} onClick={() => toggle(channel.id)}>{channel.resource} · {channel.baud}</button>)}
@@ -61,8 +72,8 @@ export function SerialConsole({ source, hidden,can=false }: { source: Source; hi
     {!message && !options.length && <p role="status">{can?"当前任务没有运行中的 CAN 采集":"当前任务没有运行中的串口采集"}</p>}
     {message && <p role="status">{message}</p>}
     {channels.filter(channel => opened.includes(channel.id)).map(channel =>
-      <div key={channel.id} hidden={!options.includes(channel)}><Stream source={source} channel={channel} attempt={attempt} /></div>)}
-  </section>;
+      <div key={channel.id} hidden={!options.includes(channel)}><Stream report={report} source={source} channel={channel} attempt={attempt} /></div>)}
+  </section></>;
 }
 
 function useStream({ taskId, nodeId, memberId }: Source, { id, resource }: Channel, attempt: number) {
@@ -70,6 +81,7 @@ function useStream({ taskId, nodeId, memberId }: Source, { id, resource }: Chann
   const [rows, update] = useState<Row[]>([]);
   const [stopped, stop] = useState("");
   const [lost, clear] = useState(false);
+  const [clockId,setClockId]=useState<string>();
   const [clock, setClock] = useState("");
   useEffect(() => {
     const request = new AbortController();
@@ -83,6 +95,7 @@ function useStream({ taskId, nodeId, memberId }: Source, { id, resource }: Chann
           || !Number.isSafeInteger(data.gap) || data.gap < 0
           || data.rows.some((row:Row,i:number)=>row.seq !== cursor + data.gap + i + 1)
           || data.cursor !== cursor + data.gap + data.rows.length) throw Error("通道已变更");
+        setClockId(data.clockId);
         const estimate = data.clock;
         setClock(estimate ? "设备站时差 " + (estimate.offsetMs >= 0 ? "+" : "") + estimate.offsetMs
           + " ± " + estimate.uncertaintyMs + " ms" : "");
@@ -106,11 +119,16 @@ function useStream({ taskId, nodeId, memberId }: Source, { id, resource }: Chann
     void receive();
     return () => { request.abort(); window.clearTimeout(timer); };
   }, [taskId, nodeId, memberId, id, resource, attempt]);
-  return { rows, stopped, lost, clock };
+  return { rows, stopped, lost, clock,clockId };
 }
 
-function Stream({ source, channel, attempt }: { source: Source; channel: Channel; attempt: number }) {
-  const { rows, stopped, lost, clock } = useStream(source, channel, attempt);
+function Stream({ source, channel, attempt,report }: { source: Source; channel: Channel; attempt: number;
+  report:(id:string,track?:Track)=>void }) {
+  const { rows, stopped, lost, clock,clockId } = useStream(source, channel, attempt);
+  useEffect(()=>{
+    report(channel.id,{id:channel.id,resource:channel.resource,clock,clockId,rows});
+    return ()=>report(channel.id);
+  },[channel.id,channel.resource,rows,report,clock,clockId]);
   if (lost) return <p role="status">采集已中断或不可访问，请刷新通道。</p>;
   const path = endpoint(source) + "/" + encodeURIComponent(channel.id);
   return <StreamView source={source} channel={channel} path={path} rows={rows} stopped={stopped} clock={clock} />;

@@ -34,3 +34,32 @@ it("相同 ID 按标准和扩展帧分别过滤，保留原字节、设备时标
   expect(screen.queryByText(/扩展.*0x123/)).toBeNull();
   expect(screen.getByText(/CAN_BUS_OFF/)).toBeTruthy();
 });
+
+it("时间轴对齐同一时钟的串口、信号和启动版本，缩放时保留缺口",async()=>{
+  const user=userEvent.setup();
+  const source={taskId:"dev",nodeId:"local",memberId:"station"};
+  const channels=[{id:"serial",resource:"console",baud:115200},{id:"frames",resource:"bus",baud:500000,kind:"can"}];
+  vi.stubGlobal("fetch",async(url:string)=>{
+    if(url.endsWith("/uart"))return Response.json({...source,channels});
+    if(url.endsWith("/operations"))return Response.json({items:[{...source,id:"write",action:"firmware.flash",
+      createdAt:1,buildId:"fw-10",board:"STM32F407",state:"succeeded",verified:true,digest:"1".repeat(64),
+      boot:{state:"passed",clockId:"epoch",timeUs:300,at:1}}]});
+    const can=url.includes("/frames/");
+    const rows=[100,200,500].map((timeUs,i)=>({seq:i+2,timeUs,hex:"0100",text:can?"STD 123":"t="+i,
+      ...(can?{frame:{canId:291,extended:false,dlc:2,deviceUs:101+i,rtr:false,
+        dbc:{digest:"d".repeat(64),signals:[{name:"Rate",value:i,unit:"rpm"}]}}}:{})}));
+    return Response.json({...source,...channels[Number(can)],clockId:"epoch",rows,cursor:4,gap:1,disconnected:true});
+  });
+  render(<Instruments source={source} taskId="dev"/>);
+  await user.click(await screen.findByRole("button",{name:/console/}));
+  await user.click(screen.getByRole("button",{name:"CAN"}));
+  await user.click(screen.getByRole("button",{name:/bus/}));
+  await user.click(screen.getByRole("button",{name:"时间轴"}));
+  expect(await screen.findByRole("img",{name:/Rate.*rpm/})).toBeTruthy();
+  expect(screen.getByText(/300 µs.*fw-10.*启动通过/)).toBeTruthy();
+  expect(screen.getByText(/console.*缺口/)).toBeTruthy();
+  await user.click(screen.getByRole("button",{name:"放大时间范围"}));
+  expect(screen.getByText(/0.000200 s/)).toBeTruthy();
+  await user.click(screen.getByRole("button",{name:"固件"}));
+  expect(await screen.findByText(/STM32F407.*fw-10/)).toBeTruthy();
+});
