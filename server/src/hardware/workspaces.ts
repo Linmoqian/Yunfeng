@@ -1,0 +1,84 @@
+// 任务内程序关联只保存定位信息，不授予程序或设备操作权。
+// Created on 2026-12-15
+// @author: https://github.com/Linmoqian
+import { randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import type { IncomingMessage } from "node:http";
+import { dirname, join } from "node:path";
+import type { RouteResult } from "../routes.js";
+import { getTaskContext } from "../task/task-context.js";
+import { getTasksDir } from "../task/task-store.js";
+import type { Instance } from "./ledger.js";
+
+const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+const taskId = /^[a-zA-Z0-9_-]{1,128}$/;
+const matches = (a: Instance, b: Instance) => a.nodeId === b.nodeId && a.memberId === b.memberId;
+const pathFor = (id: string) => join(getTasksDir(), id, "embedded", "programs.json");
+
+function load(id: string): Instance[] {
+  let value;
+  try { value = JSON.parse(readFileSync(pathFor(id), "utf8")); }
+  catch (e) { if ((e as NodeJS.ErrnoException).code === "ENOENT") return []; throw e; }
+  if (value?.version !== 1 || !Array.isArray(value.programs) || value.programs.length > 128
+    || !value.programs.every((item: Instance) => item && typeof item.nodeId === "string" && uuid.test(item.nodeId)
+      && typeof item.memberId === "string" && uuid.test(item.memberId))) throw new Error("UNREADABLE_WORKSPACE");
+  return value.programs.map(({ nodeId, memberId }: Instance) => ({ nodeId, memberId }));
+}
+
+function save(id: string, programs: Instance[]) {
+  const file = pathFor(id);
+  const temp = file + "." + randomUUID() + ".tmp";
+  mkdirSync(dirname(file), { recursive: true });
+  try {
+    writeFileSync(temp, JSON.stringify({ version: 1, programs }), { mode: 0o600, flag: "wx" });
+    renameSync(temp, file);
+  } catch (error) {
+    try { unlinkSync(temp); } catch { /* 文件可能尚未创建。 */ }
+    throw error;
+  }
+}
+
+/** 仅本机普通任务 Server 提供，路径中不接受设备定位、命令或脚本。 */
+export function workspaceRoute(req: IncomingMessage, route: string): RouteResult {
+  const { origin, host } = req.headers;
+  if (!host || !/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(host)
+    || (origin && !/^(?:https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?|(?:tauri|https?):\/\/tauri\.localhost)$/.test(origin))
+    || (req.method !== "GET" && req.headers["content-type"] !== "application/json")) {
+    return { status: 403, body: { error: "LOCAL_ONLY" } };
+  }
+  const { store } = getTaskContext();
+  const parts = route.split("/").slice(2);
+  const [kind, id] = parts;
+  const [nodeId, memberId] = parts.slice(-2);
+  const target = { nodeId, memberId };
+  const valid = uuid.test(nodeId) && uuid.test(memberId);
+  const missing = { status: 404, body: { error: "WORKSPACE_NOT_FOUND" } };
+  try {
+    if (kind === "related" && parts.length === 3 && valid && req.method === "GET") {
+      const taskIds: string[] = [];
+      let incomplete = false;
+      for (const task of store.findAll()) {
+        if (task.status === "archived" || !taskId.test(task.id)) continue;
+        try {
+          if (load(task.id).some(item => matches(item, target))) taskIds.push(task.id);
+        } catch { incomplete = true; }
+      }
+      return { status: 200, body: incomplete ? { taskIds, incomplete } : { taskIds } };
+    }
+    const task = taskId.test(id) && store.get(id);
+    if (kind !== "workspaces" || !task || task.status === "archived") return missing;
+    const programs = load(id);
+    if (req.method === "GET" && parts.length === 2) return { status: 200, body: { version: 1, programs } };
+    if (!valid || parts.length !== 4 || !["POST", "DELETE"].includes(req.method ?? "")) return missing;
+    const index = programs.findIndex(item => matches(item, target));
+    if (req.method === "POST" && index < 0) {
+      if (programs.length >= 128) return { status: 409, body: { error: "WORKSPACE_FULL" } };
+      programs.push(target);
+      save(id, programs);
+    } else if (req.method === "DELETE" && index >= 0) {
+      programs.splice(index, 1);
+      save(id, programs);
+    }
+    return { status: 200, body: { version: 1, programs } };
+  } catch { return { status: 409, body: { error: "WORKSPACE_UNAVAILABLE" } }; }
+}

@@ -9,6 +9,7 @@ import type { RouteResult } from "../routes.js";
 import type { HardwareHost } from "./host.js";
 import { StationLedger } from "./ledger.js";
 import { operations } from "./operations.js";
+import { workspaceRoute } from "./workspaces.js";
 
 function identify(home: string) {
   const data: unknown = JSON.parse(readFileSync(join(home, "program.json"), "utf8"));
@@ -37,6 +38,7 @@ export class HardwareAdmin {
   async route(req: IncomingMessage, route: string): Promise<RouteResult> {
     const { origin, host, authorization } = req.headers;
     if (route === "/hardware/status" && req.method === "GET") return this.hardware.status(host, origin);
+    if (!this.home && /^\/hardware\/(workspaces|related)\//.test(route)) return workspaceRoute(req, route);
     const auth = Buffer.from(authorization ?? "");
     if (!this.token || !this.home || !this.ledger || origin !== undefined
       || host !== "127.0.0.1:" + req.socket.localPort

@@ -139,3 +139,17 @@ HTTP 200 操作回执包含原五个字段，以及 nodeId、memberId、state、
 ## 兼容性与变更记录
 
 2026-12-15 新增本机状态与标准流握手，随后兼容追加资源绑定与占用动作。未配置硬件进程时既有 Server 功能继续可用。回归见[跨栈测试](../../tests/README.md)。
+
+## 任务和程序的关联
+
+HW-08 引入实验性本机 JSON 接口，由普通任务 Server 提供。设备站拒绝访问。开发和科研任务可在程序成员详情建立关联。关联仅保存定位信息，不能作为硬件委托、在线证明或操作依据。桌面端使用当前可见任务与可见程序的交集，任务标题只从已有任务快照读取。
+
+| 方法与路径 | 参数及权限 | 成功响应与副作用 |
+| --- | --- | --- |
+| GET `/api/hardware/workspaces/{taskId}` | 本机未归档任务，标识为 1–128 个字母、数字、短横线或下划线 | 200，返回 version 为 1、programs 为宿主与成员对象数组。旧任务返回空列表，不写磁盘 |
+| POST 或 DELETE `/api/hardware/workspaces/{taskId}/{nodeId}/{memberId}` | 两个小写 UUID，Content-Type 为 application/json，无需请求体 | 200，按宿主和成员组合添加或解除，幂等。返回完整关联列表，不修改团队和任务执行状态 |
+| GET `/api/hardware/related/{nodeId}/{memberId}` | 同上，按完整实例身份查询 | 200，taskIds 为本机未归档关联任务 ID 数组。有记录不可读时附 incomplete 为 true。无写入 |
+
+关联项只有 nodeId 和 memberId 字符串。每个任务最多 128 项，存于对应任务目录下的 `embedded/programs.json`，原子替换。删除关联保留历史证据。使用 `?task=<任务>&view=embedded&node=<宿主>&program=<成员>` 定位时，两项身份必须同时匹配，不按名称替换。
+
+错误体为 error 字符串。403 LOCAL_ONLY 表示来源、宿主或写入类型不符，设备站返回 403 STATION_AUTH_REQUIRED。404 WORKSPACE_NOT_FOUND 表示目标不存在、已归档或路径不合法。409 WORKSPACE_FULL 表示容量已满，409 WORKSPACE_UNAVAILABLE 表示存储不可用、记录损坏或版本未知。保留未知版本文件，禁止旧客户端覆盖。

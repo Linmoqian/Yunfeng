@@ -1,5 +1,5 @@
 /* 三栏与会话标签组装；已打开会话保持挂载，切换不打断流或清空草稿。
- * Created on 2026-10-17
+ * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -15,6 +15,7 @@ import { WorkspaceTabs } from "./WorkspaceTabs";
 import { WorkspaceWorkbench } from "./WorkspaceWorkbench";
 import { WorkspaceUtility } from "./WorkspaceUtility";
 import { TeamChat } from "./TeamChat";
+import { ProgramNavigation } from "../embedded/ProgramTasks";
 import { TeamContacts } from "./TeamContacts";
 import { TeamWorkbench } from "./TeamWorkbench";
 import { WorkspaceSettings, type WorkspaceSettingsProps } from "./WorkspaceSettings";
@@ -112,6 +113,10 @@ export function WorkspaceView(props: WorkspaceViewProps) {
       onTaskCreated={(created, text) => { tabs.replace(tab.id, { id: `task-${created.id}`, title: created.title, kind: "task", entityId: created.id }); props.onTaskCreated(created, text); }} />;
   }
   return <WorkspaceLoadingProvider><PaperWritingContext.Provider value={paper}>
+    <ProgramNavigation tasks={props.tasks} current={props.currentTaskId} members={team.participants} onOpen={id => {
+      const task = props.tasks.find(item => item.id === id && item.status !== "archived");
+      if (task) openTask(taskToSummary(task));
+    }}>
     <WorkspaceShell team={teamOpen}
       toolPanels={!teamOpen && tabs.active === "tool-writing" ? { leftTitle: "参考文献与章节", rightTitle: "图文素材", left: <PaperNavigation onBack={() => { tabs.setActive("home"); props.onClear(); }} />, right: <PaperMaterials /> } : undefined}
       navigation={<><div className={shell.dockStage} hidden={teamOpen}><WorkspaceNavigation loading={props.navigationLoading && !props.tasks.length && !props.sessions.length} error={props.navigationError} onRetry={props.onReconnect} tasks={props.summaries} activeId={props.currentTaskId ?? props.currentSessionId ?? undefined}
@@ -128,6 +133,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
         {tabs.active === "home" && <OverviewPane hasAny={props.tasks.length > 0} onNewTask={startNew} />}
       </div>
     </WorkspaceShell>
+    </ProgramNavigation>
     <WorkspaceSettings {...props.settings} />
   </PaperWritingContext.Provider></WorkspaceLoadingProvider>;
 }

@@ -1,8 +1,9 @@
 /* 铭牌详情复用身份资料；直属关系显式保存并保留失败草稿。
- * Created on 2026-10-17
+ * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
 import { Button, Select } from "antd";
+import { ProgramTasks } from "../embedded/ProgramTasks";
 import { Check, Pencil, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { TeamWorkspace } from "../hooks/useTeamWorkspace";
@@ -48,6 +49,7 @@ export function TeamMemberDetails({ member, state, edit, close }: { member: Memb
   return <div ref={panel} tabIndex={-1} role="dialog" aria-label={`成员详情：${p.name}`} className={styles.info} onKeyDown={(event) => { if (event.key === "Escape" && !event.defaultPrevented) { event.stopPropagation(); close(); } }}>
     <div className={styles.detailHeading}><strong>{p.name}</strong>{local && <Button type="text" size="small" aria-label={`编辑成员：${p.name}`} title="编辑资料" disabled={state.busy || !state.available} icon={<Pencil size={12} />} onClick={edit} />}<Button type="text" size="small" aria-label="关闭成员详情" title="关闭" icon={<X size={12} />} onClick={close} /></div>
     {p.summary && <p>{p.summary}</p>}
+    {p.kind === "program" && <ProgramTasks key={member.nodeId + member.id} member={member} />}
     <div className={styles.chips}><Capsule>{kindLabels[p.kind]}</Capsule><Capsule>{accessLabels[p.access]}</Capsule><MemberStatus enabled={p.enabled} presence={state.presence?.find((item) => item.memberId === member.id)} /></div>
     {p.assistant && <><dl><dt>模型</dt><dd>{p.assistant.model || "未登记"}</dd><dt>提供方</dt><dd>{p.assistant.provider || "未登记"}</dd></dl><div className={styles.chips}>{p.assistant.skills.map((skill) => <Capsule key={skill}>{skill}</Capsule>)}</div></>}
     {p.robot && <><dl><dt>设备</dt><dd>{robotLabels[p.robot.kind]}{p.robot.model ? ` · ${p.robot.model}` : ""}</dd><dt>控制授权</dt><dd>{p.robotControl ? "已允许" : "未授予"}</dd></dl><div className={styles.chips}>{p.robot.capabilities.map((capability) => <Capsule key={capability}>{capability}</Capsule>)}</div></>}

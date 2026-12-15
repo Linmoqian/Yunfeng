@@ -23,3 +23,14 @@
 .empty strong { font-size: 15px; }
 .empty p { max-width: 20em; }
 @container (max-width: 290px) { .tabs svg { display: none; } }
+
+.links { display: grid; gap: 6px; border-top: 1px solid var(--yf-border-divider); padding: 12px; font-size: 13px; max-height: 48vh; overflow-y: auto; scrollbar-width: none; }
+.links button { background: var(--yf-bg-secondary); color: var(--yf-text-primary); border: 0;
+  text-align: left; border-radius: var(--yf-radius-sm); cursor: pointer; padding: 6px 8px; font: inherit; overflow-wrap: anywhere; }
+.links button:hover, .links button[aria-pressed=true] { color: var(--yf-brand-primary); box-shadow: inset 0 0 0 1px currentColor; }
+.links p { color: var(--yf-text-secondary); line-height: 1.65; margin: 0; }
+.links button:disabled { opacity: .5; cursor: default; }
+
+.notice { position: fixed; z-index: 5; bottom: 20px; left: 50%; transform: translateX(-50%);
+  padding: 10px 16px; border-radius: var(--yf-radius-md); background: var(--yf-bg-surface);
+  color: var(--yf-text-primary); border: 1px solid var(--yf-border-divider); box-shadow: var(--yf-shadow-sm); }

@@ -47,6 +47,9 @@ function preserveTaskView(previous: URLSearchParams, params: URLSearchParams) {
   const view = previous.get("view");
   if (!params.has("task") || previous.get("task") !== params.get("task")) return;
   if (view === "bio" || view === "embedded") params.set("view", view);
+  if (view === "embedded") {
+    for (const field of ["node", "program"]) if (previous.has(field)) params.set(field, previous.get(field)!);
+  }
 }
 
 export function WorkbenchPage() {

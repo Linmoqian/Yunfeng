@@ -8,6 +8,7 @@ import { CircuitBoard } from "lucide-react";
 import styles from "./Embedded.module.css";
 import { Columns, useColumns } from "./Columns";
 import { Devices, Instruments } from "./Instruments";
+import { ProgramTree } from "./ProgramTree";
 
 type Props = { taskId?: string; research: boolean; onGoal: (text: string) => void; children: ReactNode };
 
@@ -29,7 +30,7 @@ export function TaskSurface({ taskId, research, onGoal, children }: Props) {
     const url = new URL(window.location.href);
     if (url.searchParams.get("task") === taskId) {
       if (next) url.searchParams.set("view", "embedded");
-      else url.searchParams.delete("view");
+      else for (const field of ["view", "node", "program"]) url.searchParams.delete(field);
       window.history.replaceState(window.history.state, "", url);
     }
     setSelected(next && taskId ? taskId : null);
@@ -44,6 +45,7 @@ export function TaskSurface({ taskId, research, onGoal, children }: Props) {
       {open && <Columns layout={layout} close={() => change(false)} />}
       {open && <section className={styles.devices} hidden={!layout.visible("devices")} aria-label="程序与设备">
         <Devices key={taskId} />
+        {taskId && <ProgramTree key={"program-" + taskId} taskId={taskId} />}
       </section>}
       {open && <section className={styles.content} hidden={!layout.visible("content")} aria-label="通道与操作">
         <Instruments key={taskId} />

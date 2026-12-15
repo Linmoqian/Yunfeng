@@ -1,0 +1,95 @@
+/* 从程序详情打开明确的任务和程序实例。
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
+import { afterEach, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { TaskSurface } from "../src/features/workbench/embedded/TaskSurface";
+import { ProgramTasks, ProgramNavigation } from "../src/features/workbench/embedded/ProgramTasks";
+import type { MemberCard } from "../src/features/workbench/services/collaborationService";
+
+const member: MemberCard = {
+  nodeId: "11111111-1111-4111-8111-111111111111", id: "33333333-3333-4333-8333-333333333333",
+  profile: { name: "开发站", kind: "program", enabled: true, access: "observer",
+    summary: "", robotControl: false, robot: null, assistant: null },
+};
+const second = { ...member, nodeId: "22222222-2222-4222-8222-222222222222" };
+const tasks = [{ id: "dev", title: "诊断启动", status: "completed" as const }];
+const team = [member, second];
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
+});
+
+it("程序详情仅列当前可见的关联任务，跳转时保留宿主和实例", async () => {
+  const user = userEvent.setup();
+  const open = vi.fn();
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url !== "/api/hardware/related/" + second.nodeId + "/" + second.id) throw Error("unexpected");
+    return Response.json({ taskIds: ["dev", "hidden"], incomplete: true });
+  });
+  render(<ProgramNavigation tasks={tasks} members={team} current="dev" onOpen={open}>
+    <ProgramTasks member={second} />
+  </ProgramNavigation>);
+  const link = await screen.findByRole("button", { name: "诊断启动" });
+  expect(screen.queryByText("hidden")).toBeNull();
+  expect(screen.getByText("部分关联记录无法读取")).toBeTruthy();
+  await user.click(link);
+  expect(open).toHaveBeenCalledWith("dev");
+  const params = new URLSearchParams(window.location.search);
+  expect(params.get("view")).toBe("embedded");
+  expect(params.get("task")).toBe("dev");
+  expect(params.get("node")).toBe(second.nodeId);
+  expect(params.get("program")).toBe(second.id);
+});
+
+it("用户可把当前任务关联到程序，再解除关联，不调用任何设备动作", async () => {
+  const user = userEvent.setup();
+  const path = "/api/hardware/workspaces/dev/" + member.nodeId + "/" + member.id;
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, options: RequestInit) => {
+    if (url.startsWith("/api/hardware/related/")) return Response.json({ taskIds: [] });
+    if (url !== path) throw Error("unexpected");
+    calls.push(options.method!);
+    return Response.json({ version: 1, programs: options.method === "POST" ? [{nodeId:member.nodeId,memberId:member.id}] : [] });
+  });
+  render(<ProgramNavigation tasks={tasks} members={team} current="dev" onOpen={vi.fn()}>
+    <ProgramTasks member={member} />
+  </ProgramNavigation>);
+  await user.click(await screen.findByRole("button", { name: "关联当前任务「诊断启动」" }));
+  expect(await screen.findByRole("button", { name: "诊断启动" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "解除当前任务关联" }));
+  expect(await screen.findByText("暂无可见的关联任务")).toBeTruthy();
+  expect(calls).toEqual(["POST","DELETE"]);
+});
+
+it("两个同名程序只定位指定宿主，关联撤销后不切换到另一个同名程序", async () => {
+  window.history.replaceState(null, "", "/?task=dev&view=embedded&node=" + second.nodeId + "&program=" + second.id);
+  let programs = team.map(item => ({ nodeId: item.nodeId, memberId: item.id }));
+  vi.stubGlobal("fetch", async (url: string) => url === "/api/hardware/workspaces/dev"
+    ? Response.json({ version: 1, programs }) : Response.json({}, { status: 503 }));
+  render(<ProgramNavigation tasks={tasks} members={team} current="dev" onOpen={vi.fn()}>
+    <TaskSurface taskId="dev" research={false} onGoal={() => {}}>原对话</TaskSurface>
+  </ProgramNavigation>);
+  const a = await screen.findByRole("button", { name: "开发站 · 11111111" });
+  const b = screen.getByRole("button", { name: "开发站 · 22222222" });
+  expect(a.getAttribute("aria-pressed")).toBe("false");
+  expect(b.getAttribute("aria-pressed")).toBe("true");
+  programs = programs.slice(0,1);
+  window.dispatchEvent(new Event("yunfeng-program-links"));
+  expect(await screen.findByText("目标程序已失效或未关联，未切换设备。")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "开发站 · 11111111" }).getAttribute("aria-pressed")).toBe("false");
+});
+
+it("过期任务链接明确提示，不能自动转向其他任务", async () => {
+  window.history.replaceState(null, "", "/?task=missing&view=embedded&node=" + second.nodeId + "&program=" + second.id);
+  const open = vi.fn();
+  render(<ProgramNavigation tasks={tasks} members={team} current="missing" onOpen={open}>
+    <div>工作区</div>
+  </ProgramNavigation>);
+  expect(await screen.findByRole("alert")).toHaveProperty("textContent", "目标任务不可用，请核对任务链接或访问权限。");
+  expect(open).not.toHaveBeenCalled();
+});
