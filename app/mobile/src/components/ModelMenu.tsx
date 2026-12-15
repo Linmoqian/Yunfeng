@@ -1,3 +1,7 @@
+/* 在输入区向上展开当前电脑可用模型
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Cpu } from "lucide-react";
 import type { ModelOption } from "@/lib/types";
@@ -6,7 +10,7 @@ interface ModelMenuProps {
   options: ModelOption[];
   currentModel: ModelOption | null;
   disabled: boolean;
-  onSelect: (provider: string, modelId: string) => Promise<void>;
+  onSelect: (provider: string, modelId: string) => Promise<void> | void;
 }
 
 export function ModelMenu({ options, currentModel, disabled, onSelect }: ModelMenuProps) {
@@ -23,10 +27,16 @@ export function ModelMenu({ options, currentModel, disabled, onSelect }: ModelMe
   }, [open]);
 
   return (
-    <div ref={ref} style={{ position: "relative" }}>
+    <div ref={ref} style={{ position: "relative" }} onKeyDown={e => {
+      if (e.key === "Escape" && open) {
+        e.preventDefault();
+        setOpen(false);
+      }
+    }}>
       <button
         type="button"
         className="model-trigger"
+        aria-label="选择模型" aria-expanded={open}
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
       >

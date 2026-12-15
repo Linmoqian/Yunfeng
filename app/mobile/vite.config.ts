@@ -1,3 +1,7 @@
+/* 移动前端构建和组件测试入口
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
 import path from "path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -33,6 +37,6 @@ export default defineConfig(async () => ({
     },
   },
   test: {
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.{ts,tsx}"],
   },
 }));

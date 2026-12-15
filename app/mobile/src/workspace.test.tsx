@@ -1,0 +1,175 @@
+/* 移动端首屏、任务、工具与数据边界验收
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
+// @vitest-environment jsdom
+import { afterEach, expect, it, vi } from "vitest";
+import { render, screen, cleanup, waitFor, renderHook, act } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { DemoComputer } from "./demo/computers";
+import { useTask } from "./hooks/useTask";
+import { useTasks } from "./hooks/useTasks";
+import { GatewayClient, saveGatewaySettings } from "./lib/gateway";
+import type { SessionMessage, TaskStreamEvent } from "./lib/types";
+import App from "./App";
+// 预加载按需分包，隔离首次编译 Markdown 模块对交互断言计时的影响。
+import "./components/ChatPanel";
+
+HTMLElement.prototype.scrollTo = vi.fn();
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+it("首屏明确选择演示后，审批和新建联动，不访问网络", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const user = userEvent.setup();
+  render(<App />);
+  expect(screen.queryByText("演示数据")).toBeNull();
+  await user.click(screen.getByText("体验演示"));
+  await user.click(await screen.findByText("调整移动端布局"));
+  await user.click(await screen.findByText("同意"));
+  await screen.findByText("已确认，布局调整完成。");
+  await user.click(screen.getByTitle("返回"));
+  await user.click(screen.getByTitle("新建任务"));
+  await user.type(screen.getByRole("textbox"), "整理会议记录");
+  await user.click(screen.getByTitle("发送"));
+  await screen.findByText(/已收到你的任务/);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("两台演示电脑分别保留终端记录，可逐级预览和返回", async () => {
+  const user = userEvent.setup();
+  const network = vi.fn();
+  vi.stubGlobal("fetch", network);
+  render(<App />);
+  await user.click(screen.getByText("体验演示"));
+  await user.click(screen.getByText("文件"));
+  await user.click(screen.getByText("docs"));
+  await user.click(screen.getByText("guide.md"));
+  expect(screen.getByText(/在项目列表中打开任务/)).toBeTruthy();
+  for (let i = 0; i < 3; i++) await user.click(screen.getByTitle("返回"));
+  await user.click(screen.getByText("终端"));
+  await user.type(screen.getByLabelText("命令"), "ls{Enter}");
+  expect(screen.getByText(/README.md/)).toBeTruthy();
+  await user.click(screen.getByText("终端 2"));
+  expect(screen.queryByText(/README.md/)).toBeNull();
+  await user.click(screen.getByTitle("返回"));
+  await user.click(screen.getByTitle("选择电脑"));
+  await user.click(screen.getByText("设计工作站"));
+  await screen.findByText("制作封面");
+  expect(screen.queryByText("调整移动端布局")).toBeNull();
+  await user.click(screen.getByText("终端"));
+  expect(screen.queryByText(/README.md/)).toBeNull();
+  expect(network).not.toHaveBeenCalled();
+});
+
+it("搜索后从看板返回原视图，草稿按任务隔离", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(screen.getByText("体验演示"));
+  await user.click(screen.getByTitle("搜索"));
+  const query = screen.getByLabelText("搜索任务");
+  await user.type(query, "移动端");
+  await screen.findByText("调整移动端布局");
+  await waitFor(() => expect(screen.queryByText("检查任务事件流")).toBeNull());
+  await user.click(screen.getByText("看板"));
+  await user.click(screen.getByText("调整移动端布局", { selector: ".board-card-title" }));
+  await user.type(await screen.findByLabelText("消息"), "草稿 A");
+  await user.click(screen.getByTitle("返回"));
+  expect(screen.getByText("看板").getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByDisplayValue("移动端")).toBeTruthy();
+  await user.click(screen.getByText("项目列表"));
+  await user.click(screen.getByTitle("关闭搜索"));
+  await user.click(await screen.findByText("补充接入说明"));
+  expect(screen.queryByDisplayValue("草稿 A")).toBeNull();
+  await user.click(screen.getByTitle("返回"));
+  await user.click(screen.getByText("调整移动端布局"));
+  expect(screen.getByDisplayValue("草稿 A")).toBeTruthy();
+});
+
+it("已配置电脑只在明确选择后切到演示，结束真实订阅并保留配置", async () => {
+  const user = userEvent.setup();
+  saveGatewaySettings({ baseUrl: "https://example.test", token: "fixture" });
+  const stop = vi.fn();
+  vi.spyOn(GatewayClient.prototype, "subscribeTaskSummary").mockReturnValue(stop);
+  const fetch = vi.fn().mockImplementation(async () => Response.json({ ok: true, tasks: [], total: 0 }));
+  vi.stubGlobal("fetch", fetch);
+  render(<App />);
+  await user.click(screen.getByText("终端"));
+  expect(screen.getByText("切换到演示电脑")).toBeTruthy();
+  expect(screen.queryByLabelText("命令")).toBeNull();
+  await user.click(screen.getByTitle("关闭"));
+  expect(stop).not.toHaveBeenCalled();
+  await user.click(screen.getByText("终端"));
+  await user.click(screen.getByText("办公电脑"));
+  await screen.findByLabelText("命令");
+  expect(stop).toHaveBeenCalledTimes(1);
+  fetch.mockClear();
+  await user.type(screen.getByLabelText("命令"), "pwd{Enter}");
+  expect(fetch).not.toHaveBeenCalled();
+  expect(localStorage.getItem("yf-gateway-token")).toBe("fixture");
+});
+
+it("快速 A → B → A 切换时丢弃迟到的对话和事件", async () => {
+  const pc = new DemoComputer("office");
+  const [a, b] = (await pc.loadTasks()).tasks;
+  let complete!: (value: SessionMessage[]) => void;
+  const deferred = new Promise<SessionMessage[]>(resolve => { complete = resolve; });
+  vi.spyOn(pc, "loadTaskConversation").mockReturnValueOnce(deferred);
+  const listeners: ((event: TaskStreamEvent) => void)[] = [];
+  vi.spyOn(pc, "subscribeTaskEvents").mockImplementation((_id, callback) => {
+    listeners.push(callback);
+    return () => {};
+  });
+  const { result } = renderHook(() => useTask(pc));
+  await act(async () => {
+    const stale = result.current.openTask(a);
+    await result.current.openTask(b);
+    await result.current.openTask(a);
+    complete([{ role: "user", content: "旧对话" }]);
+    await stale;
+    listeners[0]({ type: "run_failed" });
+  });
+  expect(listeners).toHaveLength(2);
+  expect(result.current.task?.id).toBe(a.id);
+  expect(result.current.messages[0].content).toBe(a.title);
+  expect(result.current.error).toBeNull();
+});
+
+it("分页可加载第一百条之后的任务，搜索不限首屏", async () => {
+  const pc = new DemoComputer("studio");
+  for (let i = 0; i < 105; i++) await pc.createTask("记录" + i);
+  const { result, rerender } = renderHook(q => useTasks(pc, q), { initialProps: "" });
+  await waitFor(() => expect(result.current.tasks).toHaveLength(100));
+  await act(async () => result.current.loadMore());
+  await waitFor(() => expect(result.current.tasks).toHaveLength(109));
+  rerender("制作封面");
+  await waitFor(() => expect(result.current.tasks).toHaveLength(1));
+  expect(result.current.tasks[0].title).toBe("制作封面");
+});
+
+it("项目新建等待首次发送，失败保留草稿，重试沿用项目及选择的模型", async () => {
+  const user = userEvent.setup();
+  const create = vi.spyOn(DemoComputer.prototype, "createTask").mockRejectedValueOnce(new Error("创建失败"));
+  render(<App />);
+  await user.click(screen.getByText("体验演示"));
+  await user.click(await screen.findByTitle("在 实验记录 新建任务"));
+  expect(screen.getByDisplayValue("/Projects/实验记录")).toBeTruthy();
+  await user.click(screen.getByLabelText("选择模型"));
+  await user.click(screen.getByText("快速模型"));
+  await user.type(screen.getByLabelText("消息"), "汇总表格");
+  expect(create).not.toHaveBeenCalled();
+  await user.click(screen.getByTitle("发送"));
+  await screen.findByText("创建失败");
+  expect(screen.getByDisplayValue("汇总表格")).toBeTruthy();
+  await user.click(screen.getByTitle("发送"));
+  expect(create).toHaveBeenLastCalledWith("汇总表格", {
+    cwd: "/Projects/实验记录", model: { provider: "demo", modelId: "fast" },
+  });
+  await screen.findByText(/已收到你的任务/);
+});

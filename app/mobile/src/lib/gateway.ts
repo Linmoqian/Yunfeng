@@ -1,3 +1,7 @@
+/* 移动端任务与模型请求、事件流和工作区数据接口
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
 // 网关 API 客户端：移动端只通过 yunfeng-gateway 访问电脑侧 Agent。
 // REST 使用 Bearer token；SSE 因 EventSource 无法设置请求头，token 走 query。
 
@@ -9,8 +13,23 @@ import type {
   TaskIntervention,
   TaskListResponse,
   TaskState,
+  TaskModelRef,
   TaskStreamEvent,
 } from "./types";
+
+export interface NewTaskOptions { cwd?: string; model?: TaskModelRef }
+export interface TaskQuery {
+  q?: string;
+  cursor?: string;
+  status?: string;
+  archived?: "true" | "false";
+  limit?: number;
+}
+
+export type WorkspaceClient = Pick<GatewayClient,
+  "loadTasks" | "createTask" | "renameTask" | "loadTaskConversation" | "sendTaskCommand" |
+  "loadTaskInterventions" | "resolveIntervention" | "loadModels" | "subscribeTaskEvents" | "subscribeTaskSummary"
+>;
 
 export interface GatewaySettings {
   baseUrl: string;
@@ -81,21 +100,22 @@ export class GatewayClient {
     });
   }
 
-  loadTasks(query: { q?: string; status?: string; archived?: "true" | "false"; limit?: number } = {}): Promise<TaskListResponse> {
+  loadTasks(query: TaskQuery = {}): Promise<TaskListResponse> {
     const params = new URLSearchParams();
     if (query.q) params.set("q", query.q);
     if (query.status) params.set("status", query.status);
     if (query.archived) params.set("archived", query.archived);
+    if (query.cursor) params.set("cursor", query.cursor);
     if (query.limit) params.set("limit", String(query.limit));
     const qs = params.toString();
     return this.request<TaskListResponse>(`/api/tasks${qs ? `?${qs}` : ""}`);
   }
 
   /** 创建任务；未给消息时创建空白对话，首条消息可随后发送。 */
-  createTask(message = ""): Promise<{ task: TaskState; sessionId: string }> {
+  createTask(message = "", options: NewTaskOptions = {}): Promise<{ task: TaskState; sessionId: string }> {
     return this.request<{ task: TaskState; sessionId: string }>("/api/tasks", {
       method: "POST",
-      body: JSON.stringify(message ? { message } : {}),
+      body: JSON.stringify({ ...options, message: message || undefined }),
     });
   }
 

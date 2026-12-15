@@ -1,36 +1,25 @@
+/* 根据可用宽度在单页导航与主从分栏之间切换
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
 import type { ReactNode } from "react";
-import { ActivityBar, type SidebarView } from "./ActivityBar";
+import { motion } from "motion/react";
+import { MapleMark } from "./MapleMark";
 
-interface AppShellProps {
-  activeView: SidebarView;
-  onActiveViewChange: (v: SidebarView) => void;
-  onOpenSettings: () => void;
-  sidebarOpen: boolean;
-  onSidebarClose: () => void;
-  sidebar: ReactNode;
+interface Props {
+  board: boolean;
+  home: ReactNode;
+  page: string;
   children: ReactNode;
 }
 
-/** 应用骨架：活动栏 + 侧栏槽 + 主区槽。 */
-export function AppShell({
-  activeView,
-  onActiveViewChange,
-  onOpenSettings,
-  sidebarOpen,
-  onSidebarClose,
-  sidebar,
-  children,
-}: AppShellProps) {
-  return (
-    <div className={`app-shell${sidebarOpen ? " sidebar-open" : ""}`}>
-      <ActivityBar
-        active={activeView}
-        onChange={onActiveViewChange}
-        onOpenSettings={onOpenSettings}
-      />
-      <aside className="sidebar">{sidebar}</aside>
-      {sidebarOpen && <button type="button" className="sidebar-backdrop" aria-label="关闭任务列表" onClick={onSidebarClose} />}
-      <main className="main-content">{children}</main>
-    </div>
-  );
+export function AppShell({ home, board, page, children }: Props) {
+  return <div className={"app-shell workspace" + (board ? " showing-board" : "") + (page ? " showing-detail" : "")}>
+    {home}
+    <motion.main className="main-content" key={page}
+      initial={{ opacity: 0, x: 6 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.16 }}>
+      {children || <div className="empty-state"><MapleMark size={44} /><h2>选择或新建任务</h2>
+        <p>从左侧项目中打开对话。</p></div>}
+    </motion.main>
+  </div>;
 }

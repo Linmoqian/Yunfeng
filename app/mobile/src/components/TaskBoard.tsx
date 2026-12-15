@@ -1,36 +1,24 @@
-import { ChevronLeft, MoreHorizontal, Plus } from "lucide-react";
+/* 按任务状态横向排列五列看板
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
+import { MoreHorizontal } from "lucide-react";
 import type { TaskState } from "@/lib/types";
 import { BOARD_COLUMNS, groupTasksByStatus } from "@/lib/taskLabels";
 import { TaskStatusCapsule } from "./TaskStatusCapsule";
 
 interface TaskBoardProps {
   tasks: TaskState[];
-  loading: boolean;
-  onBack: () => void;
-  onNewTask: () => void;
   onPick: (task: TaskState) => void;
   onMore: (task: TaskState) => void;
 }
 
 /** 任务看板：按状态分列、横向滚动吸附；点击卡片回到对话，更多按钮打开操作单。 */
-export function TaskBoard({ tasks, loading, onBack, onNewTask, onPick, onMore }: TaskBoardProps) {
+export function TaskBoard({ tasks, onPick, onMore }: TaskBoardProps) {
   const groups = groupTasksByStatus(tasks);
 
   return (
     <div className="task-board">
-      <div className="task-board-header" data-tauri-drag-region>
-        <button type="button" className="icon-button" title="返回对话" onClick={onBack}>
-          <ChevronLeft size={17} />
-        </button>
-        <div className="task-board-title">
-          <strong>任务看板</strong>
-          <span>{loading ? "加载中…" : `${tasks.length} 个任务`}</span>
-        </div>
-        <button type="button" className="icon-button" title="新建任务" onClick={onNewTask}>
-          <Plus size={16} />
-        </button>
-      </div>
-
       <div className="task-board-scroll">
         {BOARD_COLUMNS.map((column) => {
           const columnTasks = groups.get(column.status) ?? [];

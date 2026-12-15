@@ -1,3 +1,7 @@
+/* 仅在真实电脑模式下检测网关连接
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
 // 网关连接管理：设置持久化在本地，应用启动时直接读取，不再在设备内启动任何后端进程。
 // 在线状态由周期健康探测 + 系统 online/offline + 页面可见性变化共同维护，
 // 供全局断线横幅与自动重连使用。
@@ -15,6 +19,7 @@ import {
 const HEALTH_POLL_MS = 15_000;
 
 export interface UseGatewayResult {
+  connectionId: number;
   settings: GatewaySettings;
   configured: boolean;
   client: GatewayClient | null;
@@ -27,7 +32,8 @@ export interface UseGatewayResult {
   checkOnline: () => Promise<void>;
 }
 
-export function useGateway(): UseGatewayResult {
+export function useGateway(enabled = true): UseGatewayResult {
+  const [connectionId, changeConnection] = useState(0);
   const [settings, setSettings] = useState<GatewaySettings>(() => loadGatewaySettings());
   const [online, setOnline] = useState<boolean | null>(null);
   const [testing, setTesting] = useState(false);
@@ -50,7 +56,7 @@ export function useGateway(): UseGatewayResult {
     checking.current = true;
     try {
       const health = await new GatewayClient(current.baseUrl, current.token).checkHealth();
-      setOnline(health.ok);
+      setOnline(health.ok && health.upstream?.reachable !== false);
     } catch {
       setOnline(false);
     } finally {
@@ -60,6 +66,8 @@ export function useGateway(): UseGatewayResult {
 
   const save = useCallback((next: GatewaySettings) => {
     saveGatewaySettings(next);
+    changeConnection(n => n + 1);
+    setOnline(null);
     setSettings({ ...next, baseUrl: next.baseUrl.trim().replace(/\/+$/, ""), token: next.token.trim() });
   }, []);
 
@@ -73,9 +81,9 @@ export function useGateway(): UseGatewayResult {
     try {
       const health = await new GatewayClient(target.baseUrl, target.token).checkHealth();
       if (target.baseUrl === settings.baseUrl && target.token === settings.token) {
-        setOnline(health.ok);
+        setOnline(health.ok && health.upstream?.reachable !== false);
       }
-      return health.ok;
+      return health.ok && health.upstream?.reachable !== false;
     } catch (e) {
       setTestError(e instanceof Error ? e.message : String(e));
       return false;
@@ -86,7 +94,7 @@ export function useGateway(): UseGatewayResult {
 
   // 周期探测 + 网络/可见性事件立即探测。
   useEffect(() => {
-    if (!configured) return undefined;
+    if (!configured || !enabled) return undefined;
     void checkOnline();
     const timer = window.setInterval(() => void checkOnline(), HEALTH_POLL_MS);
     const onWindowOnline = () => void checkOnline();
@@ -103,7 +111,7 @@ export function useGateway(): UseGatewayResult {
       window.removeEventListener("offline", onWindowOffline);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [configured, checkOnline]);
+  }, [configured, enabled, checkOnline]);
 
-  return { settings, configured, client, online, testing, testError, save, testConnection, checkOnline };
+  return { connectionId, settings, configured, client, online, testing, testError, save, testConnection, checkOnline };
 }

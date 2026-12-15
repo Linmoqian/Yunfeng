@@ -1,7 +1,13 @@
+/* 全屏任务时间线、底部审批和带独立草稿的输入区
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
 import { useEffect, useRef } from "react";
-import { Menu, MoreHorizontal, RotateCcw, Wrench } from "lucide-react";
+import { motion } from "motion/react";
+import { ChevronLeft, MoreHorizontal, RotateCcw, Wrench } from "lucide-react";
 import type { UseTaskResult } from "@/hooks/useTask";
 import type { UseModelsResult } from "@/hooks/useModels";
+import { statusLabel } from "@/lib/taskLabels";
 import { MapleMark } from "./MapleMark";
 import { MessageRow } from "./MessageRow";
 import { Composer } from "./Composer";
@@ -13,6 +19,8 @@ interface ChatPanelProps {
   task: UseTaskResult;
   models: UseModelsResult;
   online: boolean | null;
+  draft: string;
+  onDraft: (text: string) => void;
   onOpenTasks: () => void;
   onOpenTaskActions: () => void;
 }
@@ -26,7 +34,7 @@ function statusText(task: UseTaskResult["task"]): string {
   if (task === null) return "未选择任务";
   if (task.status === "running") return task.currentAction || "运行中";
   if (task.status === "waiting_approval") return "等待审批";
-  return task.phase && task.phase !== "unknown" ? task.phase : "就绪";
+  return statusLabel(task);
 }
 
 function streamLabel(task: UseTaskResult, online: boolean | null): string {
@@ -36,44 +44,28 @@ function streamLabel(task: UseTaskResult, online: boolean | null): string {
   return "";
 }
 
-/** 主区：任务标题 + 工具/审批卡 + 对话流 + 输入条。 */
-export function ChatPanel({ task, models, online, onOpenTasks, onOpenTaskActions }: ChatPanelProps) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
-  }, [task.messages, task.streamingMessage]);
-
-  const currentModel = models.findModel(task.task?.model?.provider, task.task?.model?.modelId);
-  const allMessages = task.streamingMessage
-    ? [...task.messages, task.streamingMessage]
-    : task.messages;
+function ChatHeader({ task, online, onOpenTasks, onOpenTaskActions }:
+  Pick<ChatPanelProps, "task" | "online" | "onOpenTasks" | "onOpenTaskActions">) {
   const hasTask = task.task !== null;
-  const isBusy = task.isStreaming || task.runningTools.length > 0;
+  const isBusy = task.task?.status === "running" || task.isStreaming || task.runningTools.length > 0;
   const connecting = streamLabel(task, online);
 
   return (
     <>
       <div className="chat-header" data-tauri-drag-region>
         <div className="chat-header-inner">
-          <button type="button" className="chat-menu-button" title="任务列表" onClick={onOpenTasks}>
-            <Menu size={18} />
+          <button type="button" className="icon-button" title="返回" onClick={onOpenTasks}>
+            <ChevronLeft size={21} />
           </button>
           <div className="chat-title">
             <strong>{task.task?.title || (hasTask ? "当前任务" : "Yunfeng")}</strong>
             <span>
               {hasTask && <span className={`chat-status-dot${isBusy ? " is-busy" : ""}`} />}
               {isBusy
-                ? task.runningTools.map((t) => t.name).join(", ") || "思考中…"
-                : connecting || (currentModel ? currentModel.name : statusText(task.task))}
+                ? task.runningTools.map((t) => t.name).join(", ") || (task.task?.currentAction || "运行中")
+                : connecting || statusText(task.task)}
             </span>
           </div>
-          <ModelMenu
-            options={models.options}
-            currentModel={currentModel}
-            disabled={hasTask === false}
-            onSelect={task.setModel}
-          />
           <button
             type="button"
             className="icon-button chat-more-button"
@@ -108,27 +100,33 @@ export function ChatPanel({ task, models, online, onOpenTasks, onOpenTaskActions
           ))}
         </div>
       )}
+    </>
+  );
+}
 
-      {task.approvals.length > 0 && (
-        <div className="approval-stack">
-          {task.approvals.map((approval) => (
-            <ApprovalCard
-              key={approval.requestId}
-              approval={approval}
-              onResolve={(requestId, decision, value) =>
-                void task.resolveApproval(requestId, decision, value)
-              }
-            />
-          ))}
-        </div>
-      )}
+/** 主区：任务标题 + 工具/审批卡 + 对话流 + 输入条。 */
+export function ChatPanel({ task, models, online, draft, onDraft, onOpenTasks, onOpenTaskActions }: ChatPanelProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo?.({ top: scrollRef.current.scrollHeight });
+  }, [task.messages, task.streamingMessage]);
+
+  const currentModel = models.findModel(task.task?.model?.provider, task.task?.model?.modelId);
+  const allMessages = task.streamingMessage
+    ? [...task.messages, task.streamingMessage]
+    : task.messages;
+  const hasTask = task.task !== null;
+  return (
+    <>
+      <ChatHeader task={task} online={online} onOpenTasks={onOpenTasks} onOpenTaskActions={onOpenTaskActions} />
 
       <div ref={scrollRef} className="message-stream">
         {allMessages.length === 0 ? (
           <div className="empty-state">
             <MapleMark size={38} className="empty-maple" />
             <h2>Yunfeng 编码助手</h2>
-            <p>从任务列表选择任务，或直接向电脑中的 Agent 发送指令。</p>
+            <p>输入消息开始对话。</p>
             <div className="quick-prompts">
               {QUICK_PROMPTS.map((p) => (
                 <button
@@ -154,12 +152,34 @@ export function ChatPanel({ task, models, online, onOpenTasks, onOpenTaskActions
         )}
       </div>
 
+      {task.approvals.length > 0 && (
+        <motion.div className="approval-stack" initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }}>
+          {task.approvals.map((approval) => (
+            <ApprovalCard
+              key={approval.requestId}
+              approval={approval}
+              onResolve={(requestId, decision, value) =>
+                void task.resolveApproval(requestId, decision, value)
+              }
+            />
+          ))}
+        </motion.div>
+      )}
+
       <Composer
+        value={draft} onChange={onDraft}
         disabled={hasTask === false}
-        isStreaming={task.isStreaming}
-        onSend={task.sendPrompt}
+        isStreaming={task.isStreaming || task.task?.status === "running"}
+        onSend={async text => { onDraft(""); await task.sendPrompt(text); }}
         onAbort={task.abort}
-      />
+      >
+        <ModelMenu
+          options={models.options}
+          currentModel={currentModel}
+          disabled={!hasTask}
+          onSelect={task.setModel}
+        />
+      </Composer>
     </>
   );
 }

@@ -3,7 +3,7 @@
 移动端薄客户端：**只做 UI 与 API 调用，设备内不启动任何后端进程**。
 
 - Agent 任务 / 对话：HTTP/SSE 直连电脑侧 `yunfeng-gateway`（Bearer token；SSE 断线按 `Last-Event-ID` 自动补发）。
-- 远程屏幕：WebSocket 直连电脑侧 `yunfeng-mobile-backend`（配对码 → 设备 token）。
+- 远程屏幕：独立配对后通过移动后端管理 RustDesk，跳转外部客户端。
 - 推送通知：Tauri 运行时走系统通知插件，浏览器预览回退 Web Notification；任务完成 / 失败 / 待审批在页面隐藏时提醒。
 
 ## 运行
@@ -15,7 +15,7 @@ pnpm tauri dev  # Tauri 桌面壳（用于桌面形态验证与系统通知）
 pnpm build      # tsc + Vite 构建
 ```
 
-首次打开会引导配置网关地址与 token（取自电脑端启动日志 `YF_GATEWAY_READY <host> <port> <token> <upstream>`，或用桌面托盘「复制连接信息」）。
+未配置时可手动选择「体验演示」，或配置网关地址与 token（取自电脑端启动日志 `YF_GATEWAY_READY <host> <port> <token> <upstream>`，或用桌面托盘「复制连接信息」）。
 
 ## 结构
 
@@ -36,3 +36,9 @@ pnpm check:api  # 对真实网关做 API 联通检测（需网关已启动并配
 ```
 
 契约与设计见仓库根目录 `README.md`、`docs/api/gateway.md` 与 `docs/design/yunfeng-mobile-*.md`。
+
+## 手机与平板工作区
+
+手机先显示按目录分组的项目任务，打开任务进入全屏对话。宽度超过 760px 时左右分栏，看板独占工作区。搜索使用当前电脑的未归档任务和游标分页。新建时可选已有目录与模型，首次发送才提交。切换任务时保留草稿和返回位置。
+
+电脑入口可切换一台已配置电脑和两台内存演示电脑。真实电脑的文件和终端入口需要先明确切换至演示电脑。样例始终标明「演示数据」，可试用审批、任务看板、文件预览和预设命令回显，刷新清空，不接入真实文件、进程或通知。

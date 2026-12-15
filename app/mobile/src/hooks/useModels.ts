@@ -1,7 +1,11 @@
+/* 读取当前电脑可选模型
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
 // 模型目录：来自电脑侧网关 /api/models。移动端只读展示与选择，不保存模型配置。
 
 import { useCallback, useEffect, useState } from "react";
-import type { GatewayClient } from "../lib/gateway";
+import type { WorkspaceClient } from "../lib/gateway";
 import type { ModelOption, ModelsData } from "../lib/types";
 
 export interface UseModelsResult {
@@ -13,7 +17,7 @@ export interface UseModelsResult {
   findModel: (provider: string | undefined, modelId: string | undefined) => ModelOption | null;
 }
 
-export function useModels(client: GatewayClient | null): UseModelsResult {
+export function useModels(client: WorkspaceClient | null): UseModelsResult {
   const [models, setModels] = useState<ModelsData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
