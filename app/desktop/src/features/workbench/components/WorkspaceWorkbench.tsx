@@ -1,5 +1,5 @@
 /* LianAgent 的固定工作台标签与工具扩展中心，接入 Yunfeng 任务列表。
- * Created on 2026-12-15
+ * Created on 2026-12-16
  * @author: https://github.com/Linmoqian
  */
 import { Button, Checkbox, Dropdown, Modal, Tabs } from "antd";
@@ -38,7 +38,7 @@ export function WorkspaceWorkbench({ tasks, onOpen, onUtility, infoRef }: {
       } }}><button className={shell.iconButton} type="button" aria-label="添加或管理工具"><Plus size={16} /></button></Dropdown>
     </div>
     <div className={styles.rail} data-workbench-rail>{tabDefinitions.map((tab) => <button key={tab.id} className={shell.iconButton} type="button" title={tab.label} aria-label={`查看${tab.label}`} onClick={() => { setActive(tab.id); onUtility(tab.id === "task" ? "board" : tab.id === "terminal" ? "tool-terminal" : `workbench-${tab.id}`, tab.id === "task" ? "任务栏" : tab.label); }}><tab.icon size={17} /></button>)}</div>
-    <div ref={infoRef} hidden={active !== "task"} />
+    <div ref={infoRef} data-workbench-content hidden={active !== "task"} className={styles.taskSlot} />
     {shareError && <p role="alert" className={styles.hint}>{shareError}</p>}
     <div className={styles.terminalStage} data-workbench-content hidden={active !== "terminal"}>{active === "terminal" && <button className={shell.iconButton} type="button" aria-label="在中央打开终端" onClick={() => { onUtility("tool-terminal", "终端"); setActive("task"); }}><Maximize2 size={14} /></button>}{terminalOpened && <Suspense fallback={<p role="status">正在加载终端…</p>}><TerminalPanel visible={active === "terminal"} /></Suspense>}</div>
     <motion.div data-workbench-content key={active} initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={SESSION_ENTER}>

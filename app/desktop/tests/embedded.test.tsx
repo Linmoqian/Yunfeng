@@ -1,9 +1,9 @@
 /* 从任务入口检查工作台切换、深链接及原对话连续性。
- * Created on 2026-12-15
+ * Created on 2026-12-16
  * @author: https://github.com/Linmoqian
  */
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TaskSurface } from "../src/features/workbench/embedded/TaskSurface";
 
@@ -51,21 +51,31 @@ it("科研任务提供两个独立入口，键盘打开嵌入式视图，不把�
   expect(screen.queryByRole("button", { name: "嵌入式工作台" })).toBeNull();
 });
 
-it("三栏可独立切换，最后一个可见栏不能收起，重新展开保留原对话", async () => {
+it("两个专业入口和仪表均在右侧工作台，中央对话不被工具替换或折叠", async () => {
   const user = userEvent.setup();
-  window.history.replaceState(null, "", "/?task=dev");
-  render(surface("dev"));
-  await user.click(screen.getByRole("button", { name: "嵌入式工作台" }));
-  const original = screen.getByRole("textbox");
-  await user.click(screen.getByRole("button", { name: "程序与设备" }));
-  expect(screen.queryByRole("region", { name: "程序与设备" })).toBeNull();
-  await user.click(screen.getByRole("button", { name: "任务对话" }));
-  expect(screen.queryByRole("textbox")).toBeNull();
-  const center = screen.getByRole("button", { name: "通道与操作" });
-  await user.click(center);
-  expect(screen.getByRole("region", { name: "通道与操作" })).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "任务对话" }));
-  expect(screen.getByRole("textbox")).toBe(original);
+  const dock = document.createElement("aside");
+  document.body.append(dock);
+  try {
+    const task = (active: boolean) => <TaskSurface taskId="dev" research dock={active ? dock : null} onGoal={()=>undefined}>
+      <textarea aria-label="发送消息"/>
+    </TaskSurface>;
+    const {container,rerender} = render(task(true));
+    const side = within(dock);
+    const input = within(container).getByRole("textbox");
+    await user.type(input,"保留草稿");
+    expect(side.getByRole("button",{name:"生物工作台"})).toBeTruthy();
+    await user.click(side.getByRole("button",{name:"嵌入式工作台"}));
+    expect(side.getByRole("region",{name:"通道与操作"})).toBeTruthy();
+    expect(within(container).queryByRole("button")).toBeNull();
+    await user.click(side.getByRole("button",{name:"程序与设备"}));
+    expect(side.queryByRole("region",{name:"程序与设备"})).toBeNull();
+    await user.click(side.getByRole("button",{name:"通道与操作"}));
+    expect(side.getByRole("region",{name:"通道与操作"})).toBeTruthy();
+    expect(within(container).getByDisplayValue("保留草稿")).toBe(input);
+    rerender(task(false));
+    expect(dock.childElementCount).toBe(0);
+    expect(within(container).queryByRole("region",{name:"通道与操作"})).toBeNull();
+  } finally { dock.remove(); }
 });
 
 it("本机未配置时可以复查，服务握手通过仍须选择实际设备", async () => {

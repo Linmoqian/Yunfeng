@@ -1,5 +1,5 @@
 /* 任务右栏提供单次外发预览，回答只引用发问当时的证据。
- * Created on 2026-12-15
+ * Created on 2026-12-16
  * @author: https://github.com/Linmoqian
  */
 import { createContext, useContext, useEffect, useRef, useState } from "react";
@@ -15,7 +15,7 @@ type Result = Omit<Preview, "payload" | "ticket"> & {
 };
 
 export const DiagnosisSlot = createContext<{
-  slot: HTMLDivElement | null; reveal: (pane: "chat" | "content") => void;
+  slot: HTMLDivElement | null; reveal: () => void;
 } | null>(null);
 
 async function send(path: string, data: object) {
@@ -54,7 +54,7 @@ export function useDiagnosis(taskId: string, locate: (citation: Citation) => voi
   function start(item?: Target) {
     select(item);
     show(true);
-    layout?.reveal("chat");
+    layout?.reveal();
   }
   const panel = <section className={styles.diagnosis} aria-label="证据问答">
     <div className={styles.tools}>
@@ -77,7 +77,7 @@ export function useDiagnosis(taskId: string, locate: (citation: Citation) => voi
       </dl>
       <div className={styles.tools}><button type="button" onClick={() => {
         locate(c);
-        layout?.reveal("content");
+        layout?.reveal();
       }}>回看 {c.resource} 第 {c.from}–{c.to} 批</button></div>
     </article>)}
   </section>;

@@ -1,5 +1,5 @@
 // 会话聚焦编排，科研展示由独立 Runtime 卡片承载。
-// Created on 2026-12-15
+// Created on 2026-12-16
 // @author: https://github.com/Linmoqian
 import { TaskSurface } from "./embedded/TaskSurface";
 import { App } from "antd";
@@ -219,7 +219,7 @@ export function TaskFocusPanel({ draft = false, task, legacySession, sessions, o
       animate={{ opacity: 1 }}
       transition={SESSION_ENTER}
     >
-      <TaskSurface taskId={activeTask && graphTaskId !== activeTask.id ? activeTask.id : undefined}
+      <TaskSurface dock={showInfo ? infoContainer : null} taskId={activeTask && graphTaskId !== activeTask.id ? activeTask.id : undefined}
         research={activeTask?.mode === "research"} onGoal={text => void handleSubmit(text, "followUp")}>
         <section className="conversation-section" aria-label={activeTask?.mode === "research" && graphTaskId === activeTask.id ? "研究分支" : "对话"}>
           {activeTask?.mode === "research" && graphTaskId === activeTask.id ? <ResearchGraph key={activeTask.id} task={activeTask} onClose={() => { setGraphTaskId(null); document.getElementById(`research-graph-${activeTask.id}`)?.focus(); }} />

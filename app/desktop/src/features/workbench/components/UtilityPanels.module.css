@@ -1,8 +1,14 @@
 /* 工作台模块、团队与资源视图的 Yunfeng 色彩映射。
- * Created on 2026-10-17
+ * Created on 2026-12-16
  * @author: https://github.com/Linmoqian
  */
 .pane { display: flex; flex: 1; flex-direction: column; gap: 12px; min-height: 0; padding: 12px; overflow: auto; }
+.taskSlot:empty { display: none; }
+.taskSlot:has(> [data-task-tools]) { display: flex; flex-direction: column; gap: 12px; }
+.taskSlot[hidden] { display: none !important; }
+.taskSlot:has(> [data-task-tools] > :is(aside,section)) { flex: 1; min-height: 0; }
+.taskSlot:has(> [data-task-tools] > :is(aside,section)) > :not([data-task-tools]),
+.taskSlot:not([hidden]):has(> [data-task-tools] > :is(aside,section)) ~ [data-workbench-content] { display: none; }
 .terminalStage { display: flex; flex: 1; min-height: 240px; flex-direction: column; }
 .terminalStage[hidden] { display: none; }
 .pane :global(.ant-tabs) { min-height: 0; }
