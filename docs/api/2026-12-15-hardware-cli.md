@@ -32,6 +32,7 @@
 | unpair | --peer 为电脑编号 | 撤销本端对该电脑的信任 |
 | register | --owner-name 和 --name 分别为所有者和程序名称，各 1–32 字符 | 无团队时创建本地团队。有本机所有者时核对原成员，首次配置可创建 Human，登记直属 Program。返回 nodeId、ownerId、memberId，重启沿用原编号 |
 | disable、enable | 无 | 停用或启用已登记成员。停用清空能力，重新启用重新握手发布 |
+| delegations | 无 | 经本机设备站管理入口查询当前实例最近 100 条委托摘要。初始为空，配对、登记、绑定均不增加委托 |
 | bind | --resource 为别名，--kind 为 board、uart、probe 或 pcan。标准输入为一行 JSON | 登记本机待核验条件，不连接设备。返回 id、kind、verified。别名不能覆盖 |
 
 状态中的 program 由节点目录和本机登记共同确定。前台进程每 20 秒核对并续报程序能力，发给团队的能力来自原生握手。登记的资源只在本机显示，verified 为 false 时不对团队声明可用。ownerVerified 仅在节点确认该所有者时为 true。旧节点缺少所有者接口时仍可登记直属成员，ownerVerified 保持 false，不能据此签发委托。
@@ -58,6 +59,7 @@ node $cli hardware start --home $station
 $station = Join-Path $env:LOCALAPPDATA 'Yunfeng\Station'
 $cli = 'app/cli/packages/cli/dist/index.js'
 node $cli hardware status --home $station
+node $cli hardware delegations --home $station
 node $cli hardware stop --home $station
 ```
 

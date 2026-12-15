@@ -5,6 +5,7 @@
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { HardwareHost } from "./hardware/host.js";
+import { HardwareAdmin } from "./hardware/admin.js";
 import {
   handleAgentCommand,
   handleAgentEvents,
@@ -66,6 +67,7 @@ import { getResearchService } from "./research/service.js";
 interface CliArgs {
   port: number;
   hardwareBin?: string;
+  stationHome?: string;
 }
 
 function parseArgs(argv: string[]): CliArgs {
@@ -74,6 +76,7 @@ function parseArgs(argv: string[]): CliArgs {
     const a = argv[i];
     if (a === "--port") args.port = Number(argv[++i] ?? 8000);
     if (a === "--hardware-bin") args.hardwareBin = argv[++i];
+    if (a === "--station-home") args.stationHome = argv[++i];
   }
   return args;
 }
@@ -151,9 +154,9 @@ const server = createServer(async (req, res) => {
 
   // 兼容 pi-web 的 /api 前缀
   const route = path.startsWith("/api/") ? path.slice(4) : path;
-
+  if (args.stationHome && !route.startsWith("/hardware/") && route !== "/health") return sendResult(res, jsonError("Not found", 404));
   try {
-    if (method === "GET" && route === "/hardware/status") return sendResult(res, await hardware.status(req.headers.host, req.headers.origin));
+    if (route.startsWith("/hardware/")) return sendResult(res, await station.route(req, route));
     if (method === "GET" && route === "/health") return sendResult(res, json({ ok: true, service: "yunfeng-server", version: "0.1.0" }));
 
     // Agent RPC
@@ -350,14 +353,14 @@ const server = createServer(async (req, res) => {
 
 const args = parseArgs(process.argv.slice(2));
 const hardware = new HardwareHost(args.hardwareBin);
+const station = new HardwareAdmin(hardware, args.stationHome);
 
 // 插件异步初始化完成后才开始监听（插件 init 失败只记录日志，不阻断启动）
-void getPluginRegistry()
-  .initAll()
-  .then(recoverWorkflows)
+const initialize = args.stationHome ? Promise.resolve() : getPluginRegistry().initAll().then(recoverWorkflows);
+void initialize
   .finally(() => {
     server.listen(args.port, "127.0.0.1", () => {
-      getResearchService().recover();
+      if (!args.stationHome) getResearchService().recover();
       const bound = server.address();
       if (!bound || typeof bound === "string") throw new Error("Server 未绑定本机 TCP 端口");
       console.log(`[server] listening on http://127.0.0.1:${bound.port}`);
@@ -372,10 +375,11 @@ function shutdown(): void {
   for (const cleanup of activeSse) {
     try { cleanup(); } catch { /* ignore */ }
   }
-  closeWorkflows();
-  destroyAllSessions();
   server.close();
   hardware.close();
+  if (args.stationHome) return;
+  closeWorkflows();
+  destroyAllSessions();
   void getResearchService().close().then(() => getPluginRegistry().disposeAll()).finally(() => process.exit(0));
 }
 

@@ -214,3 +214,19 @@ test("绑定需稳定硬件标识和位置，状态只展示别名且不冒充�
     await exit;
   }
 });
+
+test("本机管理者可查询当前程序的委托，默认没有执行授权", { timeout: 60000 }, async t => {
+  const device = await station(t);
+  await device.run("install", ...components);
+  const { exit } = await launch(device);
+  try {
+    const instance = await device.run("register", "--owner-name", "所有者", "--name", "工作站");
+    const grants = await device.run("delegations");
+    assert.equal(grants.memberId, instance.memberId);
+    assert.equal(grants.nodeId, instance.nodeId);
+    assert.deepEqual(grants.delegations, []);
+  } finally {
+    await device.run("stop");
+    await exit;
+  }
+});

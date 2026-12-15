@@ -13,12 +13,13 @@ import { fileURLToPath } from "node:url";
 const binary = resolve(process.env.CARGO_TARGET_DIR ?? fileURLToPath(new URL("../hardware-service/target", import.meta.url)),
   "debug", process.platform === "win32" ? "yunfeng-hardware.exe" : "yunfeng-hardware");
 
-async function start(t, executable) {
+async function start(t, executable, station = false) {
   const home = await mkdtemp(join(tmpdir(), "yf-hardware-"));
   const env = { ...process.env, HOME: home, USERPROFILE: home, YUNFENG_RUNTIME_HOME: home,
     YUNFENG_DATA_DIR: join(home, "data"), YUNFENG_AGENT_DIR: join(home, "agent") };
   const args = ["--import", "tsx", "src/index.ts", "--port", "0"];
   if (executable) args.push("--hardware-bin", executable);
+  if (station) args.push("--station-home", home);
   const server = spawn(process.execPath, args, { cwd: new URL("../server/", import.meta.url),
     env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
   const closed = once(server, "close");
@@ -39,9 +40,18 @@ async function start(t, executable) {
     });
   });
   assert.ok(port > 0 && port <= 65535, "应报告已绑定的真实端口");
-  return (options = {}) => fetch(`http://127.0.0.1:${port}/api/hardware/status`,
+  return (options = {}, path = "/hardware/status") => fetch(`http://127.0.0.1:${port}/api${path}`,
     { signal: AbortSignal.timeout(8000), ...options });
 }
+
+test("设备站禁止未验证的管理查询，不提供通用任务和文件服务", async t => {
+  const get = await start(t, binary, true);
+  assert.equal((await get({}, "/hardware/delegations")).status, 403);
+  assert.equal((await get({ headers: { Authorization: "Bearer invalid" } }, "/hardware/delegations")).status, 403);
+  assert.equal((await get({}, "/tasks")).status, 404);
+  assert.equal((await get({}, "/files")).status, 404);
+  assert.equal((await get({}, "/health")).status, 200);
+});
 
 test("Server 经私有标准流获得实际硬件服务版本和能力", async t => {
   const get = await start(t, binary);

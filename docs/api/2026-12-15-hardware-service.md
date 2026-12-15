@@ -42,6 +42,24 @@ Server 启动参数 `--hardware-bin` 接受受信安装位置的绝对可执行�
 
 物理键由设备端本机绑定提供，区分大小写。不同进程必须使用相同规范键和临时目录。锁文件位于系统临时目录的 yunfeng-hardware-locks，文件名取键的 SHA-256。文件保持为空，操作系统持有的锁决定占用状态。超时使用单调时钟，输入空闲也能释放。此处只仲裁预留，设备适配器仍须校验实机身份并独占打开通道。后续长操作必须等到底层句柄安全释放。
 
+## 设备站管理接口
+
+CLI 使用 `--station-home` 传入所有者独占的本机绝对目录。这一模式只允许健康检查和硬件接口，不启动插件或恢复工作流。普通 Server 保留既有行为。每次启动生成新的 station.token，管理调用只接受当前凭据，禁止通过命令行、浏览器、团队消息或网关传递。仅有节点身份或成员凭据不能访问管理入口。
+
+### GET /api/hardware/delegations
+
+无请求体。仅 CLI 调用。请求必须使用本机回环地址和实际端口，不能附带 Origin，Authorization 使用本机设备站 Bearer 凭据。只读查询由 Server 根据本机登记确定范围，不接受客户端指定目标。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| nodeId、memberId | string | 宿主和程序成员编号 |
+| delegations | array | 按创建时间降序排列，最多 100 项。初始为空 |
+| delegations[].id、taskId | string | 委托与所属任务 |
+| delegations[].expiresAt、revokedAt | number 或 null | 到期与撤销时间，Unix 毫秒。未撤销时 revokedAt 为空 |
+| delegations[].remaining | integer | 剩余可用次数，非负 |
+
+HTTP 200 返回当前实例摘要，403 STATION_AUTH_REQUIRED 表示来源或凭据不符，503 STATION_UNAVAILABLE 表示尚未登记或无法读取。普通任务、文件或插件路径在专用站点返回 404。委托和操作记录使用本机 station.sqlite 数据库，卸载保留。此接口只读取授权，不执行操作。
+
 ## 权限与行为约束
 
 本机 GET 检查 Host 和浏览器 Origin，允许本机开发页面、Tauri 本地页面及无 Origin 的本机调用。状态只返回版本与能力名，不发布设备身份。来源检查不能授予任何硬件操作权。HTTP 查询会按需启动一个进程，并发查询共用握手。未配置时不从 PATH 搜索。

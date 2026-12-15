@@ -47,7 +47,7 @@ export async function start(home: string) {
 	try {
 		const identity: unknown = JSON.parse(await node.ready(line => line.startsWith('{')));
 		if (!record(identity) || !local(identity.address) || typeof identity.id !== 'string') throw new StationError('NODE_INVALID');
-		server = launch(process.execPath, [setup.server.path, '--port', '0', '--hardware-bin', setup.hardware.path], home);
+		server = launch(process.execPath, [setup.server.path, '--port', '0', '--hardware-bin', setup.hardware.path, '--station-home', home], home);
 		const message = await server.ready(line => /^PI_SERVER_READY \d+$/.test(line));
 		const httpPort = Number(message.slice('PI_SERVER_READY '.length));
 		if (httpPort < 1 || httpPort > 65535) throw new StationError('PORT_UNAVAILABLE');

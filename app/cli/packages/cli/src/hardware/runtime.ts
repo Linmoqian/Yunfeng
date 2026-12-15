@@ -58,3 +58,13 @@ export async function manage(home: string, action: string) {
 	const result = await control(home, runtime, { action: 'shutdown' });
 	return { stopping: result.stopping === true };
 }
+
+export async function delegations(home: string, runtime: Runtime) {
+	process.kill(runtime.serverPid, 0);
+	const secret = await readFile(join(home, 'station.token'), 'utf8');
+	const result = await request(runtime.server + '/api/hardware/delegations', {
+		headers: { Authorization: 'Bearer ' + secret },
+	});
+	if (result.nodeId !== runtime.nodeId || !Array.isArray(result.delegations)) throw new StationError('NODE_CHANGED');
+	return result;
+}

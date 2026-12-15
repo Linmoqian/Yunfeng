@@ -3,7 +3,7 @@
 // @author: https://github.com/Linmoqian
 import { isAbsolute } from 'node:path';
 import { doctor, install, StationError, uninstall } from './installation.js';
-import { manage, running } from './runtime.js';
+import { delegations, manage, running } from './runtime.js';
 import { start } from './start.js';
 import { program, register, setEnabled } from './program.js';
 import { network } from './network.js';
@@ -21,7 +21,7 @@ async function execute([action, ...args]: string[]) {
 		usage: 'yunfeng hardware <install|doctor|start|status|stop|uninstall> --home <absolute-directory>',
 		install: '--server <index.js> --node-bin <yunfeng-team-node> --hardware-bin <yunfeng-hardware>',
 		network: 'network | pair --address <https-endpoint> | pairings | confirm --session <id> (stdin) | unpair --peer <id>',
-		program: 'register --owner-name <owner> --name <program> | enable | disable',
+		program: 'register --owner-name <owner> --name <program> | enable | disable | delegations',
 		bind: '--resource <alias> --kind <board|uart|probe|pcan> (stdin JSON)',
 	};
 	const options = new Map<string,string>();
@@ -45,6 +45,7 @@ async function execute([action, ...args]: string[]) {
 	const runtime = await running(home);
 	if (action === 'status') return runtime ? { ...await manage(home, action), program: await program(home, runtime) } : { running: false };
 	if (!runtime) throw new StationError('NOT_RUNNING');
+	if (action === 'delegations') return delegations(home, runtime);
 	if (['network','pair','pairings','confirm','unpair'].includes(action)) return network(home, runtime, action, options);
 	if (action === 'register') return register(home, runtime, options);
 	if (action === 'bind') {

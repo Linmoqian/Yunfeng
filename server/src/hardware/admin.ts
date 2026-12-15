@@ -1,0 +1,55 @@
+// 仅允许无窗口设备站的本机管理者访问当前实例的授权记录。
+// Created on 2026-12-15
+// @author: https://github.com/Linmoqian
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import type { IncomingMessage } from "node:http";
+import { isAbsolute, join } from "node:path";
+import type { RouteResult } from "../routes.js";
+import type { HardwareHost } from "./host.js";
+import { StationLedger } from "./ledger.js";
+
+function identify(home: string) {
+  const data: unknown = JSON.parse(readFileSync(join(home, "program.json"), "utf8"));
+  if (!data || typeof data !== "object" || !("memberId" in data) || !("nodeId" in data)
+    || typeof data.nodeId !== "string" || typeof data.memberId !== "string"
+    || ![data.memberId, data.nodeId].every(id => /^[a-f0-9-]{36}$/i.test(id))) {
+    throw new Error("INVALID_PROGRAM");
+  }
+  return { nodeId: data.nodeId, memberId: data.memberId };
+}
+
+export class HardwareAdmin {
+  private readonly token?: Buffer;
+  private readonly ledger?: StationLedger;
+
+  constructor(private readonly hardware: HardwareHost, private readonly home?: string) {
+    if (!home) return;
+    if (!isAbsolute(home)) throw new Error("INVALID_STATION_HOME");
+    const secret = randomBytes(32).toString("hex");
+    this.token = Buffer.from("Bearer " + secret);
+    writeFileSync(join(home, "station.token"), secret, { mode: 0o600 });
+    this.ledger = new StationLedger(home);
+  }
+
+  /** 状态入口只返回进程信息，任何管理查询都要求当前站点凭据。 */
+  async route(req: IncomingMessage, route: string): Promise<RouteResult> {
+    const { origin, host, authorization } = req.headers;
+    if (route === "/hardware/status" && req.method === "GET") return this.hardware.status(host, origin);
+    const auth = Buffer.from(authorization ?? "");
+    if (!this.token || !this.home || !this.ledger || origin !== undefined
+      || host !== "127.0.0.1:" + req.socket.localPort
+      || auth.length !== this.token.length || !timingSafeEqual(auth, this.token)) {
+      return { status: 403, body: { error: "STATION_AUTH_REQUIRED" } };
+    }
+    if (route === "/hardware/delegations" && req.method === "GET") {
+      try {
+        const ids = identify(this.home);
+        return { status: 200, body: { ...ids, delegations: this.ledger.delegations(ids) } };
+      } catch {
+        return { status: 503, body: { error: "STATION_UNAVAILABLE" } };
+      }
+    }
+    return { status: 404, body: { error: "UNKNOWN_HARDWARE_ROUTE" } };
+  }
+}
