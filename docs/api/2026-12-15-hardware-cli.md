@@ -154,3 +154,15 @@ REMOTE_UNAVAILABLE 表示无法建立或保持定向通信，REMOTE_RESULT_UNKNO
 1. 在发起站运行 `yunfeng hardware agent --home <目录> --name <名称>` 登记一个独立的团队 Agent。也可使用已在该节点启用的 Agent。用 callers 在设备站核对同步结果。
 2. 设备站所有者以该 Agent 成员编号签发前述 sequence 委托。发起站所有者运行 `yunfeng hardware assign --home <目录> --agent <本机Agent编号> --task <任务号> --peer <设备站节点> --program <设备程序成员> --delegation <委托号> --id <清单号> --digest <清单摘要>`。这只登记任务分配，重复指定同一任务会更换其当前清单，原委托仍应按需在设备站撤销。
 3. 任务关联对应程序，并用 `--agent-station <发起站目录>` 显式启用任务 Server 的硬件工具。只读取串口的 --read-station 不会启用该工具。任务、代理、节点、清单和授权均由宿主校验。开发任务调用 app_hardware，科研任务在 execute 中操作。打开工作台时间轴刷新操作记录。
+
+## 登记配方与独立构建
+
+在发起站本地运行 `yunfeng hardware recipe --home <站点目录> --project <项目别名>`，用单行 JSON 输入工程师预先审核的固定命令。仅在本机保存目录、参数和程序路径。项目别名只接受小写字母、数字、下划线和短横线，最长 64 字符，不覆盖已登记配方。构建程序必须支持 --version，构建命令及工程脚本按当前用户权限运行，务必只登记可信项目。
+
+```json
+{"cwd":"D:/example/fw","program":"D:/tools/cmake.exe","args":["--build","build"],"board":"STM32F407","marker":"FW {build}","files":[{"name":"boot.bin","address":134217728}]}
+```
+
+运行 `yunfeng hardware build --home <站点目录> --project <项目别名> --task dev --id build-001`。cwd 必须为 Git 根目录。项目命令需把本轮镜像写到环境变量 YUNFENG_BUILD_DIR 指定的全新目录，并使用 YUNFENG_BUILD_ID 区分版本。固定参数中也可使用 {out} 和 {build}。构建最长 300 秒。版本标识 marker 必须含 {build}。STM32F407 接收 1 个二进制文件，ESP32-S3 接收 3 至 8 个，按字节给出地址，不允许重叠。设备端还需核对具体板型容量及布局。
+
+成功返回 built、项目与任务、构建号、板型、预期标识、Git 版本、工作区摘要、配方摘要、工具版本及摘要、文件名、地址、长度与 SHA-256。工作区摘要覆盖已跟踪差异与非忽略的未跟踪文件，不覆盖忽略项和外部依赖。失败记录保留在本机，BUILD_EXISTS 禁止复用构建号，BUILD_FAILED、MISSING_ARTIFACT、IMAGE_RANGE、SOURCE_CHANGED 均不得进入传输。

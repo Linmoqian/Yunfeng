@@ -11,6 +11,7 @@ import { bind, ports } from './bindings.js';
 import { remote } from './remote.js';
 import { transfer } from './transfer.js';
 import { assignment } from './assignment.js';
+import { build } from './build.js';
 
 const target = ['--peer','--program','--id','--task','--delegation'];
 const optionsByAction: Record<string, string[]> = {
@@ -21,6 +22,7 @@ const optionsByAction: Record<string, string[]> = {
 	install: ['--server', '--node-bin', '--hardware-bin'],
 	register: ['--owner-name', '--name'],
 	agent: ['--name'], assign: [...target,'--agent','--digest'],
+	recipe: ['--project'],build:['--project','--task','--id'],
 	delegate: ['--caller-node','--caller-member','--project','--task','--resource','--action','--baud','--ttl-ms','--max-ms','--count','--digest','--bytes'],
 	transfer: [...target,'--project','--resource','--file','--part'],
 	'transfer-status': [...target,'--project','--resource'],
@@ -50,6 +52,7 @@ function help() {
 		install: '--server <index.js> --node-bin <yunfeng-team-node> --hardware-bin <yunfeng-hardware>',
 		network: 'network | pair --address <https-endpoint> | pairings | confirm --session <id> (stdin) | unpair --peer <id> | callers',
 		program: 'register --owner-name <owner> --name <program> | enable | disable | delegations',
+		firmware:'recipe --project <project> (stdin JSON) | build --project <project> --task <task> --id <build>',
 		agent: 'agent --name <name> | assign --agent <member> --digest <approved sha256> (remote target)',
 		withdraw: 'remote-revoke --peer <node> --program <member> --task <task> --delegation <grant>',
 		sequence: 'delegate --action sequence (stdin JSON) | remote-sequence --digest <approved sha256> (remote target)',
@@ -77,6 +80,7 @@ async function execute([action, ...args]: string[]) {
 	const home = options.get('--home');
 	if (!home || !isAbsolute(home)) throw new StationError('ABSOLUTE_HOME_REQUIRED');
 	if (action === 'install') return install(home, options);
+	if (action === 'recipe' || action === 'build') return build(home,options,action==='recipe'?await readTemplate():undefined);
 	if (action === 'uninstall') {
 		if (await running(home)) throw new StationError('STOP_REQUIRED');
 		return uninstall(home);
