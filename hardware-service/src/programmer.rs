@@ -25,10 +25,10 @@ struct Job {
     locks: Vec<String>,
 }
 
-struct Local(PathBuf);
-impl Tools for Local {
+struct Local<'a>(PathBuf, &'a mut dyn Driver);
+impl Tools for Local<'_> {
     fn port(&mut self, key: &str) -> Result<String, &'static str> {
-        let ports = uart::Platform.ports().map_err(|_| "DEVICE_ABSENT")?;
+        let ports = self.1.ports().map_err(|_| "DEVICE_ABSENT")?;
         Ok(uart::resolve(&ports, key)?.name.clone())
     }
     fn invoke(&mut self, args: &[String]) -> Result<(bool, String), &'static str> {
@@ -90,7 +90,7 @@ fn pin(path: &Path) -> io::Result<File> {
     options.open(path)
 }
 
-fn run(job: Job) -> Result<Value, &'static str> {
+fn run(job: Job, driver: &mut dyn Driver) -> Result<Value, &'static str> {
     if !job.tool.is_absolute()
         || !(1..=4).contains(&job.locks.len())
         || !job
@@ -134,13 +134,18 @@ fn run(job: Job) -> Result<Value, &'static str> {
         locks.push(image);
         bytes.push(data);
     }
-    let result = flash::execute(job.profile, &bytes, &mut Local(job.tool));
+    let result = flash::execute(job.profile, &bytes, &mut Local(job.tool, driver));
     let _ = std::fs::remove_file("tool-output.tmp");
     Ok(result)
 }
 
 /// 仅从私有标准输入读取一个固定作业。调用方须提供独立、可信的工作目录。
 pub fn serve() -> io::Result<()> {
+    serve_with(&mut uart::Platform)
+}
+
+/// 由进程入口提供与常规采集相同的串口枚举实现。
+pub fn serve_with(driver: &mut dyn Driver) -> io::Result<()> {
     let mut body = Vec::new();
     io::stdin().take(65537).read_to_end(&mut body)?;
     let result = if body.len() > 65536 {
@@ -148,7 +153,7 @@ pub fn serve() -> io::Result<()> {
     } else {
         serde_json::from_slice(&body)
             .map_err(|_| "INVALID_REQUEST")
-            .and_then(run)
+            .and_then(|job| run(job, driver))
     };
     println!(
         "{}",

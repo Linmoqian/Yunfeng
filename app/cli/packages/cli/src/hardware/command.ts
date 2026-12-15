@@ -24,6 +24,7 @@ const optionsByAction: Record<string, string[]> = {
 	agent: ['--name'], assign: [...target,'--agent','--digest'],
 	recipe: ['--project'],build:['--project','--task','--id'],
 	delegate: ['--caller-node','--caller-member','--project','--task','--resource','--action','--baud','--ttl-ms','--max-ms','--count','--digest','--bytes','--recipe','--board'],
+	profile:['--resource'], flash:[...target,'--project','--resource','--build'],
 	publish: [...target,'--project','--resource','--part'],
 	transfer: [...target,'--project','--resource','--file','--part'],
 	'transfer-status': [...target,'--project','--resource'],
@@ -54,6 +55,7 @@ function help() {
 		network: 'network | pair --address <https-endpoint> | pairings | confirm --session <id> (stdin) | unpair --peer <id> | callers',
 		program: 'register --owner-name <owner> --name <program> | enable | disable | delegations',
 		firmware:'recipe --project <project> (stdin JSON) | build --project <project> --task <task> --id <build>',
+		flash:'profile --resource <board alias> (stdin JSON) | delegate --action firmware.flash --board <board> --recipe <digest> | flash --project <project> --resource <board alias> --build <received build id> (remote target with separate write id)',
 		publish:'delegate --action firmware.receive --board <board> --recipe <digest> | publish --project <project> --resource <board alias> (remote target with build id)',
 		agent: 'agent --name <name> | assign --agent <member> --digest <approved sha256> (remote target)',
 		withdraw: 'remote-revoke --peer <node> --program <member> --task <task> --delegation <grant>',
@@ -93,9 +95,15 @@ async function execute([action, ...args]: string[]) {
 	const runtime = await running(home);
 	if (action === 'status') return runtime ? { ...await manage(home, action), program: await program(home, runtime) } : { running: false };
 	if (!runtime) throw new StationError('NOT_RUNNING');
+	if (action === 'profile') {
+		const {resource,board}=await stationRequest(home,runtime,'delegations/profile',{
+			resource:options.get('--resource'),profile:await readTemplate(),
+		});
+		return {resource,board};
+	}
 	if (action === 'agent' || action === 'assign') return assignment(home,runtime,action,options);
 	if (['transfer','transfer-status','publish'].includes(action)) return transfer(home,runtime,action,options);
-	if (['remote','remote-operation','remote-cancel','remote-revoke','remote-sequence'].includes(action)) return remote(home,runtime,action,options);
+	if (['flash','remote','remote-operation','remote-cancel','remote-revoke','remote-sequence'].includes(action)) return remote(home,runtime,action,options);
 	if (action === 'delegations') return stationRequest(home, runtime, 'delegations');
 	if (action === 'check-send') return stationRequest(home,runtime,'check-send',{
 		delegationId: options.get('--delegation'), taskId: options.get('--task'), project: options.get('--project'),
@@ -122,7 +130,7 @@ async function execute([action, ...args]: string[]) {
 			action: options.get('--action'), ttlMs: Number(options.get('--ttl-ms')), maxMs: Number(options.get('--max-ms')),
 			count: Number(options.get('--count')), ...(options.has('--baud') ? { baud: Number(options.get('--baud')) } : {}),
 			...(options.get('--action') === 'artifact.receive' ? {digest:options.get('--digest'),bytes:Number(options.get('--bytes'))} : {}),
-			...(options.get('--action') === 'firmware.receive' ? {board:options.get('--board'),recipeDigest:options.get('--recipe')} : {}),
+			...(['firmware.receive','firmware.flash'].includes(options.get('--action') ?? '') ? {board:options.get('--board'),recipeDigest:options.get('--recipe')} : {}),
 			...(options.get('--action') === 'sequence' ? {sequence:await readTemplate()} : {}),
 			...(['uart.send','can.send'].includes(options.get('--action') ?? '') ? { template:await readTemplate() } : {}),
 		});

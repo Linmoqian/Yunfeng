@@ -29,6 +29,8 @@ export function relay(home: string, runtime: Runtime) {
 export async function remote(home: string, runtime: Runtime, command: string, options: Map<string,string>) {
 	if (command === 'remote-revoke') return revoke(home,runtime,options,deliver);
 	const taskId = options.get('--task'), id = options.get('--id'), delegationId = options.get('--delegation');
+	if (command === 'flash') return deliver(home,runtime,options,{method:'flash',id,taskId,delegationId,
+		project:options.get('--project'),resource:options.get('--resource'),buildId:options.get('--build')});
 	if (command === 'remote-sequence') return deliver(home,runtime,options,{method:'sequence',id,taskId,delegationId,digest:options.get('--digest')});
 	const request = command === 'remote' ? {
 		method:'invoke',id,taskId,delegationId,project:options.get('--project'),resource:options.get('--resource'),
@@ -42,7 +44,7 @@ export async function deliver(home:string, runtime:Runtime, options:Map<string,s
 	const peer = options.get('--peer'), program = options.get('--program');
 	const {taskId,id,delegationId} = request;
 	if (!peer || !program || !taskId || !id || !delegationId) throw new StationError('INVALID_ARGUMENT');
-	if (request.method === 'invoke' || request.method === 'put' || request.method === 'sequence') {
+	if (request.method === 'flash' || request.method === 'invoke' || request.method === 'put' || request.method === 'sequence') {
 		checkRevocation(home,String(delegationId));
 	}
 	const call = (msg: object) => control(home,runtime,{action:'programTransport',peer,program,...msg})

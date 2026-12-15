@@ -9,6 +9,7 @@ import type { Instance, StationLedger } from "./ledger.js";
 import { requestFields } from "./evidence.js";
 import { bindings, dispatch, parseOperation, refresh, revokeGrant } from "./operations.js";
 import type { HardwareHost } from "./host.js";
+import { registerProfile, profileFor } from "./profile.js";
 import { templateDigest } from "./templates.js";
 import { parseSequence, type Approved } from "./sequence.js";
 
@@ -16,8 +17,8 @@ export type Program = Instance & { ownerId: string };
 export type Scope = {
   ownerId: string; callerNodeId: string; callerMemberId: string; project: string;
   resource: string; physical: string; trust: string; maxMs: number;
-  action: "uart.capture" | "resource.reserve" | "uart.send" | "can.send" | "artifact.receive" | "sequence" | "firmware.receive";
-  firmware?:{board:string;recipeDigest:string};
+  action: "uart.capture" | "resource.reserve" | "uart.send" | "can.send" | "artifact.receive" | "sequence" | "firmware.receive" | "firmware.flash";
+  firmware?:{board:string;recipeDigest:string;profileDigest?:string};
   sequence?:Approved; sequenceDigest?:string;
   baud?: number; templateDigest?: string; artifact?: {digest:string;bytes:number};
 };
@@ -78,10 +79,10 @@ export function summary({scope,...rest}: Delegation) {
 async function issue(home: string, program: Program, data: Record<string,unknown>): Promise<Delegation | undefined> {
   const {callerNodeId,callerMemberId,project,taskId,resource,action,baud,ttlMs,maxMs,count} = data;
   if (!id(callerNodeId) || !id(callerMemberId) || !name(project) || !name(taskId) || !name(resource)
-    || (action !== "resource.reserve" && action !== "uart.capture" && action !== "uart.send" && action !== "can.send" && action !== "artifact.receive" && action !== "sequence" && action !== "firmware.receive")
+    || (action !== "resource.reserve" && action !== "uart.capture" && action !== "uart.send" && action !== "can.send" && action !== "artifact.receive" && action !== "sequence" && action !== "firmware.receive" && action !== "firmware.flash")
     || !integer(ttlMs,1,86400000) || !integer(maxMs,1,Math.min(ttlMs,300000)) || !integer(count,1,1000)) return;
   const digest = templateDigest(action,data.template);
-  if (Object.keys(data).length !== (action.endsWith(".receive") ? 11 : action === "resource.reserve" ? 9 : 10)) return;
+  if (Object.keys(data).length !== (action.endsWith(".receive") || action==="firmware.flash" ? 11 : action === "resource.reserve" ? 9 : 10)) return;
   let artifact;
   if (action === "artifact.receive") {
     if (count !== 1 || !integer(data.bytes,1,16777216) || typeof data.digest !== "string" || !/^[a-f0-9]{64}$/.test(data.digest)) return;
@@ -94,10 +95,12 @@ async function issue(home: string, program: Program, data: Record<string,unknown
   const binding = bindings(home,program.memberId).find(item => item.resource === resource);
   if (!binding || (action.startsWith("uart.") && !binding.uart) || (action === "can.send" && !binding.pcan)) return;
   let firmware;
-  if (action==="firmware.receive") {
+  if (action==="firmware.receive" || action==="firmware.flash") {
     if (!binding.board || (data.board!=="STM32F407" && data.board!=="ESP32-S3")
       || typeof data.recipeDigest!=="string" || !/^[a-f0-9]{64}$/.test(data.recipeDigest)) return;
-    firmware={board:data.board,recipeDigest:data.recipeDigest};
+    const profile=action==="firmware.flash" ? profileFor(home,program,resource) : undefined;
+    if (action==="firmware.flash" && (!profile || profile.config.board!==data.board)) return;
+    firmware={board:data.board,recipeDigest:data.recipeDigest,...(profile ? {profileDigest:profile.digest} : {})};
   }
   const sequence = action === "sequence" ? parseSequence(data.sequence,taskId,resource,maxMs,count,binding.uart) : undefined;
   if (action === "sequence" && !sequence) return;
@@ -161,6 +164,11 @@ export async function manage(req: IncomingMessage, route: string, home: string, 
   if (req.method !== "POST" || req.headers["content-type"] !== "application/json") return denied;
   const body = await requestFields(req).catch(()=>undefined);
   if (!body) return denied;
+  if (route === "/hardware/delegations/profile") {
+    if (!await verifyTrust(home,program,nodeId,program.ownerId)) return denied;
+    const profile=await registerProfile(home,program,body).catch(()=>undefined);
+    return profile ? {status:200,body:{nodeId,memberId,...profile}} : denied;
+  }
   if (route === "/hardware/delegations") {
     const row = await issue(home,program,body).catch(()=>undefined);
     if (!row) return denied;

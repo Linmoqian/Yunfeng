@@ -170,3 +170,17 @@ REMOTE_UNAVAILABLE 表示无法建立或保持定向通信，REMOTE_RESULT_UNKNO
 ## 发送本轮固件
 
 设备站为已绑定的 board 资源签发 `delegate --action firmware.receive --board STM32F407 --recipe <登记返回的recipeDigest>`，沿用调用成员、任务、工程、时长和次数限制。板型也可为 ESP32-S3。发起站运行 `publish --peer <节点> --program <程序> --delegation <委托> --project <工程> --task <任务> --resource <板别名> --id <构建号>`，可选 --part。只读取对应构建的固件文件，不接受 --file。每次发送前重新检查当前文件和构建清单。ARTIFACT_CHANGED 表示不可使用该构建。原号用 transfer-status 查询缺块及终态。
+
+## 板卡登记与独立写入
+
+设备端所有者先绑定 board、uart，STM32 还要绑定 probe。运行 `hardware profile --home <目录> --resource target`，通过标准输入传一行 JSON。示例仅示意字段，工具路径、设备标识、容量和地址需由本机核实。配置按程序和板卡只写一次，换板或工具升级需新建别名并重新委托。
+
+```json
+{"board":"STM32F407","capacity":1048576,"uid":"000000000000000000000000","serial":"00000000","interface":"swd","uart":"console","baud":115200,"addresses":[134217728],"tool":"D:/tools/openocd.exe"}
+```
+
+ESP32-S3 的 uid 为冒号分隔的六字节 MAC，不传 serial，interface 与 uart 同为已核验串口的别名。capacity 使用实际字节容量，addresses 必须逐一对应工程镜像，按升序给出 3 至 8 个 4 KiB 对齐的地址并从零开始。
+
+设备端另发 `delegate --action firmware.flash --board <板型> --recipe <配方摘要>`，调用者、任务、项目和板卡与收件一致。发起端使用 `flash --peer <节点> --program <程序> --delegation <写入委托> --project <工程> --task <任务> --resource target --build <已收构建号> --id <新写入操作号>`。按该操作号使用 remote-operation 查询，dispatching 只能说明设备端已受理。unknown 必须核对设备，禁止用新号自动重试。
+
+写入委托还允许按登记参数在复位后观察至多 5 秒新日志。查询须分别查看 verified、boot.state 和 gap。启动判定不沿用旧采集数据，缺少版本行时为 unverified。若设备只在复位瞬间输出一次，可能需要在测试固件上延后版本行。

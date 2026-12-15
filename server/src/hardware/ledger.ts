@@ -21,7 +21,10 @@ export type Upload = {action:"artifact.receive"|"firmware.receive";manifest?:imp
   bytes:number;digest:string;missing:number[]};
 type Sequence = {action:"sequence"; id:string;taskId:string;resource:string;ttlMs:number;baud?:never;
   sequenceDigest:string; steps:string[]; current?:string};
-export type Receipt = (Reservation | Upload | Sequence) & Instance & {
+export type Write = {action:"firmware.flash";id:string;taskId:string;resource:string;ttlMs:number;baud?:never;
+  buildId:string;digest:string;board:string;stage:string;verified?:boolean;boot?:import("./boot.js").Boot;
+  gap?:{from:string;at:number;resumeId?:string;resumedAt?:number}};
+export type Receipt = (Reservation | Upload | Sequence | Write) & Instance & {
   delegationId?: string; callerNodeId?: string; callerMemberId?: string; project?: string;
   state: "dispatching" | "running" | "unknown" | "interrupted" | "failed" | "succeeded" | "cancelled" | "receiving";
   createdAt: number; expiresAt: number; reason?: string; session?: number;
@@ -88,7 +91,7 @@ export class StationLedger {
   }
 
   /** 写入首次下发意图与扣次共用一个事务。禁止跨异步调用保留事务。 */
-  admit({nodeId,memberId}: Instance, request: Reservation | Upload, grant: Delegation): Receipt | undefined {
+  admit({nodeId,memberId}: Instance, request: Reservation | Upload | Write, grant: Delegation): Receipt | undefined {
     const {project,callerNodeId,callerMemberId} = grant.scope;
     return this.use(db => {
       db.exec("BEGIN IMMEDIATE");
@@ -130,7 +133,7 @@ export class StationLedger {
       .map(row=>JSON.parse(String(row.receipt)) as Receipt));
   }
 
-  begin(instance: Instance, request: Reservation | (Sequence & Pick<Receipt,"delegationId"|"callerNodeId"|"callerMemberId"|"project">)): Receipt {
+  begin(instance: Instance, request: (Reservation | Sequence) & Pick<Receipt,"delegationId"|"callerNodeId"|"callerMemberId"|"project">): Receipt {
     const createdAt = Date.now();
     const receipt: Receipt = { ...instance, ...request, createdAt, expiresAt: createdAt + request.ttlMs, state: "dispatching" };
     this.use(db => db.prepare("INSERT INTO operation(node, member, id, receipt) VALUES (?,?,?,?)")

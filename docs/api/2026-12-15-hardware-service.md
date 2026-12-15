@@ -322,3 +322,11 @@ profile 包含 board、serial、uid、capacity（字节）、files（按地址�
 
 - STM32F407 参考板固定 ST-Link/SWD、512 KiB 或 1 MiB，单个起始地址 0x08000000 的镜像。serial 为 ST-Link 序列号，uid 为按地址升序读出的三个 32 位十六进制字拼接。按 [ST 的 RM0090](https://www.st.com/resource/en/reference_manual/rm0090-stm32f407-advanced-armbased-32bit-mcus-stmicroelectronics.pdf) 检查设备族、容量和 UID。同一族可能包含多个型号，确切板型由所有者登记。按 [OpenOCD 适配器配置](https://openocd.org/doc/html/Debug-Adapter-Configuration.html) 和 [写入及校验](https://openocd.org/doc/html/Flash-Programming.html) 在同一工具会话重新检查身份，拒绝缺失阶段标记。
 - ESP32-S3 使用 [esptool 命令](https://docs.espressif.com/projects/esptool/en/latest/esp32s3/esptool/basic-commands.html)。serial 为登记串口指纹，uid 为芯片 MAC。使用布局固定的 3 至 8 个镜像，从地址 0 开始，按 4 KiB 对齐。执行 read-mac 后分别 write-flash 和 verify-flash，阶段间重新枚举。换口或身份不确定时拒绝继续。
+
+## 设备站写入
+
+本机管理凭据 POST `/api/hardware/delegations/profile` 接收 resource、profile（字段见[命令行](2026-12-15-hardware-cli.md)）。仅当前设备所有者在启用的 Program 下登记。成功返回 nodeId、memberId、resource、board。配置、工具绝对路径和物理指纹仅存设备站。拒绝返回 DELEGATION_DENIED。
+
+programTransport 定向请求 method=flash，携带 id、taskId、delegationId、project、resource、buildId。只接受 firmware.flash 委托，需与 firmware.receive 成功回执同板、同配方、同调用者与配对代次。复验分件与总摘要后按原子事务扣一次并落下发意图。相同 id 重取原回执，冲突返回 409。仅本机可信配置生成工具参数。开始后按工具结束点返回，异常中断记 unknown。回执包含 buildId、digest、board、stage、state、verified 和可选 reason。占用同一串口的独立采集只允许同任务同工程同成员交接，原操作结束后产生 gap.from 和 at，原授权仍有效且身份复核成功才在原剩余时长内恢复，记录 resumeId、resumedAt。
+
+仅在确认校验和复位成功后，按板级配置独立开启最长 5 秒的被动串口采集，受操作截止时间和撤权限制。boot.state 取 passed、failed 或 unverified，分别表示本轮完整行匹配、同格式但版本不同、未取得可用证据。只保留通道、判定时间、序号、单调时标和匹配行摘要或缺证原因，不回传未选日志。工具退出与新开串口之间可能漏掉短暂启动输出，这种情况不能判为通过。

@@ -1,7 +1,7 @@
 // 按需启动受信的本机硬件进程，标准流故障时不重放请求。
 // Created on 2026-12-15
 // @author: https://github.com/Linmoqian
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { execFile, spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { isAbsolute } from "node:path";
 import type { RouteResult } from "../routes.js";
@@ -32,6 +32,29 @@ export class HardwareHost {
   private generation = 0;
   get session() { return this.child ? this.generation : 0; }
   constructor(private readonly binary?: string) {}
+
+  /** 调用独立锁定设备的写入进程，任何通信故障都不可自动重试。 */
+  program(cwd:string,job:object):Promise<{state:"succeeded"|"failed"|"unknown";stage:string;reason?:string;verified?:boolean}> {
+    return new Promise((resolve,reject)=>{
+      const fail=()=>reject(Error("PROGRAM_UNKNOWN"));
+      if (!this.binary || !isAbsolute(this.binary)) return fail();
+      const child=execFile(this.binary,["--program"],{cwd,windowsHide:true,maxBuffer:65536,
+        env:{SystemRoot:process.env.SystemRoot,TEMP:process.env.TEMP,TMP:process.env.TMP}},(error,out)=>{
+        if(error) return fail();
+        try {
+          const {state,stage,verified,reason}=JSON.parse(out);
+          if (!["prepare","identify","write","verify","reset","restore"].includes(stage)) return fail();
+          if (state==="succeeded" && stage==="reset" && verified===true) return resolve({state,stage,verified});
+          if ((state==="unknown" || state==="failed") && typeof reason==="string" && /^[A-Z_]{1,64}$/.test(reason)) {
+            return resolve({state,stage,reason});
+          }
+        } catch { return fail(); }
+        fail();
+      });
+      child.stdin?.once("error",fail);
+      child.stdin?.end(JSON.stringify(job));
+    });
+  }
 
   /** 返回握手结果，不暴露可执行路径、标准错误或本机资源。 */
   async status(host?: string, origin?: string): Promise<RouteResult> {

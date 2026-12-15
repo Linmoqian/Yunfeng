@@ -17,6 +17,9 @@ impl Driver for Fixture {
         }])
     }
     fn open(&mut self, _: &Port, baud: u32) -> io::Result<Box<dyn Read>> {
+        if baud == 230400 {
+            return Ok(Box::new(Cursor::new("FW fw-01\r\n".as_bytes())));
+        }
         if baud != 115200 {
             return Err(io::ErrorKind::InvalidInput.into());
         }
@@ -25,5 +28,8 @@ impl Driver for Fixture {
 }
 
 fn main() -> io::Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("--program") {
+        return yunfeng_hardware::programmer::serve_with(&mut Fixture);
+    }
     serve(BufReader::new(io::stdin()), io::stdout().lock(), Fixture)
 }

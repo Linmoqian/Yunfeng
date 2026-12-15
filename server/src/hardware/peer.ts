@@ -5,6 +5,7 @@ import type { HardwareHost } from "./host.js";
 import type { StationLedger } from "./ledger.js";
 import { invoke, verifyTrust, type Program } from "./delegations.js";
 import { cancel, readUart, refresh, revokeGrant } from "./operations.js";
+import { flash } from "./flash.js";
 import { transfer } from "./transfer.js";
 import { executeSequence } from "./sequence.js";
 
@@ -55,6 +56,7 @@ export async function receive(envelope: Record<string,unknown> | undefined, prog
     return {status:200,body:{nodeId:program.nodeId,memberId:program.memberId,taskId:grant.taskId,id:grant.id,
       delegationId:grant.id,callerNodeId:nodeId,state:"revoked",revokedAt:revoked.revokedAt}};
   }
+  if (method==="flash") return flash(home,program,ledger,hardware,grant,data,()=>verifyTrust(home,program,nodeId,memberId,generation));
   const receipt = ledger.get(program,data.id);
   if (method === "sequence" && Object.keys(data).length === 4 && data.taskId === grant.taskId) {
     return executeSequence(program,grant,home,ledger,hardware,data.id,data.digest,()=>verifyTrust(home,program,nodeId,memberId,generation));

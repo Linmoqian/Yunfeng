@@ -17,7 +17,7 @@ export function bindings(home: string, memberId: string) {
       || name !== "resource-" + row.id + ".json" || !("fingerprint" in row)
       || typeof row.fingerprint !== "string" || !/^[a-f0-9]{64}$/.test(row.fingerprint)) throw new Error("INVALID_BINDING");
     const kind = "kind" in row ? row.kind : undefined;
-    return { resource: row.id, physical: row.fingerprint, uart: kind === "uart", pcan: kind === "pcan",board:kind==="board" };
+    return { resource: row.id, physical: row.fingerprint, uart: kind === "uart", pcan: kind === "pcan",probe:kind==="probe",board:kind==="board" };
   });
 }
 
@@ -141,7 +141,7 @@ export async function operations(req: IncomingMessage, route: string, ids: Insta
 }
 
 export async function dispatch(receipt: Receipt, resources: ReturnType<typeof bindings>, ledger: StationLedger, hardware: HardwareHost) {
-  if (receipt.action === "artifact.receive" || receipt.action === "firmware.receive" || receipt.action === "sequence") throw Error("INVALID_OPERATION");
+  if (receipt.action === "artifact.receive" || receipt.action === "firmware.receive" || receipt.action === "sequence" || receipt.action === "firmware.flash") throw Error("INVALID_OPERATION");
   const request = receipt;
   try {
     const result = await hardware.reserve(request.id, request.resource, request.ttlMs,
