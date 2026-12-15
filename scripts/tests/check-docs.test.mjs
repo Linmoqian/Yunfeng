@@ -31,15 +31,33 @@ test('检查规则索引和专题文件，不要求根目录 RULES.md 或扫描�
   const root = fixture(t, {
     'docs/index.md': '',
     '.agents/README.md': '',
-    '.agents/rules/README.md': '[移动端](mobile.md)',
-    '.agents/rules/mobile.md': '[契约](missing.md)',
+    '.agents/rules/README.md': '[移动端](23-mobile.md)',
+    '.agents/rules/23-mobile.md': '[契约](missing.md)',
     '.agents/skills/example/SKILL.md': '[忽略](missing.md)',
   });
   const files = collectDocuments(root);
   assert.ok(files.includes(join(root, '.agents/rules/README.md')));
   assert.ok(!files.includes(join(root, 'RULES.md')));
   assert.deepEqual(checkDocuments(root, files.filter((file) => file.startsWith(join(root, '.agents')))),
-    ['.agents/rules/mobile.md: missing.md']);
+    ['.agents/rules/23-mobile.md: missing.md']);
+});
+
+test('规则按两位数字编号，索引逐项有序且不重号、不漏项', t => {
+  const root = fixture(t, {
+    '.agents/rules/README.md': '[乙](02-b.md) [甲](01-a.md)',
+    '.agents/rules/01-a.md': '', '.agents/rules/02-b.md': '',
+  });
+  const index = join(root, '.agents/rules/README.md');
+  const check = () => checkDocuments(root, [index]);
+  assert.match(check().join(), /顺序/);
+  writeFileSync(index, '[甲](01-a.md)');
+  assert.match(check().join(), /02-b.md/);
+  writeFileSync(index, '[甲](01-a.md) [乙](02-b.md)');
+  assert.deepEqual(check(), []);
+  writeFileSync(join(root, '.agents/rules/02-c.md'), '');
+  writeFileSync(join(root, '.agents/rules/misc.md'), '');
+  assert.match(check().join(), /重复.*02/);
+  assert.match(check().join(), /misc.md/);
 });
 
 test('汇总坏编码、缺失文档和失效目标，保留合法带空格及标题的链接', (t) => {

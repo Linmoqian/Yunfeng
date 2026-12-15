@@ -28,13 +28,29 @@ export function collectDocuments(root) {
   ])];
 }
 
-/** 返回缺失文档、非法编码与失效链接；不验证标题锚点或远程地址。 */
+function checkRules(directory, source) {
+  const errors = [];
+  const ids = new Set();
+  const names = readdirSync(directory).filter(name => name.endsWith('.md') && name !== 'README.md').sort();
+  for (const name of names) {
+    const id = /^(\d{2})-[a-z][a-z0-9-]*\.md$/.exec(name)?.[1];
+    if (!id) errors.push(`规则文件应采用 01-topic.md 格式，发现 ${name}`);
+    else if (ids.has(id)) errors.push(`规则编号重复 ${id}，请调整 ${name}`);
+    ids.add(id);
+  }
+  const links = Array.from(source.matchAll(/\]\((?:\.\/)?([\w-]+\.md)\)/g), match => match[1]);
+  if (names.join('\n') !== links.join('\n')) errors.push(`规则索引须按文件顺序逐项登记：${names.join('、')}`);
+  return errors.map(error => '.agents/rules/README.md: ' + error);
+}
+
+/** 返回缺失文档、规则索引问题、非法编码与失效链接，不验证标题锚点或远程地址。 */
 export function checkDocuments(root, files) {
   const failures = [];
   for (const file of files) {
     const label = relative(root, file).split(sep).join('/');
     if (!existsSync(file)) { failures.push(`${label}: 文档不存在`); continue; }
     const source = readFileSync(file, 'utf8').replace(/```[\s\S]*?```|~~~[\s\S]*?~~~/g, '');
+    if (label === '.agents/rules/README.md') failures.push(...checkRules(dirname(file), source));
     for (const match of source.matchAll(/!?\[[^\]]*\]\(\s*(?:<([^>]+)>|([^\s)]+))(?:\s+["'][^)]*["'])?\s*\)/g)) {
       const target = (match[1] ?? match[2]).split(/[?#]/)[0];
       if (!target || /^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith('//')) continue;

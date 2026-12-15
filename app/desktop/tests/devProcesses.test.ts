@@ -1,5 +1,5 @@
 /* 开发进程归属：仅匹配本仓库原生二进制，保留安装版和独立预览。
- * Created on 2026-10-14
+ * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
 import assert from "node:assert/strict";
@@ -8,8 +8,11 @@ import { resolve } from "node:path";
 import { kindOf } from "../scripts/dev/processes.mjs";
 
 const root = resolve(import.meta.dirname, "..");
-test("开发应用匹配包含空格的本仓库应用包", () => {
-  assert.equal(kindOf({ command: `${root}/src-tauri/target/debug/dev-bundle/Yunfeng 开发.app/Contents/MacOS/yunfeng-desktop` }), "app");
+test("开发进程匹配本仓库的带引号可执行路径或带空格应用包", () => {
+  const command = process.platform === "win32"
+    ? `"${root}\\src-tauri\\target\\debug\\yunfeng-desktop.exe" --title "Yunfeng 开发"`
+    : `${root}/src-tauri/target/debug/dev-bundle/Yunfeng 开发.app/Contents/MacOS/yunfeng-desktop`;
+  assert.equal(kindOf({ command }), "app");
   assert.equal(kindOf({ command: `${root}/src-tauri/target/debug/yunfeng-desktop` }), "app");
 });
 test("安装版、其他项目和无关进程不进入原生清理", () => {

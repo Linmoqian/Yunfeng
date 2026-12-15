@@ -1,0 +1,110 @@
+# 云枫合并前质量检查和主分支构建。
+# Created on 2026-12-15
+# @author: https://github.com/Linmoqian
+name: Quality
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.5
+      - run: pnpm --filter yunfeng-server install --frozen-lockfile --ignore-scripts
+      - run: pnpm test:quality
+      - run: pnpm test:docs
+      - run: pnpm check:docs
+      - name: Check changed source against the target revision
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$BASE" =~ ^0+$ ]]; then BASE=$(git hash-object -w -t tree /dev/null); fi
+          pnpm check:quality "$BASE"
+
+  typescript:
+    # Server Git 路径回归包含 Windows 文件系统不允许的通配符文件名。
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.5
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check:types
+      - run: pnpm --dir server exec tsx --test --test-concurrency=1 "test/*.test.ts"
+      - run: pnpm test:workspace
+      - run: pnpm --dir app/cli install --frozen-lockfile
+      - run: pnpm --dir app/cli build
+      - run: pnpm --dir app/cli test
+      - if: github.event_name == 'push'
+        run: pnpm -r --workspace-concurrency=1 run build
+
+  # RustDesk 测试使用可执行脚本和 macOS 用户配置目录。
+  mobile-backend:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.5
+      - run: pnpm --filter yunfeng-mobile-backend install --frozen-lockfile
+      - run: pnpm --dir app/mobile/backend test
+
+  rust:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: [app/desktop/src-tauri, app/desktop/src-tauri/research-kernel, app/mobile/src-tauri, team-service]
+    defaults:
+      run:
+        working-directory: ${{ matrix.crate }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup component add rustfmt clippy
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --all-targets --all-features -- -D warnings
+      - run: cargo test --locked --all-features
+      - if: github.event_name == 'push'
+        run: cargo build --locked --all-features
+
+  quality-gate:
+    if: always()
+    needs: [rules, typescript, mobile-backend, rust]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all checks to pass
+        env:
+          RESULTS: ${{ join(needs.*.result, ',') }}
+        run: test "$RESULTS" = "success,success,success,success"

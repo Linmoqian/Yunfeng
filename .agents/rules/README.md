@@ -2,25 +2,27 @@
 
 工程师当前指令优先。项目结构、技术栈和运行约定优先于通用工作流和专题技能。开始任务先阅读下列通用规则，再按修改范围查阅专项规则。文中的代码路径以仓库根目录为基准。
 
-## 通用规则
+## 01–06 通用规则
 
 | 规则 | 覆盖范围 |
 | --- | --- |
-| [协作与工作区保护](collaboration.md) | 身份、沟通、任务执行、确认边界、交付 |
-| [Git 与敏感信息](git-security.md) | 精准提交、工作区保护、凭据与环境配置 |
-| [工程结构与代码约束](engineering.md) | 目录、代码注释、并发与生命周期 |
-| [测试与验收](verification.md) | 测试方法、截图、实测证据与验证命令 |
+| [01 协作与工作区保护](01-collaboration.md) | 身份、任务边界、确认事项 |
+| [02 代码质量与 CI 门禁](02-code-quality.md) | 文档驱动、测试驱动、严格类型、合并条件 |
+| [03 工程结构](03-engineering.md) | 目录、注释、并发 |
+| [04 可维护性与状态](04-maintainability.md) | 依赖方向、单一写入源、兼容与恢复 |
+| [05 测试与验收](05-verification.md) | 日常快检、回归和实测证据 |
+| [06 Git 与敏感信息](06-git-security.md) | 精准提交、凭据和环境配置 |
 
-## 专项规则
+## 10–19 接口与运行时，20–29 客户端
 
-| 修改范围 | 适用规则 |
-| --- | --- |
-| 前端页面、组件或状态 | [前端与界面](frontend.md) |
-| 操作区、图标、菜单或窄窗口适配 | [工具栏与图标](ui-toolbar.md) |
-| 内置浏览器调试、Tauri 与 Rust | [桌面薄壳与调试](desktop.md) |
-| 移动端、Gateway 联通与设备权限 | [移动薄客户端](mobile.md) |
-| API、IPC、兼容性与接口文档 | [接口契约](api.md) |
-| 组件自动化、Pi SDK、科研任务与模型联调 | [Agent 与科研运行时](agent-runtime.md) |
+| 专项规则 | 修改范围 | 开发前查阅 |
+| --- | --- | --- |
+| [10 接口契约](10-api.md) | Server、Gateway、IPC | [接口索引](../../docs/README.md)、[文档模板](../../docs/development/api-documentation.md) |
+| [11 Agent 与科研运行时](11-agent-runtime.md) | server/src/agent、server/src/research | [运行架构](../../docs/development/2026-10-15-runtime-architecture.md)、[科研架构](../../docs/development/2026-10-18-research-architecture.md) |
+| [20 前端与界面](20-frontend.md) | app/desktop/src、packages/ui | [前端分层](../../docs/development/frontend.md) |
+| [21 工具栏与图标](21-ui-toolbar.md) | 各端操作区、菜单和布局 | [组件库](../../docs/development/2026-10-17-ui-library.md) |
+| [22 桌面薄壳与调试](22-desktop.md) | app/desktop/src-tauri、WebView | [桌面外壳](../../docs/development/desktop-shell.md)、[热加载](../../docs/development/hot-reload.md) |
+| [23 移动薄客户端](23-mobile.md) | app/mobile、gateway | [移动后端设计](../../docs/design/yunfeng-mobile-backend.md)、[Gateway 契约](../../docs/api/gateway.md) |
 
 ## 维护与技能
 

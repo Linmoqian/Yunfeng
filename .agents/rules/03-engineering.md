@@ -14,4 +14,4 @@
 ## 并发与生命周期
 
 - UI、状态编排和短任务默认单线程。I/O 优先使用异步，CPU 并行须有需求或测量依据。限制并发量并提供背压。
-- 禁止跨 `await` 持锁。任务须支持必要的取消、超时和退出回收。引入并发依赖遵循[确认边界](collaboration.md)。详见[并发与线程](../../docs/development/concurrency.md)。
+- 禁止跨 `await` 持锁。任务须支持必要的取消、超时和退出回收。引入并发依赖遵循[确认边界](01-collaboration.md)。详见[并发与线程](../../docs/development/concurrency.md)。

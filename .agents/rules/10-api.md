@@ -3,4 +3,4 @@
 - Tauri IPC 和后端 API 使用[统一文档模板](../../docs/development/api-documentation.md)，说明输入输出、权限、错误、副作用和兼容性。
 - 接口文档按需存放在 [docs/api/](../../docs/api/)，没有接口时不创建空目录。示例须脱敏，不得包含凭据、账号、内部地址或真实个人信息。
 - 接口变更在同一提交内同步实现、类型、测试和对应文档。验证合法与非法输入、权限边界和旧调用兼容性。
-- 外部接口、持久化格式及技术选型遵循[事先确认要求](collaboration.md)。组件自动化和科研任务另见 [Agent 与科研运行时](agent-runtime.md)。
+- 外部接口、持久化格式及技术选型遵循[事先确认要求](01-collaboration.md)。组件自动化和科研任务另见 [Agent 与科研运行时](11-agent-runtime.md)。

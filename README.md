@@ -65,6 +65,7 @@ TUI 在独立 workspace 内运行：`cd app/cli` 后执行 `pnpm install`、`pnp
 
 | 范围 | 从仓库根目录执行 |
 | --- | --- |
+| [质量门禁](.agents/rules/02-code-quality.md) | `pnpm check:quality`、`pnpm check:quality --staged`、`pnpm test:quality`、`pnpm check:types` |
 | 共享 UI 与设计变量 | `pnpm --filter @yunfeng/ui check`、`pnpm --filter @yunfeng/ui test`、`pnpm --filter @yunfeng/design-tokens test` |
 | 文档本地链接与检查器回归 | `pnpm check:docs`、`pnpm test:docs` |
 | 桌面前端 | `pnpm --dir app/desktop exec tsc --noEmit`、`pnpm --dir app/desktop test` |

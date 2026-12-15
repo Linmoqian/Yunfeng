@@ -28,4 +28,4 @@ Server 配置默认位于 `~/.lin/agent`；Server 源码不属于 Rust 热重载
 - [开发入口与实例回收](scripts/dev/README.md)
 - [桌面外壳与环境变量](../../docs/development/desktop-shell.md)
 - [当前运行架构](../../docs/development/2026-10-15-runtime-architecture.md)
-- [项目规则](../../.agents/rules/README.md)与[桌面薄壳调试](../../.agents/rules/desktop.md)
+- [项目规则](../../.agents/rules/README.md)与[桌面薄壳调试](../../.agents/rules/22-desktop.md)

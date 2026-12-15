@@ -1,5 +1,5 @@
 /* 多处加载只呈现一个胶囊；断连恢复不清空已有消息。
- * Created on 2026-10-17
+ * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
 import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
@@ -10,7 +10,10 @@ import { NavigationLoadState } from "../src/features/workbench/components/Naviga
 import { useTaskStream } from "../src/features/workbench/hooks/useTaskStream";
 import * as api from "../src/services/taskService";
 vi.mock("../src/features/workbench/components/ConnectionCapsule", () => ({ ConnectionCapsule: ({ busy }: { busy: boolean }) => busy ? <span role="status">加载</span> : null }));
-vi.mock("../src/services/taskService", () => ({ loadTaskConversation: vi.fn(), loadTaskInterventions: vi.fn().mockResolvedValue([]), subscribeTaskEvents: vi.fn() }));
+vi.mock("../src/services/taskService", () => ({
+  loadTask: vi.fn(), loadTaskConversation: vi.fn(),
+  loadTaskInterventions: vi.fn().mockResolvedValue([]), subscribeTaskEvents: vi.fn(),
+}));
 afterEach(cleanup);
 it("侧边栏和会话同时加载只有一个状态，结束后移除且保留内容和输入", () => {
   function Page({ busy }: { busy: boolean }) {
@@ -30,7 +33,8 @@ it("SSE 断线与重连补读期间保留消息，恢复后按身份合并", asy
   const stop = vi.fn();
   vi.mocked(api.subscribeTaskEvents).mockImplementation((_task, _event, listener) => { connection = listener!; return stop; });
   vi.mocked(api.loadTaskConversation).mockResolvedValue([{ id: "message", role: "assistant", content: [{ type: "text", text: "已有结论" }] }]);
-  const task = { id: "task", sessionId: "session", status: "waiting_input" } as api.TaskState;
+  const task = { id: "task", sessionId: "session", status: "waiting_input", lastEventSeq: 1 } as api.TaskState;
+  vi.mocked(api.loadTask).mockResolvedValue({ ...task, lastEventSeq: 2 });
   const hook = renderHook(() => useTaskStream({ task, sessionId: "session", isDraft: false, isLegacy: false, onTaskUpdated: () => {} }));
   await waitFor(() => expect(hook.result.current.conversation).toHaveLength(1));
   const original = hook.result.current.conversation[0];
@@ -38,6 +42,7 @@ it("SSE 断线与重连补读期间保留消息，恢复后按身份合并", asy
   let resolve!: (messages: unknown[]) => void;
   vi.mocked(api.loadTaskConversation).mockImplementation(() => new Promise((done) => { resolve = done; }));
   act(() => connection(true)); expect(hook.result.current.conversation[0]).toBe(original);
+  expect(api.loadTask).toHaveBeenCalledWith(task.id, expect.any(AbortSignal));
   await act(async () => resolve([{ id: "message", role: "assistant", content: [{ type: "text", text: "已有结论" }] }]));
   expect(hook.result.current.conversation).toHaveLength(1);
   hook.unmount(); expect(stop).toHaveBeenCalledOnce();
