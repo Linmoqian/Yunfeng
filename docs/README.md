@@ -45,6 +45,7 @@
 
 ## 设计（design/）
 
+- [嵌入式工作台与原生硬件服务](./design/2026-12-15-embedded-workbench.md)记录程序成员、跨机授权、串口、固件和 CAN 的首版设计。[TDD 执行与验收计划](./development/2026-12-15-embedded-workbench-execution.md)按 HW-01 至 HW-40 跟踪实施依赖和验收证据。
 - [个人 Agent 开发需求](./design/2026-12-15-personal-agent-requirements.md)涵盖个性化、记忆、工作流、权限和评测，按 PA-01 至 PA-10 列出术语与验收条件。
 - [个人智能体开发规格](./design/2026-12-15-personal-agent-spec.md)列出用户故事、实现决策、真实模型首轮验收和分阶段交付条件。
 - [yunfeng-mobile-backend.md](./design/yunfeng-mobile-backend.md)：移动后端（配对 / RustDesk sidecar）设计

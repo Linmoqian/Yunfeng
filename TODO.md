@@ -1,5 +1,9 @@
 # TODO
 
+- [x] 完成[嵌入式工作台与原生硬件服务设计](docs/design/2026-12-15-embedded-workbench.md)和分阶段 TDD 执行计划
+
+- [ ] 按[执行与验收计划](docs/development/2026-12-15-embedded-workbench-execution.md)从 HW-01 开始，完成串口、固件、CAN 与跨机委派，取得 HW-33 至 HW-40 全部验收证据
+
 - [x] 接入个人记忆、任务工具限制、选篇检查点和一次性触发，记录真实模型验收结果
 
 - [x] 编写个人智能体开发规格，明确公开测试边界和首轮真实模型验收条件
