@@ -116,3 +116,17 @@ node $cli hardware stop --home $station
 沿用 delegate 命令，action 指定 `uart.send` 或 `can.send`，省略 --baud。标准输入传一行 JSON，最多 2048 个字符。串口示例为 `{"baud":115200,"hex":"4142430a"}`，经典 CAN 示例为 `{"bitrate":500000,"extended":false,"canId":291,"hex":"0102"}`。仅在授权明确允许该内容时签发。模板内容不会出现在命令参数和授权列表中。
 
 使用 `check-send --delegation <委托ID> --project monitor --task dev --resource console --action uart.send` 和同一份标准输入检查本机所有者的委托。成功返回 matched 为 true、executed 为 false 和 remaining。只预检授权，不占用设备、不下发、不扣次。实际单次写入在 HW-31 验证。
+
+## 两台已配对电脑的定向操作
+
+先在设备站 B 注册程序、核对物理资源，再与尚未加入其他团队的 A 完成双方配对。两端运行 `yunfeng hardware callers --home <站点目录>`，teamReady 表示已有团队，syncIssue 表示节点报告同步问题，callers 仅列本机和直接信任节点上已启用的人或 Agent。待 A 可看到 B 的所有者，再在 A 注册并等 B 看到 A 的所有者。已有同一团队的节点沿用原登记。不同团队不会自动合并。
+
+B 所有者用 delegate 指定 A 的 nodeId 与 ownerId。A 以本机已登记所有者身份运行以下命令。均加 `yunfeng hardware` 前缀、`--home <A站点目录>` 和 `--peer <B节点ID> --program <B程序ID> --delegation <委托ID> --task dev --id remote-1`。
+
+| 子命令 | 用途 |
+| --- | --- |
+| `remote --project monitor --resource console --action uart.capture --baud 115200 --ttl-ms 12000` | 定向发起一次采集，设备站核对委托、资源与次数 |
+| `remote-operation` | 按原编号核对设备站账本，不会触发新的采集 |
+| `remote-cancel` | 请求取消，返回独立的 cancel 字段。再用 remote-operation 核实原操作状态 |
+
+REMOTE_UNAVAILABLE 表示无法建立或保持定向通信，REMOTE_RESULT_UNKNOWN 表示未取得可核实的回执。两种情况均不能据此推断设备没有动作。应先按原号查询，禁止用新号自动重试。解除配对后重新配对仍需重签。旧节点缺少定向接口时拒绝委派。

@@ -12,6 +12,7 @@ import { operations } from "./operations.js";
 import { workspaceRoute } from "./workspaces.js";
 import { checkSend, invoke, manage, summary } from "./delegations.js";
 import { requestFields } from "./evidence.js";
+import { receive } from "./peer.js";
 
 function identify(home: string, withOwner: true): import("./delegations.js").Program;
 function identify(home: string): import("./ledger.js").Instance;
@@ -58,6 +59,14 @@ export class HardwareAdmin {
         if ((await this.hardware.status(host)).status !== 200) throw Error("NOT_READY");
         return { status: 200, body: { ...ids, ports: await this.hardware.ports() } };
       } catch { return { status: 503, body: { error: "UART_UNAVAILABLE" } }; }
+    }
+    if (route === "/hardware/peer" && req.method === "POST" && req.headers["content-type"] === "application/json") {
+      try {
+        const program = identify(this.home,true);
+        const data = await requestFields(req);
+        const result = await receive(data,program,this.home,this.ledger,this.hardware);
+        return {status:200,body:{nodeId:program.nodeId,result}};
+      } catch { return {status:503,body:{error:"STATION_UNAVAILABLE"}}; }
     }
     if (["/hardware/invoke","/hardware/check-send"].includes(route)
       && req.method === "POST" && req.headers["content-type"] === "application/json") {

@@ -69,7 +69,7 @@ export async function refresh(receipt: Receipt, ledger: StationLedger, hardware:
   return ledger.save({ ...current, state: "succeeded" });
 }
 
-async function cancel(receipt: Receipt, ledger: StationLedger, hardware: HardwareHost) {
+export async function cancel(receipt: Receipt, ledger: StationLedger, hardware: HardwareHost) {
   receipt = ledger.get(receipt, receipt.id) ?? receipt;
   if (!receipt.cancel && receipt.state === "running") {
     receipt.cancel = "pending";

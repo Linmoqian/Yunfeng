@@ -256,3 +256,18 @@ payload 上限 16 KiB，包含问题、批次范围、解码版本、缺失批�
 - uart.send 模板精确匹配 baud 与 hex，允许 1 至 256 字节。
 - can.send 模板精确匹配 bitrate、extended、canId 与 hex，当前预检支持 125000、250000、500000、1000000，限普通数据帧 1 至 8 字节。布尔值 extended 区分 11 位与 29 位标识，参见 [PEAK 帧类型说明](https://www.peak-system.com/documentation/API/PCAN-Basic.Net/html/083d317e-8df1-864f-60be-04065d27d6ff.htm)。
 - hex 必须为整字节连续十六进制，不区分大小写，不接受额外字段、周期参数或通配符。目前无发送执行入口。
+
+## 团队定向程序请求 v1
+
+在带直接信任扩展的节点内复用既有双向证书 TLS。节点通过本机 `POST /v1/local` 的 programTransport 操作接入，仅限团队控制凭据。成员普通消息、关系管理授权和共享文件均不参与传输。
+
+| method | 输入与返回 |
+| --- | --- |
+| send | peer、program、request。调用成员从本机所有者登记解析。检查参与者、团队和直接信任，将请求发往指定节点。成功返回临时 key 和 pending，尚不表示设备执行 |
+| take | 仅设备站本机控制方轮询。返回 pending 及可用时的 key、发起 nodeId、memberId、generation、program、request |
+| reply | 设备站将 key 与 result 写回尚未答复的队列项。成功返回 stored |
+| poll | 发起站按 peer、program、key 查询，校验发起成员和配对代次，返回 pending 或取走一次 result |
+
+TLS 信封 op 为 program，含 v、method、id、caller、target、team、program、generation 和 request 或 key。两端匹配证书、目标、团队、成员归属及启用状态。接收方按同一对端、调用者、目标和代次返回，仅保留内存队列 20 秒，每节点最多 64 项，每对端最多 24 项，定向请求和单次结果各限 128 KiB。旧版本不提供降级入口。
+
+设备站 CLI 将 take 结果交给本机管理接口 `POST /api/hardware/peer`，由设备站再次核对配对代次和委托。响应含 nodeId 与 result（status 和 body）。request.method 为 invoke 时参数与本机受托调用一致，operation 和 cancel 只接受 id、taskId、delegationId。拒绝时内部状态为 403，内容冲突为 409。发起站核实目标宿主、程序、任务和编号。服务中断或回执丢失时按原号查询设备站持久账本，不把临时队列当作完成记录。

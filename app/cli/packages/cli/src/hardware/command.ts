@@ -8,8 +8,12 @@ import { start } from './start.js';
 import { program, register, setEnabled } from './program.js';
 import { network } from './network.js';
 import { bind, ports } from './bindings.js';
+import { remote } from './remote.js';
 
+const target = ['--peer','--program','--id','--task','--delegation'];
 const optionsByAction: Record<string, string[]> = {
+	remote: [...target,'--project','--resource','--action','--baud','--ttl-ms'],
+	'remote-operation': target, 'remote-cancel': target,
 	install: ['--server', '--node-bin', '--hardware-bin'],
 	register: ['--owner-name', '--name'],
 	delegate: ['--caller-node','--caller-member','--project','--task','--resource','--action','--baud','--ttl-ms','--max-ms','--count'],
@@ -37,8 +41,9 @@ async function execute([action, ...args]: string[]) {
 	if (!action || action === 'help') return {
 		usage: 'yunfeng hardware <install|doctor|start|status|stop|uninstall> --home <absolute-directory>',
 		install: '--server <index.js> --node-bin <yunfeng-team-node> --hardware-bin <yunfeng-hardware>',
-		network: 'network | pair --address <https-endpoint> | pairings | confirm --session <id> (stdin) | unpair --peer <id>',
+		network: 'network | pair --address <https-endpoint> | pairings | confirm --session <id> (stdin) | unpair --peer <id> | callers',
 		program: 'register --owner-name <owner> --name <program> | enable | disable | delegations',
+		remote: 'remote (invoke options) | remote-operation | remote-cancel --peer <node> --program <member> --id <id> --task <task> --delegation <grant>',
 		template: 'delegate --action <uart.send|can.send> (stdin JSON) | check-send --delegation <id> --action <uart.send|can.send> --resource <name> --task <task> --project <project> (stdin JSON, never writes)',
 		invoke: 'invoke --id <id> --delegation <grant> --project <project> --task <task> --resource <name> --action <resource.reserve|uart.capture> [--baud <rate>] --ttl-ms <ms>',
 		authority: 'delegate --caller-node <node> --caller-member <member> --project <project> --task <task> --resource <name> --action <resource.reserve|uart.capture> [--baud <rate>] --ttl-ms <ms> --max-ms <ms> --count <n> | revoke --id <grant>',
@@ -67,6 +72,7 @@ async function execute([action, ...args]: string[]) {
 	const runtime = await running(home);
 	if (action === 'status') return runtime ? { ...await manage(home, action), program: await program(home, runtime) } : { running: false };
 	if (!runtime) throw new StationError('NOT_RUNNING');
+	if (['remote','remote-operation','remote-cancel'].includes(action)) return remote(home,runtime,action,options);
 	if (action === 'delegations') return stationRequest(home, runtime, 'delegations');
 	if (action === 'check-send') return stationRequest(home,runtime,'check-send',{
 		delegationId: options.get('--delegation'), taskId: options.get('--task'), project: options.get('--project'),
@@ -113,7 +119,7 @@ async function execute([action, ...args]: string[]) {
 		return stationRequest(home, runtime, 'operations', { id, ...operation, taskId: options.get('--task'),
 			resource: options.get('--resource'), ttlMs: Number(options.get('--ttl-ms')) });
 	}
-	if (['network','pair','pairings','confirm','unpair'].includes(action)) return network(home, runtime, action, options);
+	if (['network','pair','pairings','confirm','unpair','callers'].includes(action)) return network(home, runtime, action, options);
 	if (action === 'register') return register(home, runtime, options);
 	if (action === 'bind' || action === 'ports') {
 		const instance = await program(home, runtime);

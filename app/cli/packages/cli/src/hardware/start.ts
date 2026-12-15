@@ -9,6 +9,7 @@ import type { Readable } from 'node:stream';
 import { load, record, StationError, verify } from './installation.js';
 import { inspect, local, running } from './runtime.js';
 import { program } from './program.js';
+import { relay } from './remote.js';
 
 type Child = ChildProcessByStdio<null, Readable, null>;
 
@@ -40,6 +41,7 @@ export async function start(home: string) {
 	const node = launch(setup.node.path, ['--data-dir', join(home, 'team'), '--name', '云枫硬件站'], home);
 	let server: ReturnType<typeof launch> | undefined;
 	let published = false;
+	let disconnect: (() => void) | undefined;
 	let renewal: NodeJS.Timeout | undefined;
 	const stop = () => { node.child.kill(); server?.child.kill(); };
 	process.once('SIGINT', stop);
@@ -66,12 +68,14 @@ export async function start(home: string) {
 		}, 20000);
 		await writeFile(join(home, 'runtime.json'), JSON.stringify(runtime), { mode: 0o600 });
 		published = true;
+		disconnect = relay(home,runtime);
 		console.log(JSON.stringify(status));
 		const result = await Promise.race([node.exit, server.exit]);
 		if (result !== 0) throw new StationError('CHILD_EXIT');
 		return { running: false };
 	} finally {
 		clearInterval(renewal);
+		disconnect?.();
 		process.off('SIGINT', stop);
 		process.off('SIGTERM', stop);
 		if (published) await rm(join(home, 'runtime.json'), { force: true });

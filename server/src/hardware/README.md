@@ -13,3 +13,5 @@ evidence.ts 从原始通道复取选定批次。recordings.ts 管理用户主动
 diagnosis.ts 使用 Pi ModelRuntime 的独立无工具请求，只发送本次预览授权的用户消息。运行 `node --test tests/hardware-diagnosis.test.mjs` 通过回环模型替身验证发出的内容与拒绝行为。
 
 delegations.ts 从可信站点上下文核对所有权、成员资格和设备绑定。ledger.ts 事务保存委托余量与操作记录，operations.ts 共用原生下发路径。
+
+peer.ts 在接收端复核定向委派，按本机实例和配对代次隔离操作。它只接受站点管理入口的受信转交。

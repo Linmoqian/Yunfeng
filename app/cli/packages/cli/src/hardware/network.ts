@@ -50,6 +50,17 @@ export async function network(home: string, runtime: Runtime, action: string, op
 				confirmed: entry.confirmed, remoteConfirmed: entry.remoteConfirmed }];
 		}) };
 	}
+	if (action === 'callers') {
+		if (!record(snapshot.snapshot) || !Array.isArray(snapshot.snapshot.participants)) throw new StationError('INVALID_TEAM');
+		const nodes = new Set([runtime.nodeId, ...data.trusted.flatMap((entry:unknown) =>
+			record(entry) && entry.generation && entry.fingerprint ? [entry.id] : [])]);
+		return { teamReady: !!snapshot.snapshot.team, syncIssue: !!data.error,
+			callers: snapshot.snapshot.participants.flatMap((p:unknown) => {
+				if (!record(p) || !nodes.has(p.nodeId) || !record(p.profile) || !p.profile.enabled
+					|| (p.profile.kind !== 'human' && p.profile.kind !== 'agent')) return [];
+				return [{ memberId:p.id,nodeId:p.nodeId,kind:p.profile.kind,name:p.profile.name }];
+			}) };
+	}
 	return { address: data.address, endpoints: data.endpoints,
 		trusted: data.trusted.flatMap((peer: unknown) => record(peer) ? [{ id: peer.id, name: peer.name }] : []) };
 }

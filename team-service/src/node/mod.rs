@@ -3,6 +3,7 @@
 //! @author: https://github.com/Linmoqian
 pub mod client;
 mod commands;
+type ProgramControl = fn(&mut Node, Value) -> Result<Value>;
 mod http;
 mod log;
 mod member_api;
@@ -24,6 +25,7 @@ use std::{net::SocketAddr, path::Path};
 use types::*;
 /// 持有单个节点的存储与连接能力；由串行 HTTP 入口驱动。
 pub struct Node {
+    program_control: Option<ProgramControl>,
     programs: std::collections::HashMap<String, programs::Registration>,
     store: Store,
     identity: Identity,
@@ -59,6 +61,7 @@ impl Node {
         Ok(Self {
             store,
             programs: Default::default(),
+            program_control: None,
             identity: Identity { id, name, address },
             control,
             stopped: false,
@@ -224,6 +227,9 @@ impl Node {
             "/v1/local" => {
                 if token != self.control {
                     return Err(denied());
+                }
+                if value["action"] == "programTransport" {
+                    return (self.program_control.ok_or_else(denied)?)(self, value);
                 }
                 self.command(serde_json::from_value(value).map_err(|_| input())?)
             }

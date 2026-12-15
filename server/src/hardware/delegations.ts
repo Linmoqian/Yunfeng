@@ -56,13 +56,13 @@ function active(team: Team, node: string, member: string, kinds: string[]) {
   return rows.length === 1 && rows[0].profile.enabled === true && kinds.includes(rows[0].profile.kind);
 }
 
-export async function verifyTrust(home: string, program: Program, callerNodeId: string, callerMemberId: string) {
+export async function verifyTrust(home: string, program: Program, callerNodeId: string, callerMemberId: string, generation?: string) {
   const team = await snapshot(home,program);
   if (!active(team,program.nodeId,program.memberId,["program"]) ||
     !active(team,callerNodeId,callerMemberId,["human","agent"])) return;
   if (callerNodeId === program.nodeId) return "local";
   const peer = team.network?.trusted.find(p=>p.id === callerNodeId);
-  if (!peer?.generation || !peer.fingerprint) return;
+  if (!peer?.generation || !peer.fingerprint || (generation !== undefined && generation !== peer.generation)) return;
   return createHash("sha256").update(JSON.stringify([peer.fingerprint,peer.generation])).digest("hex");
 }
 
@@ -109,12 +109,12 @@ export async function checkSend(home: string, program: Program, data: Record<str
 }
 
 /** 发起身份由外层已验证的会话确定，不能读取请求中的自报身份。 */
-export async function invoke(data: Record<string,unknown>, caller: Instance, program: Program, home: string,
+export async function invoke(data: Record<string,unknown>, caller: Instance & {generation?: string}, program: Program, home: string,
   ledger: StationLedger, hardware: HardwareHost) {
   const {delegationId,project,...params} = data;
   const request = parseOperation(params);
   if (!request || !id(delegationId) || !name(project)) return denied;
-  const trust = await verifyTrust(home,program,caller.nodeId,caller.memberId).catch(()=>undefined);
+  const trust = await verifyTrust(home,program,caller.nodeId,caller.memberId,caller.generation).catch(()=>undefined);
   if (!trust) return denied;
   const grant = ledger.delegation(program,delegationId);
   if (!grant || grant.scope.trust !== trust || grant.scope.ownerId !== program.ownerId
