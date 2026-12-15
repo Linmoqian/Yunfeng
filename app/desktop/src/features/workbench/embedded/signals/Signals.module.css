@@ -1,0 +1,68 @@
+/* 本地信号仪表及窄屏分栏
+ * Created on 2026-12-16
+ * @author: https://github.com/Linmoqian
+ */
+.panel {
+  padding: 14px;
+  color: var(--yf-text-primary);
+  font-size: 13px;
+  line-height: 1.5;
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+}
+.panel > div, .panel label, .panel figcaption, .axis {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.panel > div { margin-bottom: 10px; gap: 10px 16px; }
+.panel label, .panel p, .axis, .stats, .panel figcaption span { color: var(--yf-text-secondary); font-size: 12px; }
+.panel label { min-width: 0; max-width: 100%; }
+.panel :is(select,input:not([type=range]),button) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  color: var(--yf-text-primary);
+  background: var(--yf-bg-surface);
+  border: 1px solid var(--yf-border-divider);
+  border-radius: var(--yf-radius-sm);
+  padding: 4px 8px;
+  height: 30px;
+}
+.panel input[type=number] { width: 96px; }
+.panel input[type=range] { width: 100%; accent-color: var(--yf-brand-primary); margin: 4px 0 0; }
+.panel button, .panel select { cursor: pointer; }
+.panel :disabled { opacity: .55; cursor: default; }
+.panel button:hover:not(:disabled) { border-color: var(--yf-brand-primary); color: var(--yf-brand-primary); }
+.panel > div > strong { color: var(--yf-brand-primary); font-size: 12px; }
+.trigger { border-top: 1px solid var(--yf-border-divider); padding-top: 10px; }
+.panel > .stats {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  background: var(--yf-bg-secondary);
+  border-radius: var(--yf-radius-sm);
+  padding: 10px 14px;
+}
+.stats output { display: block; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; color: var(--yf-text-primary); }
+.panel figure { margin: 16px 0 0; color: var(--yf-brand-primary); }
+.panel .spectrum { color: #14877e; }
+.panel figcaption { margin-bottom: 8px; }
+.panel figcaption strong { color: var(--yf-text-primary); }
+.panel figcaption output { margin-left: auto; font-weight: 600; }
+.panel svg { width: 100%; height: clamp(100px,22cqw,190px); display: block; overflow: visible; cursor: crosshair; }
+.spectrum svg { cursor: default; }
+.axis { justify-content: space-between; font-size: 11px; margin-top: 4px; }
+@container (max-width: 440px) {
+  .panel > .stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .panel > div { gap: 6px 10px; }
+  .panel label { flex: 1 1 120px; }
+  .panel label :is(select,input) { flex: 1; width: 78px; }
+  .axis span:nth-child(even) { display: none; }
+}
+
+.panel details { margin-bottom: 10px; font-size: 12px; }
+.panel summary { cursor: pointer; color: var(--yf-text-secondary); }
+.panel details div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 8px; }
+.panel a { color: var(--yf-brand-primary); }

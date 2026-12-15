@@ -1,7 +1,8 @@
 /* 按任务、宿主、实例和操作号订阅串口，暂停显示时继续接收。
- * Created on 2026-12-15
+ * Created on 2026-12-16
  * @author: https://github.com/Linmoqian
  */
+import { Analyzer } from "./signals/Analyzer";
 import { Operations } from "./Operations";
 import type {Track} from "./Timeline";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -62,6 +63,7 @@ export function SerialConsole({ source, hidden,can=false,view }: { source: Sourc
   }
   const options=channels.filter(c=>(c.kind==="can")===can);
   return <>
+  {view==="信号分析" && <Analyzer tracks={Object.values(tracks)} />}
   {(view==="时间轴"||view==="固件") && <Operations key={view} source={source} tracks={Object.values(tracks)} firmware={view==="固件"}/>}
   <section hidden={hidden} className={styles.console} aria-label={can?"CAN 观测":"串口观测"}>
     <div className={styles.tools}>
@@ -126,9 +128,9 @@ function Stream({ source, channel, attempt,report }: { source: Source; channel: 
   report:(id:string,track?:Track)=>void }) {
   const { rows, stopped, lost, clock,clockId } = useStream(source, channel, attempt);
   useEffect(()=>{
-    report(channel.id,{id:channel.id,resource:channel.resource,clock,clockId,rows});
+    report(channel.id,{id:channel.id,resource:channel.resource,clock,clockId,rows,offline:lost||!!stopped});
     return ()=>report(channel.id);
-  },[channel.id,channel.resource,rows,report,clock,clockId]);
+  },[channel.id,channel.resource,rows,report,clock,clockId,lost,stopped]);
   if (lost) return <p role="status">采集已中断或不可访问，请刷新通道。</p>;
   const path = endpoint(source) + "/" + encodeURIComponent(channel.id);
   return <StreamView source={source} channel={channel} path={path} rows={rows} stopped={stopped} clock={clock} />;

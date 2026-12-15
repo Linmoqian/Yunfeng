@@ -1,5 +1,5 @@
 /* 设备状态和仪表空态。
- * Created on 2026-12-15
+ * Created on 2026-12-16
  * @author: https://github.com/Linmoqian
  */
 .devices, .instruments { font-size: 13px; color: var(--yf-text-primary); }
@@ -17,12 +17,15 @@
 .tabs { gap: 0; padding: 0 6px; font-weight: 500; overflow-x: auto; scrollbar-width: none; }
 .tabs button { flex: 1; white-space: nowrap; padding: 0 5px; border-bottom: 2px solid transparent; }
 .tabs button[aria-pressed=true] { color: var(--yf-brand-primary); border-bottom-color: currentColor; }
+@container (max-width: 415px) {
+  .tabs button { padding: 0 3px; }
+  .tabs button svg { display: none; }
+}
 .empty { flex: 1; display: grid; justify-items: center; align-content: center; text-align: center; padding: 24px;
   background: radial-gradient(circle, color-mix(in srgb, var(--yf-border-divider) 55%, transparent) 0.8px, transparent 1px) center / 16px 16px; }
 .empty svg { color: var(--yf-brand-primary); margin-bottom: 16px; }
 .empty strong { font-size: 15px; }
 .empty p { max-width: 20em; }
-@container (max-width: 290px) { .tabs svg { display: none; } }
 
 .links { display: grid; gap: 6px; border-top: 1px solid var(--yf-border-divider); padding: 12px; font-size: 13px; max-height: 48vh; overflow-y: auto; scrollbar-width: none; }
 .links button { background: var(--yf-bg-secondary); color: var(--yf-text-primary); border: 0;

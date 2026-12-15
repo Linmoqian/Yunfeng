@@ -1,7 +1,8 @@
 /* 按任务列出证据，点选后只读回放，长录制分段呈现。
- * Created on 2026-12-15
+ * Created on 2026-12-16
  * @author: https://github.com/Linmoqian
  */
+import { ReplayAnalysis } from "./signals/Analyzer";
 import { useEffect, useState } from "react";
 import type { Row, Source } from "./SerialConsole";
 import styles from "./Serial.module.css";
@@ -89,6 +90,7 @@ function Replay({ item, path, ask, focus }: {
   item: Item; path: string; ask: () => void; focus?: { from:number; to:number };
 }) {
   const [data, set] = useState<Saved>();
+  const [analyze,toggle]=useState(false);
   const [page, turn] = useState(0);
   const [error, fail] = useState(false);
   const size = 128;
@@ -107,6 +109,8 @@ function Replay({ item, path, ask, focus }: {
     <div className={styles.tools}>
       <strong>只读回放 · {item.label}</strong>
       {!!data.rows.length && <button type="button" onClick={ask}>选区提问</button>}
+      {!!data.rows.length && <button type="button" aria-pressed={analyze}
+        onClick={()=>toggle(!analyze)}>分析回放</button>}
       {focus && <span>第 {focus.from}–{focus.to} 批 · {item.operation} · {data.decoder}</span>}
       {data.rows.length > size && <>
         <button type="button" disabled={!page} onClick={() => turn(page-1)}>上一页</button>
@@ -114,6 +118,7 @@ function Replay({ item, path, ask, focus }: {
         <button type="button" disabled={(page+1)*size >= data.rows.length} onClick={() => turn(page+1)}>下一页</button>
       </>}
     </div>
+    {analyze && <ReplayAnalysis key={page} rows={data.rows.slice(page*size,(page+1)*size)}/>}
     <div key={page} className={styles.rows} tabIndex={0}>
       {data.rows.slice(page*size,(page+1)*size).map((row,i) => {
         const last = data.rows[page*size+i-1]?.seq ?? (focus?.from ?? item.from)-1;

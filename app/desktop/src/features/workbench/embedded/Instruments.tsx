@@ -1,9 +1,10 @@
 /* 本机硬件握手状态和通道视图选择。
- * Created on 2026-12-15
+ * Created on 2026-12-16
  * @author: https://github.com/Linmoqian
  */
 import { useEffect, useState } from "react";
-import { Cable, ChartNoAxesCombined, Cpu, Monitor, Radio, RefreshCw, Bookmark } from "lucide-react";
+import { Cable, ChartNoAxesCombined, Cpu, Monitor, Radio, RefreshCw, Activity, Bookmark } from "lucide-react";
+import { Analyzer } from "./signals/Analyzer";
 import { EvidencePanel } from "./EvidencePanel";
 import styles from "./Instruments.module.css";
 import { SerialConsole, type Source } from "./SerialConsole";
@@ -56,18 +57,23 @@ const views = [
   { label: "CAN", icon: Radio, title: "尚未选择 CAN 通道", hint: "选择 PCAN-USB 通道，查看经典 CAN 帧与信号。" },
   { label: "固件", icon: Cpu, title: "尚未选择目标板", hint: "选择目标板后核对构建产物与预期启动标识。" },
   { label: "时间轴", icon: ChartNoAxesCombined, title: "当前任务还没有事件", hint: "采集后可对照串口、CAN 和固件事件。" },
+  { label: "信号分析", icon: Activity },
   { label: "证据", icon: Bookmark },
 ];
 
 export function Instruments({ source, taskId }: { source?: Source; taskId: string }) {
-  const [current, select] = useState(views[0]);
+  const [label, select] = useState(views[0].label);
+  const current = views.find(view => view.label === label) ?? views[0];
   return <div className={styles.instruments}>
     <div className={styles.tabs} role="group" aria-label="选择视图">
       {views.map(view => <button key={view.label} type="button" aria-pressed={current === view}
-        onClick={() => select(view)}><view.icon size={15} aria-hidden />{view.label}</button>)}
+        onClick={() => select(view.label)}><view.icon size={15} aria-hidden />{view.label}</button>)}
     </div>
-    {source && <SerialConsole key={"streams:"+taskId+source.nodeId + source.memberId} source={source} view={current.label} can={current===views[1]} hidden={current !== views[0] && current !== views[1]} />}
-    {current.label === "证据" ? <EvidencePanel taskId={taskId} /> : !source && <div className={styles.empty}>
+    {source && <SerialConsole key={JSON.stringify([taskId,source.nodeId,source.memberId])}
+      source={source} view={current.label} can={current===views[1]} hidden={current !== views[0] && current !== views[1]} />}
+    {current.label === "证据" && <EvidencePanel key={taskId} taskId={taskId} />}
+    {!source && current.label==="信号分析" && <Analyzer key={taskId} tracks={[]}/>}
+    {!source && current.title && <div className={styles.empty}>
       <current.icon size={36} strokeWidth={1.4} aria-hidden />
       <strong>{current.title}</strong>
       <p>{current.hint}</p>

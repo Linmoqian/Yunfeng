@@ -1,12 +1,12 @@
 /* 按硬件进程时钟对齐事件，缺口切断信号曲线。
- * Created on 2026-12-15
+ * Created on 2026-12-16
  * @author: https://github.com/Linmoqian
  */
 import {useState} from "react";
 import type {Row} from "./SerialConsole";
 import styles from "./Serial.module.css";
 
-export type Track={id:string;resource:string;clockId?:string;clock:string;rows:Row[]};
+export type Track={id:string;resource:string;clockId?:string;clock:string;rows:Row[];offline?:boolean};
 export type Marker={id:string;at:number;label:string;clockId?:string};
 type Sample={time:number;value:number;breakBefore:boolean};
 type Range={from:number;to:number};
