@@ -1,11 +1,13 @@
+/* 会话侧栏与任务栏入口。
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
 import { useMemo, useState } from "react";
 import { Input, Button } from "antd";
-import { ArrowUpRight, ChevronRight, Plus, Search } from "lucide-react";
+import { ArrowUpRight, ChevronRight, ListTodo, MessageCircle, Plus, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-import yuncongCloud from "../../../assets/generated/yuncong-cloud.png";
 import cloudMascot from "@yunfeng/ui/assets/yunfeng-cloud.png";
-import yundianPalace from "../../../assets/generated/yundian-palace.png";
 import { MapleStatusMark } from "../../../features/workbench/MapleStatusMark";
 import { TaskRow } from "../../../features/workbench/TaskRow";
 import type { TaskSectionGroup, TaskSummary } from "../../../features/workbench/taskPresentation";
@@ -95,11 +97,11 @@ export function SessionSidebar({
           type="button"
           className="session-sidebar__taskboard"
           onClick={() => navigate("/taskboard")}
-          aria-label="打开任务看板"
+          aria-label="打开任务栏"
         >
-          <span className="session-sidebar__taskboard-icon"><img src={yundianPalace} alt="" /></span>
+          <span className="session-sidebar__taskboard-icon"><ListTodo size={18} aria-hidden="true" /></span>
           <span className="session-sidebar__taskboard-copy">
-            <strong>云殿</strong>
+            <strong>任务栏</strong>
           </span>
           <ArrowUpRight className="session-sidebar__taskboard-arrow" size={15} aria-hidden="true" />
         </button>
@@ -159,7 +161,7 @@ export function SessionSidebar({
                           ? "session-sidebar__legacy-chevron session-sidebar__legacy-chevron--open"
                           : "session-sidebar__legacy-chevron"}
                       />
-                      <img className="session-sidebar__legacy-project-cloud" src={yuncongCloud} alt="" />
+                      <MessageCircle size={15} aria-hidden="true" />
                       <span className="session-sidebar__legacy-project-name">{project}</span>
                       <span className="session-sidebar__legacy-project-count">{tasks.length}</span>
                     </button>

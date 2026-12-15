@@ -1,13 +1,11 @@
 /* LianAgent 工作区导航：项目树、会话、团队与设置入口。
- * Created on 2026-10-19
+ * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
 import { App, Input } from "antd";
-import { Archive, ChevronRight, Folder, FolderPlus, MessageSquare, MessageSquarePlus, Plus, Search, Settings, Users, X } from "lucide-react";
+import { Archive, ChevronRight, Folder, FolderPlus, ListTodo, MessageCircle, MessagesSquare, MessageSquare, MessageSquarePlus, Plus, Search, Settings, Users, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { TaskSummary } from "../taskPresentation";
-import yundianPalace from "../../../assets/generated/yundian-palace.png";
-import yuncongCloud from "../../../assets/generated/yuncong-cloud.png";
 import { NavigationGroup, NavigationReveal } from "./NavigationGroup";
 import { NavigationTaskRow } from "./NavigationTaskRow";
 import { NavigationLoadState } from "./NavigationLoadState";
@@ -74,7 +72,7 @@ export function WorkspaceNavigation(props: WorkspaceNavigationProps) {
   return <nav className={styles.navigation} aria-label="工作区导航">
     <button type="button" className={`${styles.navButton} ${styles.newChat}`} onClick={props.onNew} aria-label="新建任务"><MessageSquarePlus size={16} /><span>新建任务</span></button>
     <button type="button" className={styles.navButton} onClick={() => props.onUtility("resources", "资源")} aria-label="打开资源"><Folder size={16} /><span>资源</span></button>
-    <button type="button" className={styles.navButton} onClick={() => props.onUtility("board", "云殿")} aria-label="打开云殿"><img src={yundianPalace} alt="" width={18} height={18} /><span>云殿</span></button>
+    <button type="button" className={styles.navButton} onClick={() => props.onUtility("board", "任务栏")} aria-label="打开任务栏" title="任务栏"><ListTodo size={16} aria-hidden="true" /><span>任务栏</span></button>
     <div className={styles.search}><Search size={15} /><input type="search" value={props.search} onChange={(event) => props.onSearch(event.target.value)} placeholder="寻觅" aria-label="搜索工作区" onKeyDown={(event) => { if (event.key === "Escape") props.onSearch(""); }} />
       {props.search && <button type="button" className={styles.iconButton} onClick={() => props.onSearch("")} aria-label="清除搜索"><X size={12} /></button>}
     </div>
@@ -86,14 +84,14 @@ export function WorkspaceNavigation(props: WorkspaceNavigationProps) {
       {personalSections.map((section) => <NavigationGroup key={section.id} label={section.label} count={section.tasks.length} tone={section.id}
         open={searching || !collapsed.includes(section.id)} onToggle={() => toggle(section.id)}>{section.tasks.map(row)}</NavigationGroup>)}
       {personal.length > 0 && !visible.length && <div className={styles.empty}>没有匹配的{modeFilter === "research" ? "科研" : "开发"}会话</div>}
-      <div className={styles.sectionLabel}><img src={yuncongCloud} alt="" width={18} height={18} /><strong>云丛</strong><span>{groups.length + localProjects.length}</span><button type="button" className={styles.iconButton} onClick={newProject} aria-label="新建项目"><FolderPlus size={14} /></button></div>
+      <div className={styles.sectionLabel}><MessagesSquare size={14} aria-hidden="true" /><strong>云丛</strong><span>{groups.length + localProjects.length}</span><button type="button" className={styles.iconButton} onClick={newProject} aria-label="新建项目"><FolderPlus size={14} /></button></div>
       {groups.map((group) => {
         const open = expanded.includes(group.id) || searching;
         return <section key={group.id}>
           <div className={styles.projectRow}>
             <button type="button" className={styles.iconButton} aria-label={`${open ? "收起" : "展开"}${group.title}会话`} aria-expanded={open} onClick={() => setExpanded((current) => open ? current.filter((id) => id !== group.id) : [...current, group.id])}><ChevronRight size={14} className={styles.projectChevron} data-open={open} /></button>
             <button type="button" className={styles.navButton} onClick={() => { setExpanded((current) => [...new Set([...current, group.id])]); if (group.tasks[0]) props.onOpen(group.tasks[0]); }} title={group.id}>
-              <img src={yuncongCloud} alt="" width={18} height={18} /><span className={styles.projectInitial}>{group.title.slice(0, 1)}</span><span className={styles.projectName}>{group.title}</span>
+              <MessageCircle size={15} aria-hidden="true" /><span className={styles.projectInitial}>{group.title.slice(0, 1)}</span><span className={styles.projectName}>{group.title}</span>
             </button>
             <button type="button" className={styles.iconButton} onClick={props.onNew} aria-label={`在${group.title}中新建会话`}><Plus size={14} /></button>
           </div>
