@@ -4,10 +4,12 @@
  */
 import { useEffect, useRef, useState } from "react";
 import styles from "./Serial.module.css";
+import { useSelection } from "./Selection";
+import { RecordButton } from "./Recording";
 
 export type Source = { taskId: string; nodeId: string; memberId: string };
 type Channel = { id: string; resource: string; baud: number };
-type Row = { seq: number; timeUs: number; text: string; hex: string; gap: number };
+export type Row = { seq: number; timeUs: number; text: string; hex: string; gap: number };
 
 function endpoint({ taskId, nodeId, memberId }: Source) {
   return "/api/hardware/workspaces/" + [taskId, nodeId, memberId].map(encodeURIComponent).join("/") + "/uart";
@@ -93,10 +95,14 @@ function useStream({ taskId, nodeId, memberId }: Source, { id, resource }: Chann
 function Stream({ source, channel, attempt }: { source: Source; channel: Channel; attempt: number }) {
   const { rows, stopped, lost } = useStream(source, channel, attempt);
   if (lost) return <p role="status">采集已中断或不可访问，请刷新通道。</p>;
-  return <StreamView channel={channel} rows={rows} stopped={stopped} />;
+  const path = endpoint(source) + "/" + encodeURIComponent(channel.id);
+  return <StreamView source={source} channel={channel} path={path} rows={rows} stopped={stopped} />;
 }
 
-function StreamView({ channel, rows, stopped }: { channel: Channel; rows: Row[]; stopped: boolean }) {
+function StreamView({ channel, rows, stopped, path, source }: {
+  channel: Channel; rows: Row[]; stopped: boolean; path: string; source: Source;
+}) {
+  const selection = useSelection(path);
   const [frozen, freeze] = useState<Row[]>();
   const [filter, search] = useState("");
   const [hex, format] = useState(false);
@@ -108,11 +114,16 @@ function StreamView({ channel, rows, stopped }: { channel: Channel; rows: Row[];
   return <section className={styles.channel} aria-label={channel.resource}>
     <div className={styles.tools}>
       <strong>{channel.resource}</strong>
-      <button type="button" onClick={() => freeze(frozen ? undefined : rows)}>{frozen ? "继续滚动" : "暂停滚动"}</button>
+      {!stopped && <RecordButton path={path} source={source} operation={channel.id} resource={channel.resource} />}
+      <button type="button" disabled={selection.busy} onClick={() => {
+        selection.reset();
+        freeze(frozen ? undefined : rows);
+      }}>{frozen ? "继续滚动" : "暂停滚动"}</button>
       <button type="button" aria-pressed={hex} onClick={() => format(!hex)}>十六进制</button>
       <input type="search" aria-label="过滤串口记录" placeholder="过滤记录" value={filter} onChange={e => search(e.target.value)} />
     </div>
     {stopped && <p role="status">串口已断开，显示最后收到的记录。</p>}
+    {selection.controls}
     {frozen && <p>已新增 {rows.filter(row => row.seq > (frozen.at(-1)?.seq ?? 0)).length} 批</p>}
     <div className={styles.rows} ref={list} tabIndex={0}>
       {visible.map((row, i) => {
@@ -121,7 +132,14 @@ function StreamView({ channel, rows, stopped }: { channel: Channel; rows: Row[];
         const gap = i ? row.gap : row.seq - 1;
         return <div key={row.seq}>
           {gap > 0 && <p>缺失 {gap} 批</p>}
-          {match && <div className={styles.line}><time title={"批次 " + row.seq}>{(row.timeUs / 1e6).toFixed(3)}</time><code>{value}</code></div>}
+          {match && <div className={styles.line}>
+            <button type="button" title={"点击选择起止批次 · 第 " + row.seq + " 批"} aria-label={"选择第 " + row.seq + " 批"}
+              aria-pressed={selection.selected(row.seq)} onClick={() => {
+                freeze(visible);
+                selection.choose(row.seq);
+              }}>{(row.timeUs / 1e6).toFixed(3)}</button>
+            <code>{value}</code>
+          </div>}
         </div>;
       })}
     </div>

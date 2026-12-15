@@ -43,7 +43,7 @@
 | HW-09 | 04 | R | 串口重新枚举后沿用旧端口误连 | 枚举、核验、设置参数、连接和释放。替换设备、身份歧义、接口占用分别给出原因 | Windows 枚举、替身连接、命令行查询通过，实板待验 |
 | HW-10 | 09 | R | 一个多字节字符分两次到达后内容损坏 | 连续采集原始字节与序号，支持分段解码和十六进制查看，非法字节可追溯 | 私有流和外设替身通过，真实串口待验 |
 | HW-11 | 08、10 | U、S | 暂停滚动后无法查看期间收到的记录 | 分批刷新、过滤和有限缓存。暂停显示不停止采集，覆盖和丢帧显示缺口，过期订阅不串任务 | 本机双进程、模拟串口和桌面组件通过，实板待验 |
-| HW-12 | 11 | S、U | 任务 A 选区在 A → B → A 后丢失或泄露给 B | 保留标记、来源和选定片段，默认不持久化全流。手动录制可回放，容量不足有提示，回放无发送副作用 | 待实施 |
+| HW-12 | 11 | S、U | 任务 A 选区在 A → B → A 后丢失或泄露给 B | 保留标记、来源和选定片段，默认不持久化全流。手动录制可回放，容量不足有提示，回放无发送副作用 | 本机替身、任务切换和浏览器回放通过，实板待验 |
 | HW-13 | 12 | S、U | 未授权的日志选区进入模型请求 | 预览、按任务和服务商授权、问答、引用、回跳。切换模型服务商、扩大选区或撤权须重新核对，迟到回答不改当前选区 | 待实施 |
 
 ## C · 委托与跨电脑执行
@@ -119,7 +119,7 @@
 
 R1 为 `cargo test --manifest-path hardware-service/Cargo.toml --test protocol`。S1 为先构建硬件进程再运行 `node --test tests/hardware.test.mjs`，详见[跨栈测试](../../tests/README.md)。
 
-P2 为按上述跨栈测试说明构建 CLI、Server、团队节点与硬件服务后运行 `node --test tests/station.test.mjs`。
+P2 为按上述跨栈测试说明构建 CLI、Server、团队节点与硬件服务后运行 `node --test tests/station.test.mjs tests/station-evidence.test.mjs`。
 
 P1 使用临时目录和独立节点进程。先运行 `cargo build --locked --manifest-path team-service/Cargo.toml --features node --bin yunfeng-team-node`，再运行 `node --experimental-strip-types --test team-service/sdk/tests/programs.test.ts`。Node 24.13.0 设置 `YUNFENG_TEST_PROGRAM_LEASE=1` 时共 8 项通过。
 
@@ -166,3 +166,5 @@ P1 使用临时目录和独立节点进程。先运行 `cargo build --locked --m
 | HW-10 慢读取 | 同上 | 260 批后 gap 仍为 0，断线再次打开只报忙 | 缓存 256 批，区分游标越界、断线与占用 | gap 为 4，释放后不可读，断线禁止重开，R 共 17 项 | slow_subscriber、disconnect_requires | HW-09 设备站回归含双节点回环共 12 项通过 |
 | HW-11 设备站 | 12-15 P、S | capture 返回 INVALID_ARGUMENT，工作台无法查询通道 | 采集回执、设备站按任务查询与普通 Server 只读连接 | read-1 错任务和重放拒绝，trace-1 撤销关联后拒读 | tests/station.test.mjs 两项串口测试 | Windows 同机，Rust 外设替身 |
 | HW-11 工作台 | 12-15 U | 缺少串口选择，访问失效时残留暂停内容，同号通道刷新失败 | 独立订阅、过滤、暂停快照与失效清理 | 桌面组件 21 项通过，浏览器双通道分别过滤和显示十六进制 | program-tasks.test.tsx，浏览器测试数据截图 | 真实硬件与原生窗口另验 |
+| HW-12 选区 | 12-15 S、U | 列表 404，无法按批次选择 | 服务端复取、校验和按任务保存，前端冻结后选择起止批次 | 拒绝伪造和缺失批次，切回任务可回放 | tests/station-evidence.test.mjs、program-tasks.test.tsx | 浏览器模拟数据核对第 2–3 批与只读回放 |
+| HW-12 录制 | 12-15 S、U | 录制无状态，16 个并发读取中 12 个返回 503，无效来源返回 200，缺少录制查询和停止入口 | 同号有界排队，录制前查来源，独立元数据列表与手动停止 | 同号全部读取成功，超额停止，采集结束后可回放 | 手动录制、手动开启录制 | Windows 本机示例驱动，未覆盖实板吞吐 |

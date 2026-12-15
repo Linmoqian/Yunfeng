@@ -10,6 +10,8 @@ import { getTaskContext } from "../task/task-context.js";
 import { getTasksDir } from "../task/task-store.js";
 import type { Instance } from "./ledger.js";
 import { readStation } from "./station-reader.js";
+import { evidence, saveClip } from "./evidence.js";
+import { recording, recordings, startRecording } from "./recordings.js";
 
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const taskId = /^[a-zA-Z0-9_-]{1,128}$/;
@@ -68,7 +70,26 @@ export async function workspaceRoute(req: IncomingMessage, route: string, statio
     }
     const task = taskId.test(id) && store.get(id);
     if (kind !== "workspaces" || !task || task.status === "archived") return missing;
+    if (parts[2] === "evidence") {
+      if (req.method === "POST" && parts.length === 5 && parts[4] === "stop") return recording(id,parts[3],true);
+      if (req.method !== "GET") return missing;
+      if (parts.length === 4 && parts[3] === "recordings") {
+        return { status: 200, body: { items: recordings(id) } };
+      }
+      const saved = evidence(id, parts.slice(3));
+      if (parts.length !== 3) return saved.status === 404 && parts.length === 4 ? recording(id,parts[3]) : saved;
+      const items = [...(saved.body as { items: { createdAt: number }[] }).items,...recordings(id)];
+      return { status: 200, body: { items: items.sort((a,b) => b.createdAt - a.createdAt) } };
+    }
     const programs = load(id);
+    if (req.method === "POST" && valid && parts.length === 7 && parts[4] === "uart" && ["clips","record"].includes(parts[6])) {
+      const linked = () => {
+        const active = store.get(id);
+        return !!active && active.status !== "archived" && load(id).some(item => matches(item, target));
+      };
+      const saveAction = parts[6] === "record" ? startRecording : saveClip;
+      return await saveAction(req, station, { ...target, taskId: id, operation: parts[5] }, linked);
+    }
     if (req.method === "GET" && parts[4] === "uart" && valid) {
       if (!programs.some(item => matches(item, target))) return missing;
       const result = await readStation(station, target, id, parts.slice(5));

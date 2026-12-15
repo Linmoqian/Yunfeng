@@ -16,3 +16,11 @@
 .line { display: flex; gap: 10px; line-height: 1.6; }
 .line time { color: var(--yf-text-secondary); font-family: monospace; }
 .line code { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+
+.line button { border: 0; padding: 0 4px; align-self: start; font: inherit; font-family: monospace;
+  background: transparent; color: var(--yf-text-secondary); cursor: pointer; }
+.line button:hover, .line button[aria-pressed=true] { color: var(--yf-brand-primary); text-decoration: underline; }
+.line:has(button[aria-pressed=true]) { background: color-mix(in srgb, var(--yf-brand-primary) 10%, transparent); }
+.console :is(p, strong, button, span) { overflow-wrap: anywhere; }
+.tools + .tools { margin-top: 8px; }
+.tools button:disabled { opacity: .55; cursor: default; }

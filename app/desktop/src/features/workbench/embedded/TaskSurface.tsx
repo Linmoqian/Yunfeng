@@ -58,7 +58,7 @@ function Panes({ taskId, layout }: { taskId: string; layout: ReturnType<typeof u
       {tree}
     </section>
     <section className={styles.content} hidden={!layout.visible("content")} aria-label="通道与操作">
-      <Instruments key={source ? source.nodeId + source.memberId : "none"} source={source} />
+      <Instruments key={source ? source.nodeId + source.memberId : "none"} taskId={taskId} source={source} />
     </section>
   </>;
 }

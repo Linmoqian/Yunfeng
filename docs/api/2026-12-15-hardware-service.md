@@ -197,3 +197,22 @@ HW-10 在 Windows 声明只读 `uart.read`。限已握手的私有标准流。�
 响应均附 nodeId、memberId、taskId，禁止缓存。游标为最多 15 位十进制非负整数。桌面使用现有任务标识，任务程序关联规则同前。无匹配或已失效返回 404，越权来源或未提供管理凭据返回 403，站点不可用返回 503。
 
 普通任务 Server 以 `--read-station <可信本机设备站绝对目录>` 显式开启只读连接。只使用本机运行记录中的回环端口，校验宿主、程序和任务，不转发重定向，不向页面提供管理凭据。该选项仅用于同一操作者控制的本机两个进程。关闭视图只解除订阅，暂停滚动保留当前画面并继续接收。
+
+## 串口选区与本机录制
+
+以下接口由普通任务 Server 提供，路径相对 `/api/hardware/workspaces/{taskId}`。沿用任务可见性和工作台写入来源检查，归档任务及无效任务返回 404。保存和采集期间复核实例关联。只在工程师选段或主动录制后向任务目录写入原始数据，不自动加入对话和模型请求。
+
+| 方法及相对路径 | 请求与成功响应 |
+| --- | --- |
+| POST `/{nodeId}/{memberId}/uart/{operation}/clips` | JSON 仅含 from、to、label。首尾批次均包含，最多连续 256 批。按指定游标重新向设备站读取并返回 clip 元数据 |
+| POST `/{nodeId}/{memberId}/uart/{operation}/record` | JSON 仅含 label 和 maxBytes（1 至 8388608 的整数）。从最早可读批次开始，返回 recording 元数据，检查 state 与 reason 确认是否仍在录制 |
+| GET `/evidence` | items 为片段和录制元数据，按创建时间倒序排列 |
+| GET `/evidence/recordings` | items 仅含录制元数据，供通道核对状态 |
+| GET `/evidence/{id}` | 活动录制返回当前元数据。结束后校验摘要并附 rows，行含 seq、timeUs、text、hex。离线回放不访问设备 |
+| POST `/evidence/{id}/stop` | 空对象。返回停止后的录制元数据，重复停止保留原结果。不取消采集 |
+
+标记最长 120 个 UTF-16 码元，去空白后非空。元数据包括 version 1、id、kind、label、taskId、nodeId、memberId、operation、resource、decoder（utf8-v1）、createdAt（毫秒）、from、to、firstUs、lastUs。clip 的 digest 是元数据和 rows 的 SHA-256。recording 还含 maxBytes、bytes、gap、state（recording 或 stopped），正常落盘结束时 digest 为 JSONL 原始字节的 SHA-256。首次读取前已丢失的批次也计入 gap。摘要用于发现损坏，不认证来源。
+
+每任务最多各 128 条片段与录制。录制预算总共 64 MiB，包含活动预留，单进程同时最多 8 条，同一操作不重复启动。界面离开后任务 Server 继续录制。停止原因包括 manual、capacity、storage、changed、unlinked、unavailable、disconnected。重启遗留的未完成录制显示 interrupted，缺少有效摘要时不能作为完整录制回放。未提供自动清理或覆盖。硬件进程按同一操作号排队，所有操作合计最多 32 个在途请求。
+
+非法参数返回 400，来源或证据不存在返回 404，选区缺失、录制冲突或完整性异常返回 409，站点不可用可能返回 503，超出配额或写入失败返回 507。旧任务无证据目录时返回空列表。

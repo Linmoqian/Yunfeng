@@ -172,3 +172,81 @@ it("刷新后可恢复仍在运行的同号通道，切换任务清空原始流"
   view.rerender(<TaskSurface taskId="other" research={false} onGoal={() => {}}>另一任务</TaskSurface>);
   expect(screen.queryByText("BACK")).toBeNull();
 });
+
+const savedPath = "/api/hardware/workspaces/dev/evidence";
+const logRows = [
+  {seq:1,timeUs:10000,text:"BOOT",hex:"424f4f54"},
+  {seq:2,timeUs:14000,text:"FAIL",hex:"4641494c"},
+];
+
+function evidenceConsole(handler: (path: string, init: RequestInit) => Promise<Response>) {
+  const ids = serveConsole(async after => Response.json({ ...ids, cursor:2, gap:0, disconnected:false, rows:logRows.slice(after) }));
+  const read = window.fetch;
+  vi.stubGlobal("fetch", (url: string, init: RequestInit) =>
+    url.includes("/evidence") || init?.method === "POST" ? handler(url, init) : read(url,init));
+  return openConsole();
+}
+
+it("逆选两批只发送标记和边界，切回原任务后从证据回放", async () => {
+  const user = userEvent.setup();
+  const saved = { id:"item", taskId:"dev", operation:"read-1", resource:"console", kind:"clip", from:1,to:2,
+    label:"重启失败",nodeId:member.nodeId,memberId:member.id,createdAt:1000,digest:"a".repeat(64) };
+  const requests: unknown[] = [];
+  const view = evidenceConsole(async (url,init) => {
+    if (url === source + "/read-1/clips") {
+      requests.push(JSON.parse(String(init.body)));
+      return Response.json(saved);
+    }
+    if (url === savedPath) return Response.json({items:[saved]});
+    if (url === savedPath+"/item") return Response.json({...saved,rows:logRows});
+    return Response.json({items:[]});
+  });
+  await user.click(await screen.findByRole("button",{name:"console · 115200"}));
+  await user.click(await screen.findByRole("button",{name:"选择第 2 批"}));
+  await user.click(screen.getByRole("button",{name:"选择第 1 批"}));
+  await user.type(screen.getByLabelText("片段标记"),"重启失败");
+  await user.click(screen.getByRole("button",{name:"保存片段"}));
+  expect(await screen.findByText("片段已保存")).toBeTruthy();
+  expect(requests).toEqual([{from:1,to:2,label:"重启失败"}]);
+  for (const id of ["other","dev"]) {
+    window.history.replaceState(null,"","/?task="+id+"&view=embedded");
+    view.rerender(<TaskSurface taskId={id} research={false} onGoal={() => {}}>对话</TaskSurface>);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await user.click(await screen.findByRole("button",{name:"证据"}));
+    if (id === "other") expect(await screen.findByText("当前任务没有保存的证据")).toBeTruthy();
+  }
+  await user.click(await screen.findByRole("button",{name:"重启失败"}));
+  expect(await screen.findByText("FAIL")).toBeTruthy();
+});
+
+it("手动开启录制，证据页可停止录制并区分容量耗尽", async () => {
+  const user = userEvent.setup();
+  const item = { id:"rec", taskId:"dev", operation:"read-1", resource:"console", kind:"recording",
+    state:"recording",from:1,to:2,label:"console 录制",nodeId:member.nodeId,memberId:member.id,createdAt:1000 };
+  let active = false;
+  const posts: string[] = [];
+  evidenceConsole(async (url,init) => {
+    if (init.method === "POST") posts.push(url);
+    if (url === source + "/read-1/record") {
+      active = true;
+      return Response.json(item);
+    }
+    if (url === savedPath+"/rec/stop") {
+      active = false;
+      return Response.json({...item,state:"stopped",reason:"manual"});
+    }
+    if (url === savedPath || url === savedPath + "/recordings") return Response.json({items:[
+      active ? item : {...item,state:"stopped",reason:"manual"},
+      {...item,id:"full",state:"stopped",reason:"capacity"},
+    ]});
+    return Response.json({}, {status:404});
+  });
+  await user.click(await screen.findByRole("button",{name:"console · 115200"}));
+  await user.click(await screen.findByRole("button",{name:"开始录制"}));
+  expect(await screen.findByText("录制中，可在证据页停止")).toBeTruthy();
+  await user.click(screen.getByRole("button",{name:"证据"}));
+  expect(await screen.findByText("达到容量上限")).toBeTruthy();
+  await user.click(screen.getByRole("button",{name:"停止录制"}));
+  expect(await screen.findByText("已手动停止")).toBeTruthy();
+  expect(posts).toEqual([source+"/read-1/record",savedPath+"/rec/stop"]);
+});

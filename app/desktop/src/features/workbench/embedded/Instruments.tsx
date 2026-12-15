@@ -3,7 +3,8 @@
  * @author: https://github.com/Linmoqian
  */
 import { useEffect, useState } from "react";
-import { Cable, ChartNoAxesCombined, Cpu, Monitor, Radio, RefreshCw } from "lucide-react";
+import { Cable, ChartNoAxesCombined, Cpu, Monitor, Radio, RefreshCw, Bookmark } from "lucide-react";
+import { EvidencePanel } from "./EvidencePanel";
 import styles from "./Instruments.module.css";
 import { SerialConsole, type Source } from "./SerialConsole";
 
@@ -55,9 +56,10 @@ const views = [
   { label: "CAN", icon: Radio, title: "尚未选择 CAN 通道", hint: "选择 PCAN-USB 通道，查看经典 CAN 帧与信号。" },
   { label: "固件", icon: Cpu, title: "尚未选择目标板", hint: "选择目标板后核对构建产物与预期启动标识。" },
   { label: "时间轴", icon: ChartNoAxesCombined, title: "当前任务还没有事件", hint: "采集后可对照串口、CAN 和固件事件。" },
+  { label: "证据", icon: Bookmark },
 ];
 
-export function Instruments({ source }: { source?: Source }) {
+export function Instruments({ source, taskId }: { source?: Source; taskId: string }) {
   const [current, select] = useState(views[0]);
   return <div className={styles.instruments}>
     <div className={styles.tabs} role="group" aria-label="选择视图">
@@ -65,7 +67,7 @@ export function Instruments({ source }: { source?: Source }) {
         onClick={() => select(view)}><view.icon size={15} aria-hidden />{view.label}</button>)}
     </div>
     {source && <SerialConsole source={source} hidden={current !== views[0]} />}
-    {(!source || current !== views[0]) && <div className={styles.empty}>
+    {current.label === "证据" ? <EvidencePanel taskId={taskId} /> : (!source || current !== views[0]) && <div className={styles.empty}>
       <current.icon size={36} strokeWidth={1.4} aria-hidden />
       <strong>{current.title}</strong>
       <p>{current.hint}</p>

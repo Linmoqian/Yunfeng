@@ -89,7 +89,30 @@ export class HardwareHost {
     return parseStatus(await this.send(id, { action: "hello", protocol: 1 }), id);
   }
 
-  private send(id: string, command: object): Promise<Record<string, unknown>> {
+  // 原生回执按操作号匹配。录制、回放取段和界面订阅可同时读取同一操作。
+  private readonly tails = new Map<string, Promise<void>>();
+  private queued = 0;
+
+  private async send(id: string, command: object) {
+    const previous = this.tails.get(id);
+    const child = this.child;
+    if (!child || this.queued >= 32) throw Error("HARDWARE_BUSY");
+    this.queued++;
+    let release!: () => void;
+    const tail = new Promise<void>(resolve => { release = resolve; });
+    this.tails.set(id, tail);
+    try {
+      if (previous) await previous;
+      if (child !== this.child) throw Error("HARDWARE_CLOSED");
+      return await this.sendNow(id, command);
+    } finally {
+      this.queued--;
+      if (tail === this.tails.get(id)) this.tails.delete(id);
+      release();
+    }
+  }
+
+  private sendNow(id: string, command: object): Promise<Record<string, unknown>> {
     const child = this.child;
     const line = JSON.stringify({ ...command, id }) + "\n";
     if (!child || this.pending.has(id) || this.pending.size >= 32 || Buffer.byteLength(line) > limit) {
