@@ -12,3 +12,5 @@ pnpm smoke
 ```
 
 根目录 workspace 不安装此处依赖；沿用本目录的 `pnpm-workspace.yaml` 与锁文件。桌面与移动端入口见[客户端索引](../README.md)。
+
+无窗口设备站使用 [yunfeng hardware](../../docs/api/2026-12-15-hardware-cli.md)。构建后可直接运行 `node packages/cli/dist/index.js hardware help`。

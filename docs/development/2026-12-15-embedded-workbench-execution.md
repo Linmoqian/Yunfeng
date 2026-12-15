@@ -31,7 +31,7 @@
 | HW-02 | 01 | P | 程序进程退出后，铭牌仍被当作可执行 | 区分登记、心跳和实际可用状态。过期后显示离线，重启保留实例身份并刷新能力 | 本机节点通过 |
 | HW-03 | 01 | R、S | Server 启动原生进程后无法获取设备能力 | 新建独立 Rust crate 与私有标准流握手。公开响应含版本和可用能力，版本不兼容可诊断，退出可回收。纳入 Rust CI 与模块文档检查 | 本机进程与 HTTP 通过 |
 | HW-04 | 03 | R | 两个操作同时占用同一物理通道 | 统一资源仲裁。不同别名的同一资源冲突时返回占用状态，正常结束、超时或退出后可核实释放 | 本机进程仲裁通过 |
-| HW-05 | 02、03、04 | P | 没有桌面窗口就无法完成首次配置 | CLI 完成安装、自检、启动、配对、登记、绑定、状态查询、停用与卸载。提供委托管理入口，授权行为在 14、15、19 验收 | 待实施 |
+| HW-05 | 02、03、04 | P | 没有桌面窗口就无法完成首次配置 | CLI 完成安装、自检、启动、配对、登记、绑定、状态查询、停用与卸载。提供委托管理入口，授权行为在 14、15、19 验收 | 进行中，安装与启停通过 |
 | HW-06 | 03、04、05 | S、R | Server 重启后原操作无法定位 | 提交后按号查询进度与回执，取消有独立结果。重启后能区分终态、中断、未知，未产生第二次物理动作 | 待实施 |
 
 ## B · 任务工作台与串口诊断
@@ -119,6 +119,8 @@
 
 R1 为 `cargo test --manifest-path hardware-service/Cargo.toml --test protocol`。S1 为先构建硬件进程再运行 `node --test tests/hardware.test.mjs`，详见[跨栈测试](../../tests/README.md)。
 
+P2 为按上述跨栈测试说明构建 CLI、Server、团队节点与硬件服务后运行 `node --test tests/station.test.mjs`。
+
 P1 使用临时目录和独立节点进程。先运行 `cargo build --locked --manifest-path team-service/Cargo.toml --features node --bin yunfeng-team-node`，再运行 `node --experimental-strip-types --test team-service/sdk/tests/programs.test.ts`。Node 24.13.0 设置 `YUNFENG_TEST_PROGRAM_LEASE=1` 时共 8 项通过。
 
 | 单元及行为 | 日期、入口、环境与版本 | 红灯命令及预期失败 | 最小改动及契约 | 绿灯命令及结果 | 操作号、截图或证据引用 | 未验项、状态及提交 |
@@ -138,3 +140,7 @@ P1 使用临时目录和独立节点进程。先运行 `cargo build --locked --m
 | HW-04 释放 | 同上 | R1 返回 UNSUPPORTED | 仅原操作号可释放 | R1 拒绝旧操作释放 | only_the_owner | 通过 |
 | HW-04 多进程 | 同上 | R1 第二进程也能占用 | 共享临时目录下的操作系统文件锁 | R1 终止占用进程后可重新申请 | another_service_waits | 同目录通过 |
 | HW-04 超时 | 同上 | R1 空闲超过期限仍持锁 | 有界标准流读取与到期检查 | R1 共 8 项通过，含无效绑定 | lease_timeout、ambiguous_binding | 实物占用待验 |
+| HW-05 安装自检 | 12-15 P Windows Node 24 | P2 未返回 JSON | [CLI 登记与自检](../api/2026-12-15-hardware-cli.md) | P2 实际启动硬件程序握手 | 无窗口安装用例 | 工具和驱动另验 |
+| HW-05 前台管理 | 同上 | P2 未就绪即退出 | CLI 监管并查询节点、Server 与硬件进程 | P2 第二终端查询并停站 | 前台启动用例 | 通过 |
+| HW-05 卸载 | 同上 | P2 UNKNOWN_ACTION | 只删除已验证的安装登记 | P2 审计保留，重新安装通过 | 卸载用例 | 通过 |
+| HW-05 文件变更 | 同上 | P2 重装错误未分类 | 摘要变更拒绝启动，拒绝覆盖登记 | P2 共 4 项通过 | 组件替换用例 | 配对与成员管理待实施 |
