@@ -257,10 +257,10 @@ test("离线撤权先阻止本机提交，设备站恢复后自动送达并在�
   await assert.rejects(submit(),/DELEGATION_DENIED/);
 });
 
-function sequenceGrant(device,src,manifest) {
+function sequenceGrant(device,src,manifest,task="dev") {
   return new Promise((done,fail)=>{
     const proc=execFile(process.execPath,[...device.args("delegate"),"--caller-node",src.nodeId,"--caller-member",src.ownerId,
-      "--project","monitor","--task","dev","--resource","console","--action","sequence",
+      "--project","monitor","--task",task,"--resource","console","--action","sequence",
       "--ttl-ms","120000","--max-ms","30000","--count",String(manifest.steps.length)],
     {windowsHide:true,timeout:15000},(err,out)=>err?fail(err):done(JSON.parse(out).delegation));
     proc.stdin.end(JSON.stringify(manifest)+"\n");
@@ -306,4 +306,58 @@ test("已批准清单在发起站离线后续跑，重连原号只查结果，�
   assert.equal((await query("reboot-1")).state,"interrupted");
   await assert.rejects(query("reboot-2"),/STATION_UNAVAILABLE/);
   assert.equal((await b.run("delegations")).delegations[0].remaining,1);
+});
+
+test("原任务绑定的 Agent 独立于所有者提交已核准清单，委派回到原任务",tls,async t=>{
+  const {a,b,src,dest}=await pair(t);
+  const agent=await a.run("agent","--name","实验助手");
+  assert.notEqual(agent.memberId,src.ownerId);
+  for(let i=0;i<20;i++) {
+    if ((await b.run("callers")).callers.some(p=>p.memberId===agent.memberId && p.kind==="agent")) break;
+    if (i===19) assert.fail("未同步实验助手");
+    await delay(250);
+  }
+  const grant=await sequenceGrant(b,{...src,ownerId:agent.memberId},{id:"run-agent",
+    steps:[{id:"agent-1",action:"resource.reserve",ttlMs:800}]});
+  const target=["--peer",dest.nodeId,"--program",dest.memberId,"--delegation",grant.id,"--task","dev","--id","run-agent","--digest",grant.sequenceDigest];
+  await assert.rejects(a.run("remote-sequence",...target),/DELEGATION_DENIED/);
+  const assigned=await a.run("assign",...target,"--agent",agent.memberId);
+  assert.equal(assigned.taskId,"dev");
+  assert.equal(assigned.agentId,agent.memberId);
+  assert.equal((await b.run("delegations")).delegations[0].remaining,1);
+  const link="/hardware/workspaces/dev/"+dest.nodeId+"/"+dest.memberId;
+  let data;
+  const get=await start(t,undefined,false,async dir=>{
+    data=dir;
+    await seedTasks(dir);
+  },a.home);
+  assert.equal((await get({method:"POST",headers:{"Content-Type":"application/json"}},link)).status,200);
+  const taskPath=join(data,"tasks","dev","state.json");
+  const state=JSON.parse(await readFile(taskPath,"utf8"));
+  await writeFile(taskPath,JSON.stringify({...state,status:"running",activeToolNames:["app_hardware"]}));
+  await new Promise((done,fail)=>execFile(process.execPath,["tests/hardware-agent.mjs",a.home],{
+    windowsHide:true,timeout:30000,env:{...process.env,YUNFENG_DATA_DIR:data,YUNFENG_RUNTIME_HOME:a.home,
+      YUNFENG_AGENT_DIR:join(a.home,"test-agent"),HOME:a.home,USERPROFILE:a.home}
+  },err=>err?fail(err):done()));
+  const receipt=await b.run("operation","--id","run-agent");
+  assert.equal(receipt.callerMemberId,agent.memberId);
+  assert.equal(receipt.state,"succeeded");
+  const result=await (await get({},link+"/operations")).json();
+  assert.equal(result.items[0].id,"run-agent");
+  assert.equal(result.items[0].state,"succeeded");
+  assert.equal(result.items[0].taskId,"dev");
+  assert.equal((await get({},link.replace("/dev/","/other/")+"/operations")).status,404);
+  const science=await sequenceGrant(b,{...src,ownerId:agent.memberId},{id:"run-science",
+    steps:[{id:"science-1",action:"resource.reserve",ttlMs:500}]},"other");
+  await a.run("assign","--peer",dest.nodeId,"--program",dest.memberId,"--agent",agent.memberId,"--task","other",
+    "--delegation",science.id,"--id","run-science","--digest",science.sequenceDigest);
+  const other=link.replace("/dev/","/other/");
+  await get({method:"POST",headers:{"Content-Type":"application/json"}},other);
+  await new Promise((done,fail)=>execFile(process.execPath,["tests/hardware-research.mjs",a.home,science.sequenceDigest],{
+    windowsHide:true,timeout:30000,env:{...process.env,YUNFENG_DATA_DIR:data,YUNFENG_RUNTIME_HOME:a.home,
+      YUNFENG_AGENT_DIR:join(a.home,"test-agent"),HOME:a.home,USERPROFILE:a.home}
+  },err=>err?fail(err):done()));
+  assert.equal((await b.run("operation","--id","run-science")).callerMemberId,agent.memberId);
+  assert.equal((await (await get({},other+"/operations")).json()).items[0].id,"run-science");
+  assert.deepEqual((await (await get({},link+"/operations")).json()).items,result.items);
 });

@@ -148,3 +148,9 @@ REMOTE_UNAVAILABLE 表示无法建立或保持定向通信，REMOTE_RESULT_UNKNO
 ```
 
 取得 sequenceDigest 后，发起站用上文定向委派的目标参数加 `remote-sequence --digest <sequenceDigest>`，id 为 planned。逐步查询使用各步编号和原委托。需要停止后续步骤时可取消清单或撤销授权。已批准的设备站本地清单可以在发起机离线时继续，设备站重启不会自动重放。
+
+## 给 Agent 指定任务清单
+
+1. 在发起站运行 `yunfeng hardware agent --home <目录> --name <名称>` 登记一个独立的团队 Agent。也可使用已在该节点启用的 Agent。用 callers 在设备站核对同步结果。
+2. 设备站所有者以该 Agent 成员编号签发前述 sequence 委托。发起站所有者运行 `yunfeng hardware assign --home <目录> --agent <本机Agent编号> --task <任务号> --peer <设备站节点> --program <设备程序成员> --delegation <委托号> --id <清单号> --digest <清单摘要>`。这只登记任务分配，重复指定同一任务会更换其当前清单，原委托仍应按需在设备站撤销。
+3. 任务关联对应程序，并用 `--agent-station <发起站目录>` 显式启用任务 Server 的硬件工具。只读取串口的 --read-station 不会启用该工具。任务、代理、节点、清单和授权均由宿主校验。开发任务调用 app_hardware，科研任务在 execute 中操作。打开工作台时间轴刷新操作记录。

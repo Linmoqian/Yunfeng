@@ -311,3 +311,21 @@ it("远端读取中断后从原游标恢复，可见缺批与跨机时差范围"
   expect(screen.getByText("缺失 3 批")).toBeTruthy();
   expect(screen.getByText("设备站时差 +35 ± 70 ms")).toBeTruthy();
 });
+
+it("时间轴只展示当前任务和程序的操作回执，未知状态不显示为成功",async()=>{
+  const user=userEvent.setup();
+  const ids=serveConsole(async()=>Response.json({}));
+  const fallback=window.fetch;
+  const endpoint=source.replace(/uart$/,"operations");
+  let other=false;
+  vi.stubGlobal("fetch",(url:string,init:RequestInit)=>url===endpoint ? Promise.resolve(Response.json({items:[
+    {...ids,id:"boot-check",digest:"f".repeat(64),state:"unknown",taskId:other?"wrong":"dev"}]})) : fallback(url,init));
+  openConsole();
+  await user.click(await screen.findByRole("button",{name:"时间轴"}));
+  expect(await screen.findByText("boot-check")).toBeTruthy();
+  expect(screen.getByText("结果待核实")).toBeTruthy();
+  other=true;
+  await user.click(screen.getByRole("button",{name:"刷新操作记录"}));
+  expect(await screen.findByText("无法核对操作记录")).toBeTruthy();
+  expect(screen.queryByText("boot-check")).toBeNull();
+});

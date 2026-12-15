@@ -1,0 +1,12 @@
+/* 紧凑排列清单编号、设备端状态与批准摘要。
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
+.panel { padding: 14px; font-size: 13px; }
+.panel header, .panel button { display: flex; align-items: center; gap: 6px; }
+.panel header { justify-content: space-between; }
+.panel button { color: var(--yf-text-secondary); font: inherit; border: 0; background: transparent; cursor: pointer; padding: 5px; }
+.panel button:hover { color: var(--yf-brand-primary); }
+.panel article { margin-top: 12px; border-top: 1px solid var(--yf-border-divider); padding: 14px 0 4px;
+  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px 16px; overflow-wrap: anywhere; }
+.panel code, .panel p { grid-column: 1 / -1; color: var(--yf-text-secondary); font-size: 12px; }

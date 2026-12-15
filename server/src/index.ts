@@ -63,12 +63,14 @@ import type { CollectedRoute } from "./plugin/registry.js";
 import type { RouteContext } from "./plugin/types.js";
 import { closeWorkflows, recoverWorkflows } from "./task/personal-workflow.js";
 import { getResearchService } from "./research/service.js";
+import { configureHardwareAgent } from "./hardware/agent-run.js";
 
 interface CliArgs {
   port: number;
   hardwareBin?: string;
   stationHome?: string;
   readStation?: string;
+  agentStation?: string;
 }
 
 function parseArgs(argv: string[]): CliArgs {
@@ -79,6 +81,7 @@ function parseArgs(argv: string[]): CliArgs {
     if (a === "--hardware-bin") args.hardwareBin = argv[++i];
     if (a === "--station-home") args.stationHome = argv[++i];
     if (a === "--read-station") args.readStation = argv[++i];
+    if (a === "--agent-station") args.agentStation = argv[++i];
   }
   return args;
 }
@@ -354,6 +357,7 @@ const server = createServer(async (req, res) => {
 });
 
 const args = parseArgs(process.argv.slice(2));
+if (args.agentStation && !args.stationHome) configureHardwareAgent(args.agentStation);
 const hardware = new HardwareHost(args.hardwareBin);
 const station = new HardwareAdmin(hardware, args.stationHome, args.readStation);
 

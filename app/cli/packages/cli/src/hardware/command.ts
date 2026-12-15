@@ -10,6 +10,7 @@ import { network } from './network.js';
 import { bind, ports } from './bindings.js';
 import { remote } from './remote.js';
 import { transfer } from './transfer.js';
+import { assignment } from './assignment.js';
 
 const target = ['--peer','--program','--id','--task','--delegation'];
 const optionsByAction: Record<string, string[]> = {
@@ -19,6 +20,7 @@ const optionsByAction: Record<string, string[]> = {
 	'remote-revoke': ['--peer','--program','--task','--delegation'],
 	install: ['--server', '--node-bin', '--hardware-bin'],
 	register: ['--owner-name', '--name'],
+	agent: ['--name'], assign: [...target,'--agent','--digest'],
 	delegate: ['--caller-node','--caller-member','--project','--task','--resource','--action','--baud','--ttl-ms','--max-ms','--count','--digest','--bytes'],
 	transfer: [...target,'--project','--resource','--file','--part'],
 	'transfer-status': [...target,'--project','--resource'],
@@ -48,6 +50,7 @@ function help() {
 		install: '--server <index.js> --node-bin <yunfeng-team-node> --hardware-bin <yunfeng-hardware>',
 		network: 'network | pair --address <https-endpoint> | pairings | confirm --session <id> (stdin) | unpair --peer <id> | callers',
 		program: 'register --owner-name <owner> --name <program> | enable | disable | delegations',
+		agent: 'agent --name <name> | assign --agent <member> --digest <approved sha256> (remote target)',
 		withdraw: 'remote-revoke --peer <node> --program <member> --task <task> --delegation <grant>',
 		sequence: 'delegate --action sequence (stdin JSON) | remote-sequence --digest <approved sha256> (remote target)',
 		file: 'delegate --action artifact.receive --digest <sha256> --bytes <size> | transfer --file <absolute-file> [--part <index>] | transfer-status (remote target plus --resource and --project)',
@@ -84,6 +87,7 @@ async function execute([action, ...args]: string[]) {
 	const runtime = await running(home);
 	if (action === 'status') return runtime ? { ...await manage(home, action), program: await program(home, runtime) } : { running: false };
 	if (!runtime) throw new StationError('NOT_RUNNING');
+	if (action === 'agent' || action === 'assign') return assignment(home,runtime,action,options);
 	if (action === 'transfer' || action === 'transfer-status') return transfer(home,runtime,action,options);
 	if (['remote','remote-operation','remote-cancel','remote-revoke','remote-sequence'].includes(action)) return remote(home,runtime,action,options);
 	if (action === 'delegations') return stationRequest(home, runtime, 'delegations');

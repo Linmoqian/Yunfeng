@@ -18,12 +18,17 @@ import type { ResearchPatch } from "./components.js";
 import { withToolScope } from "./tool-arbiter.js";
 import type { FeedbackSink } from "./tool-feedback.js";
 import type { HorizonDomain } from "./horizon.js";
+import { agentStation, assignedSequence, hardwareRun } from "../hardware/agent-run.js";
 import { literatureEvidence, validateLiteratureLearning } from "./literature/evidence.js";
 
 export async function planAuthorized(task: TaskState, plan: Plan): Promise<boolean> {
   const config = task.autonomy!;
   let allowed = true;
   for (const step of plan.steps) {
+    if (step.action === "hardware") {
+      allowed = false;
+      continue;
+    }
     if (step.action === "read_horizon" && step.query !== undefined) {
       await projectPath(task.cwd, step.path!);
       // 查询会发往公共索引并保存报告，须确认完整计划，不能继承只读视界权限。
@@ -55,6 +60,8 @@ export class ProjectCore implements AgentCore {
     const task = this.task();
     const records = this.memory.effective(task.projectKey, task.autonomy!.goal);
     const state = await withToolScope({ signal: this.signal }, () => buildContext(task, records));
+    const sequence=assignedSequence(task.id);
+    if (sequence) state.facts.push({key:"hardware.sequence",value:sequence,timestamp:new Date().toISOString(),source:"station"});
     if (this.graphStatus) state.facts.push({ key: "component.research-graph", value: this.graphStatus(), timestamp: new Date().toISOString(), source: "UI interaction" });
     return state;
   }
@@ -86,6 +93,7 @@ export class ProjectCore implements AgentCore {
   }
   async execute(plan: Plan): Promise<Result> {
     const task = this.task();
+    if (task.autonomy?.phase === "PAUSED") throw Error("实验已暂停");
     if (!await planAuthorized(task, plan)) throw new Error("实验计划尚未授权");
     this.signal.throwIfAborted();
     const jobId = task.autonomy!.jobId!;
@@ -94,7 +102,21 @@ export class ProjectCore implements AgentCore {
       const current = this.task();
       if (current.autonomy?.jobId !== jobId || current.autonomy.phase === "PAUSED" || !await planAuthorized(current, plan)) throw new Error("TOOL_FORBIDDEN：实验计划授权已失效");
     };
-    return this.jobs.start(jobId, task.cwd, plan, this.completed, this.updateComponent, this.focusComponent, authorize, this.horizon, this.feedback);
+    return this.jobs.start(jobId, task.cwd, plan, this.completed, this.updateComponent, this.focusComponent, authorize, this.horizon, this.feedback,
+      async(id,digest,signal)=>{
+        const home=agentStation();
+        if (!home) throw Error("HARDWARE_FORBIDDEN");
+        const guard=()=>{
+          const current=this.task();
+          if (current.id!==task.id || current.mode!=="research" || current.autonomy?.jobId!==jobId
+            || !["EXECUTING","WAITING"].includes(current.autonomy.phase) || current.status==="archived"
+            || current.autonomy.authorizedPlan!==JSON.stringify(plan)
+            || (current.allowedTools && !current.allowedTools.includes("app_hardware"))) throw Error("HARDWARE_FORBIDDEN");
+        };
+        const result=await hardwareRun(home,task.id,"submit",AbortSignal.any([signal,this.signal]),guard,{id,digest});
+        if (result.state!=="succeeded") throw Error("HARDWARE_INCOMPLETE "+result.state);
+        return JSON.stringify(result);
+      });
   }
   async reflect(result: Result) {
     const task = this.task();

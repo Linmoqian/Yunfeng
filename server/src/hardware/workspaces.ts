@@ -13,6 +13,7 @@ import { readStation } from "./station-reader.js";
 import { evidence, saveClip } from "./evidence.js";
 import { recording, recordings, startRecording } from "./recordings.js";
 import { diagnosis } from "./diagnosis.js";
+import { taskReceipts } from "./agent-run.js";
 
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const taskId = /^[a-zA-Z0-9_-]{1,128}$/;
@@ -27,6 +28,10 @@ function load(id: string): Instance[] {
     || !value.programs.every((item: Instance) => item && typeof item.nodeId === "string" && uuid.test(item.nodeId)
       && typeof item.memberId === "string" && uuid.test(item.memberId))) throw new Error("UNREADABLE_WORKSPACE");
   return value.programs.map(({ nodeId, memberId }: Instance) => ({ nodeId, memberId }));
+}
+
+export function linkedProgram(id:string,target:Instance) {
+  return taskId.test(id) && load(id).some(item=>matches(item,target));
 }
 
 function save(id: string, programs: Instance[]) {
@@ -84,6 +89,10 @@ export async function workspaceRoute(req: IncomingMessage, route: string, statio
       return { status: 200, body: { items: items.sort((a,b) => b.createdAt - a.createdAt) } };
     }
     const programs = load(id);
+    if (req.method === "GET" && valid && parts.length===5 && parts[4]==="operations") {
+      if (!programs.some(item=>matches(item,target))) return missing;
+      return {status:200,headers:{"Cache-Control":"no-store"},body:{items:taskReceipts(id,target)}};
+    }
     if (req.method === "POST" && valid && parts.length === 7 && parts[4] === "uart" && ["clips","record"].includes(parts[6])) {
       const linked = () => {
         const active = store.get(id);

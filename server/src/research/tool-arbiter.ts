@@ -1,11 +1,11 @@
 /* 工具调用仲裁：宿主固定成本、有界等待、资源互斥与取消，不改变计划顺序。
- * Created on 2026-10-18
+ * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
 import { performance } from "node:perf_hooks";
 import { resolve } from "node:path";
 import { AsyncLocalStorage } from "node:async_hooks";
-export type CoreTool = "read" | "modify" | "terminal" | "horizon";
+export type CoreTool = "read" | "modify" | "terminal" | "horizon" | "hardware";
 type Resource = { key: string; write: boolean };
 export interface ToolCall { tool: CoreTool; resources: Resource[]; bytes?: number; signal?: AbortSignal; authorize?: () => Promise<void> }
 type Pending = { call: ToolCall; score: number; at: number; start: () => void; detach: () => void };
@@ -13,7 +13,7 @@ type Scope = Pick<ToolCall, "signal" | "authorize">;
 const scopes = new AsyncLocalStorage<Scope>();
 export const withToolScope = <T>(scope: Scope, operation: () => Promise<T>) => scopes.run(scope, operation);
 // v1 是可解释的相对成本策略，数值不是性能实测；模型不能传入权重或优先级。
-const cost = { read: 1, modify: 3, terminal: 8, horizon: 2 };
+const cost = { read: 1, modify: 3, terminal: 8, horizon: 2, hardware:8 };
 export const toolPolicy = { version: 1, cost, maxActive: 8, maxQueued: 32 } as const;
 export interface ToolReceipt { tool: CoreTool; score: number; waitMs: number; elapsedMs: number; outcome: "succeeded" | "failed" }
 const overlaps = (a: Resource[], b: Resource[]) => a.some((x) => b.some((y) => x.key === y.key && (x.write || y.write)));

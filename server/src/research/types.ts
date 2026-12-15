@@ -1,10 +1,11 @@
 /* 科研自治核心契约与可恢复检查点。
- * Created on 2026-10-19
+ * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
 export interface Fact { key: string; value: unknown; timestamp: string; source: string }
 export interface State { facts: Fact[]; events: unknown[]; constraints: string[]; memory: unknown[] }
 export type Step = { action: "focus_component"; component: "research-graph"; target: string }
+  | { action: "hardware"; id: string; digest: string }
   | { action: "read_file"; path: string; start_line?: number; line_count?: number }
   | { action: "patch_file"; path: string; old_text: string; new_text: string }
   | { action: "read_horizon"; domain: import("./horizon.js").HorizonDomain; query?: string; path?: string }

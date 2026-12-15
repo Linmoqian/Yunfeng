@@ -295,3 +295,15 @@ TLS 信封 op 为 program，含 v、method、id、caller、target、team、progr
 sequence 委托在设备站登记固定 id 与 steps。每步使用单独操作号，限定一个资源，继承委托中的任务及项目。当前只接收 resource.reserve、uart.capture。顺序即依赖关系，任一前置非成功时停止。设备站对规范化清单计算 SHA-256，返回 sequenceDigest。定向 request.method=sequence 仅接受 id、taskId、delegationId 和 digest。摘要错误、步骤不完整、超出预算、编号重复或授权不符均不得开始。
 
 受理回执包含 steps 编号数组、sequenceDigest 和当前执行的 current（启动前可缺省）。设备站在各步骤前复查本地直接信任、成员、物理绑定、授权、期限和可用次数。每步下发前单独记账扣次。同号复查不重新执行。撤权或取消停止后续步骤，设备站重启后原运行中清单为 interrupted，无法确定的单步下发保留 unknown。实际发起机掉线与设备站重启语义不同。
+
+## Agent 委派和任务结果
+
+仅普通任务 Server 可通过 --agent-station 指定本机受信站目录。程序成员必须已关联到当前任务。发起站保存 assignments/task-{任务号}.json，绑定本机节点、启用的 Agent、信任代次、目标实例、操作号、委托与清单摘要。受信节点控制接口 programTransport 增加 agentSend 和 agentPoll，除 send 和 poll 的参数外必须提供本机 agent 与 generation，两种方法拒绝降级为所有者。设备站保留原有授权检查。
+
+| 入口 | 权限、输入与结果 |
+| --- | --- |
+| 开发工具 app_hardware | 按 Pi 会话查任务，显式工具列表必须包含该工具。只接受 action 为 submit 或 status。提交仅启动事先分配的清单，并按原号查询，单次工具上限 310 秒。status 只查一次。任务非运行中、字段越权、身份或委托异常时拒绝 |
+| 科研 hardware 步骤 | 仅接受 action、观察所得的 id 和 digest。计划需完整审批，不继承命令权限。审批与设备委托均有效时经 execute 执行，按原任务、作业、阶段复核。仍用实验报告独立验收 |
+| GET /api/hardware/workspaces/{taskId}/{nodeId}/{memberId}/operations | 普通本地任务入口，只读当前关联实例的最近 128 份清单回执，返回 items。未关联或归档为 404。各项只含 taskId、nodeId、memberId、agentId、id、digest 和 state。任务 SSE 的 task_updated 附带同一 hardware 摘要 |
+
+HARDWARE_FORBIDDEN 拒绝新增操作，HARDWARE_RESULT_UNKNOWN 表示未取得有效回执。超时、取消等待和链路错误都不能证明设备未执行，也不会触发重新下发。设备站可能按已批准清单继续执行，要求立即阻止后续步骤时须在设备站撤权。工作台只显示最近收到的结果。

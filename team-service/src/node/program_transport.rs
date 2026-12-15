@@ -80,18 +80,37 @@ impl Node {
                 row.result = Some(result.clone());
                 return Ok(json!({"stored":true}));
             }
-            "send" | "poll" => {}
+            "send" | "poll" | "agentSend" | "agentPoll" => {}
             _ => return Err(input()),
         }
         let peer_id = field(&value, "peer")?;
         let program = field(&value, "program")?;
-        let caller = self.ownership()?.owner_id.ok_or_else(denied)?;
+        let owner = self.ownership()?.owner_id.ok_or_else(denied)?;
+        let agent_call = matches!(method, "agentSend" | "agentPoll");
+        let (method, caller) = if agent_call {
+            let agent = field(&value, "agent")?;
+            let actor = members::find(&self.store.db, &self.team()?, agent)?.ok_or_else(denied)?;
+            if actor.profile.kind != MemberKind::Agent || actor.node_id != self.identity.id {
+                return Err(denied());
+            }
+            let method = if method == "agentSend" {
+                "send"
+            } else {
+                "poll"
+            };
+            (method, agent.to_string())
+        } else {
+            (method, owner)
+        };
         self.endpoints(&caller, &self.identity.id, program, peer_id)?;
         let peer = self
             .trusted()?
             .into_iter()
             .find(|p| p.id == peer_id && !p.generation.is_empty())
             .ok_or_else(denied)?;
+        if agent_call && field(&value, "generation")? != peer.generation {
+            return Err(denied());
+        }
         let mut body = json!({"op":"program","v":1,"method":method,"id":self.identity.id,
             "caller":caller,"program":program,"team":self.team()?,"target":peer.id,"generation":peer.generation});
         if method == "send" {

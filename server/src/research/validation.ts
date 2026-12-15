@@ -1,5 +1,5 @@
 /* 校验模型提交的计划和反思，未知形状不会进入执行器。
- * Created on 2026-10-19
+ * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
 import type { Condition, Learning, Plan, Step } from "./types.js";
@@ -10,6 +10,12 @@ export { record, text } from "./values.js";
 export function step(value: unknown): Step {
   const item = record(value);
   const only = (keys: string[]) => { if (Object.keys(item).some((k) => !keys.includes(k))) throw new Error("工具步骤包含未知字段"); };
+  if (item.action === "hardware") {
+    only(["action","id","digest"]);
+    if (typeof item.id !== "string" || !/^[a-zA-Z0-9_-]{1,96}$/.test(item.id)
+      || typeof item.digest !== "string" || !/^[a-f0-9]{64}$/.test(item.digest)) throw Error("硬件清单编号或摘要无效");
+    return {action:"hardware",id:item.id,digest:item.digest};
+  }
   if (item.action === "read_horizon") {
     only(["action", "domain", "query", "path"]);
     if (!horizonDomains.includes(item.domain as HorizonDomain)) throw new Error("视界类型无效");

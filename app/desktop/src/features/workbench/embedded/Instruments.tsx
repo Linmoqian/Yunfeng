@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { Cable, ChartNoAxesCombined, Cpu, Monitor, Radio, RefreshCw, Bookmark } from "lucide-react";
 import { EvidencePanel } from "./EvidencePanel";
+import { Operations } from "./Operations";
 import styles from "./Instruments.module.css";
 import { SerialConsole, type Source } from "./SerialConsole";
 
@@ -67,7 +68,8 @@ export function Instruments({ source, taskId }: { source?: Source; taskId: strin
         onClick={() => select(view)}><view.icon size={15} aria-hidden />{view.label}</button>)}
     </div>
     {source && <SerialConsole key={source.nodeId + source.memberId} source={source} hidden={current !== views[0]} />}
-    {current.label === "证据" ? <EvidencePanel taskId={taskId} /> : (!source || current !== views[0]) && <div className={styles.empty}>
+    {source && current.label === "时间轴" ? <Operations key={taskId+source.nodeId+source.memberId} source={source} />
+      : current.label === "证据" ? <EvidencePanel taskId={taskId} /> : (!source || current !== views[0]) && <div className={styles.empty}>
       <current.icon size={36} strokeWidth={1.4} aria-hidden />
       <strong>{current.title}</strong>
       <p>{current.hint}</p>

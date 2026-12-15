@@ -25,20 +25,7 @@ import { getInterventionHandlerOrReject } from "./task/intervention-bridge.js";
 import { personalExtension } from "./agent/personal-extension.js";
 import { getPluginRegistry } from "./plugin/instance.js";
 
-import { nativeTerminalTools } from "./agent/terminal-tool.js";
-import { nativeComponentTools } from "./agent/component-tool.js";
-
-const CODING_TOOL_NAMES = ["read", "bash", "edit", "write", "grep", "find", "ls"];
-
-function withExtensionTools(session: AgentSession, toolNames: string[]): string[] {
-  if (toolNames.length === 0) return [];
-  const codingToolNames = new Set(CODING_TOOL_NAMES);
-  const extensionToolNames = session
-    .getAllTools()
-    .map((t) => t.name)
-    .filter((name) => !codingToolNames.has(name));
-  return [...new Set([...toolNames, ...extensionToolNames])];
-}
+import { sessionTools, withExtensionTools } from "./agent/session-tools.js";
 
 // ============================================================================
 // AgentSessionWrapper
@@ -745,11 +732,6 @@ export async function startRpcSession(
       ? SessionManager.open(sessionFile, undefined)
       : SessionManager.create(cwd, undefined);
 
-    let toolsOption: string[] | undefined;
-    if (toolNames !== undefined) {
-      toolsOption = toolNames.length === 0 ? [] : undefined;
-    }
-
     const trustReloadOptions = projectTrustReloadOptions(cwd, agentDir);
     const services = await createAgentSessionServices({
       cwd,
@@ -776,11 +758,10 @@ export async function startRpcSession(
     const { session: inner } = await createAgentSessionFromServices({
       services,
       sessionManager,
-      customTools: [...nativeTerminalTools(cwd), ...nativeComponentTools()],
+      ...sessionTools(cwd, () => sessionManager.getSessionId(), toolNames),
       ...(initial.model ? { model: initial.model } : {}),
       ...(initial.thinkingLevel ? { thinkingLevel: initial.thinkingLevel as ThinkingLevel } : {}),
       ...(initial.scopedModels.length > 0 ? { scopedModels: initial.scopedModels } : {}),
-      ...(toolsOption !== undefined ? { tools: toolsOption } : {}),
     });
 
     await persistExplicitStartupPreferences(

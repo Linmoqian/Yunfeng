@@ -1,5 +1,5 @@
 /* 有界实验作业执行器：无 shell，完成事件、超时与退出回收。
- * Created on 2026-10-19
+ * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
 import { traceExecution, type FeedbackSink } from "./tool-feedback.js";
@@ -15,7 +15,8 @@ import type { ResearchPatch } from "./components.js";
 export class JobExecutor {
   private readonly jobs = new Map<string, { controller: AbortController; done: Promise<void> }>();
   private closed = false;
-  start(id: string, cwd: string, plan: Plan, completed: (result: Result) => Promise<void>, updateComponent?: (patch: ResearchPatch, signal: AbortSignal) => Promise<void>, focusComponent?: (target: string) => Promise<string>, authorize?: () => Promise<void>, horizon?: (domain: import("./horizon.js").HorizonDomain) => Promise<unknown>, feedback?: FeedbackSink): Result {
+  start(id: string, cwd: string, plan: Plan, completed: (result: Result) => Promise<void>, updateComponent?: (patch: ResearchPatch, signal: AbortSignal) => Promise<void>, focusComponent?: (target: string) => Promise<string>, authorize?: () => Promise<void>, horizon?: (domain: import("./horizon.js").HorizonDomain) => Promise<unknown>, feedback?: FeedbackSink,
+    hardware?: (id:string,digest:string,signal:AbortSignal)=>Promise<string>): Result {
     if (this.closed || this.jobs.size >= 4 || this.jobs.has(id)) throw new Error("实验作业容量已满或作业重复");
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 30 * 60_000);
@@ -30,7 +31,12 @@ export class JobExecutor {
             const step = plan.steps[index]!;
             controller.signal.throwIfAborted();
             await traceExecution(id, index, step, controller.signal, feedback, async () => {
-              if (step.action === "read_file") {
+              if (step.action === "hardware") {
+                if (!hardware || !authorize) throw Error("HARDWARE_FORBIDDEN");
+                const receipt=await toolArbiter.run({tool:"hardware",resources:[{key:"hardware:"+step.id,write:true}]},
+                  ()=>hardware(step.id,step.digest,controller.signal));
+                output=(output+"\n"+receipt).slice(-65536);
+              } else if (step.action === "read_file") {
                 output = (output + "\n" + JSON.stringify({ path: step.path, ...await readText(cwd, step.path, step.start_line, step.line_count) })).slice(-65536);
               } else if (step.action === "patch_file") {
                 output = (output + "\n" + JSON.stringify({ path: step.path, ...await modifyText(cwd, step.path, step.old_text, step.new_text, controller.signal) })).slice(-65536);
