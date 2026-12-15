@@ -1,5 +1,5 @@
 /* Git diff 回归：未暂存状态列、重命名和字面量特殊路径。
- * Created on 2026-10-17
+ * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
 import { test } from "node:test";
@@ -29,8 +29,10 @@ test("未暂存修改与暂存重命名可读取，特殊路径不匹配其他�
     const renamed = await getGitFileDiff(dir, path.join(dir, "renamed.ts"));
     assert.equal(renamed.supported, true);
     assert.match(renamed.patch!, /\+changed/);
-    await writeFile(path.join(dir, ":(glob)*"), "literal\n");
-    const literal = await getGitFileDiff(dir, path.join(dir, ":(glob)*"));
+    // Windows 禁止冒号与星号，字符类仍会误匹配旁边的 renamed.ts。
+    const special = process.platform === "win32" ? "[r]enamed.ts" : ":(glob)*";
+    await writeFile(path.join(dir, special), "literal\n");
+    const literal = await getGitFileDiff(dir, path.join(dir, special));
     assert.match(literal.patch!, /\+literal/);
     assert.doesNotMatch(literal.patch!, /\+changed/);
     assert.equal((await getGitFileDiff(dir, path.join(dir, "..", "outside.ts"))).supported, false);
