@@ -4,12 +4,20 @@
 import { chmodSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import type { Delegation } from "./delegations.js";
+
+const projection = "id, task AS taskId, created AS createdAt, expires AS expiresAt, remaining, revoked AS revokedAt, scope";
+function decode(row: Record<string,unknown>): Delegation {
+  if (typeof row.scope !== "string") throw Error("INVALID_DELEGATION");
+  return {...row,scope:JSON.parse(row.scope)} as Delegation;
+}
 
 export type Instance = { nodeId: string; memberId: string };
 export type Reservation = { id: string; taskId: string; resource: string; ttlMs: number } & (
   { action: "resource.reserve"; baud?: never } | { action: "uart.capture"; baud: number }
 );
 export type Receipt = Reservation & Instance & {
+  delegationId?: string; callerNodeId?: string; callerMemberId?: string; project?: string;
   state: "dispatching" | "running" | "unknown" | "interrupted" | "failed" | "succeeded" | "cancelled";
   createdAt: number; expiresAt: number; reason?: string; session?: number;
   cancel?: "released" | "pending" | "unknown" | "finished";
@@ -52,11 +60,52 @@ export class StationLedger {
     } finally { db.close(); }
   }
 
-  /** 仅返回管理所需的摘要，不复制发送模板和构建内容。 */
+  issue({nodeId,memberId}: Instance, row: Delegation) {
+    this.use(db => db.prepare("INSERT INTO delegation(id,node,member,task,scope,expires,remaining,created) VALUES (?,?,?,?,?,?,?,?)")
+      .run(row.id,nodeId,memberId,row.taskId,JSON.stringify(row.scope),row.expiresAt,row.remaining,row.createdAt));
+  }
+
+  revoke({nodeId,memberId}: Instance, id: string) {
+    const row = this.use(db => db.prepare(`UPDATE delegation SET revoked=COALESCE(revoked,?)
+      WHERE id=? AND node=? AND member=? RETURNING ${projection}`).get(Date.now(),id,nodeId,memberId));
+    return row && decode(row);
+  }
+
   delegations({ nodeId, memberId }: Instance) {
-    return this.use(db => db.prepare(`SELECT id, task AS taskId, expires AS expiresAt,
-      remaining, revoked AS revokedAt FROM delegation WHERE node=? AND member=? ORDER BY created DESC, id LIMIT 100`)
-      .all(nodeId, memberId));
+    return this.use(db => db.prepare(`SELECT ${projection} FROM delegation
+      WHERE node=? AND member=? ORDER BY created DESC, id LIMIT 100`).all(nodeId,memberId).map(decode));
+  }
+
+  delegation({nodeId,memberId}: Instance, id: string) {
+    const row = this.use(db => db.prepare(`SELECT ${projection} FROM delegation WHERE node=? AND member=? AND id=?`)
+      .get(nodeId,memberId,id));
+    return row && decode(row);
+  }
+
+  /** 写入首次下发意图与扣次共用一个事务。禁止跨异步调用保留事务。 */
+  admit({nodeId,memberId}: Instance, request: Reservation, grant: Delegation): Receipt | undefined {
+    const {project,callerNodeId,callerMemberId} = grant.scope;
+    return this.use(db => {
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        const createdAt = Date.now();
+        const expiresAt = createdAt + request.ttlMs;
+        const changed = db.prepare(`UPDATE delegation SET remaining=remaining-1
+          WHERE node=? AND member=? AND id=? AND task=? AND revoked IS NULL
+          AND created<=? AND expires>=? AND remaining>0 AND scope=?`)
+          .run(nodeId,memberId,grant.id,request.taskId,createdAt,expiresAt,JSON.stringify(grant.scope));
+        if (!changed.changes) { db.exec("ROLLBACK"); return; }
+        const receipt: Receipt = {nodeId,memberId,...request,delegationId:grant.id,project,callerNodeId,callerMemberId,
+          createdAt,expiresAt,state:"dispatching"};
+        db.prepare("INSERT INTO operation(node,member,id,receipt) VALUES (?,?,?,?)")
+          .run(nodeId,memberId,request.id,JSON.stringify(receipt));
+        db.exec("COMMIT");
+        return receipt;
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+    });
   }
 
   /** 仅列指定任务的运行中采集，忽略过期和历史进程的操作。 */

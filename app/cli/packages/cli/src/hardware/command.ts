@@ -12,6 +12,9 @@ import { bind, ports } from './bindings.js';
 const optionsByAction: Record<string, string[]> = {
 	install: ['--server', '--node-bin', '--hardware-bin'],
 	register: ['--owner-name', '--name'],
+	delegate: ['--caller-node','--caller-member','--project','--task','--resource','--action','--baud','--ttl-ms','--max-ms','--count'],
+	revoke: ['--id'],
+	invoke: ['--id','--delegation','--project','--task','--resource','--action','--baud','--ttl-ms'],
 	capture: ['--id', '--task', '--resource', '--ttl-ms', '--baud'], read: ['--id', '--task', '--after'],
 	bind: ['--resource', '--kind', '--port'],
 	submit: ['--id','--task','--resource','--ttl-ms'], operation: ['--id'], cancel: ['--id'],
@@ -24,6 +27,8 @@ async function execute([action, ...args]: string[]) {
 		install: '--server <index.js> --node-bin <yunfeng-team-node> --hardware-bin <yunfeng-hardware>',
 		network: 'network | pair --address <https-endpoint> | pairings | confirm --session <id> (stdin) | unpair --peer <id>',
 		program: 'register --owner-name <owner> --name <program> | enable | disable | delegations',
+		invoke: 'invoke --id <id> --delegation <grant> --project <project> --task <task> --resource <name> --action <resource.reserve|uart.capture> [--baud <rate>] --ttl-ms <ms>',
+		authority: 'delegate --caller-node <node> --caller-member <member> --project <project> --task <task> --resource <name> --action <resource.reserve|uart.capture> [--baud <rate>] --ttl-ms <ms> --max-ms <ms> --count <n> | revoke --id <grant>',
 		uart: 'capture --id <id> --task <task> --resource <alias> --ttl-ms <milliseconds> --baud <rate> | read --id <id> --task <task> --after <cursor>',
 		bind: 'ports | bind --resource <alias> --kind <board|uart|probe|pcan> (stdin JSON or --port COMn for uart)',
 		operations: 'submit --id <id> --task <task> --resource <alias> --ttl-ms <milliseconds> | operation --id <id> | cancel --id <id>',
@@ -50,6 +55,28 @@ async function execute([action, ...args]: string[]) {
 	if (action === 'status') return runtime ? { ...await manage(home, action), program: await program(home, runtime) } : { running: false };
 	if (!runtime) throw new StationError('NOT_RUNNING');
 	if (action === 'delegations') return stationRequest(home, runtime, 'delegations');
+	if (action === 'invoke') {
+		return stationRequest(home, runtime, 'invoke', {
+			id: options.get('--id'), delegationId: options.get('--delegation'), project: options.get('--project'),
+			taskId: options.get('--task'), resource: options.get('--resource'), action: options.get('--action'),
+			ttlMs: Number(options.get('--ttl-ms')), ...(options.has('--baud') ? { baud: Number(options.get('--baud')) } : {}),
+		});
+	}
+	if (action === 'revoke') {
+		const id = options.get('--id');
+		if (!id || !/^[a-f0-9-]{36}$/.test(id)) throw new StationError('INVALID_ARGUMENT');
+		return stationRequest(home, runtime, 'delegations/' + id + '/revoke', {});
+	}
+	if (action === 'delegate') {
+		const instance = await program(home, runtime);
+		if (!instance?.ownerVerified || !instance.available) throw new StationError('DELEGATION_DENIED');
+		return stationRequest(home, runtime, 'delegations', {
+			callerNodeId: options.get('--caller-node'), callerMemberId: options.get('--caller-member'),
+			project: options.get('--project'), taskId: options.get('--task'), resource: options.get('--resource'),
+			action: options.get('--action'), ttlMs: Number(options.get('--ttl-ms')), maxMs: Number(options.get('--max-ms')),
+			count: Number(options.get('--count')), ...(options.has('--baud') ? { baud: Number(options.get('--baud')) } : {}),
+		});
+	}
 	if (['submit', 'operation', 'cancel', 'capture', 'read'].includes(action)) {
 		const id = options.get('--id');
 		if (!id || !/^[a-zA-Z0-9_-][a-zA-Z0-9_.:-]{0,95}$/.test(id)) throw new StationError('INVALID_ARGUMENT');

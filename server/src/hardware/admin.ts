@@ -10,15 +10,22 @@ import type { HardwareHost } from "./host.js";
 import { StationLedger } from "./ledger.js";
 import { operations } from "./operations.js";
 import { workspaceRoute } from "./workspaces.js";
+import { invoke, manage, summary } from "./delegations.js";
+import { requestFields } from "./evidence.js";
 
-function identify(home: string) {
+function identify(home: string, withOwner: true): import("./delegations.js").Program;
+function identify(home: string): import("./ledger.js").Instance;
+function identify(home: string, withOwner = false) {
   const data: unknown = JSON.parse(readFileSync(join(home, "program.json"), "utf8"));
   if (!data || typeof data !== "object" || !("memberId" in data) || !("nodeId" in data)
     || typeof data.nodeId !== "string" || typeof data.memberId !== "string"
     || ![data.memberId, data.nodeId].every(id => /^[a-f0-9-]{36}$/i.test(id))) {
     throw new Error("INVALID_PROGRAM");
   }
-  return { nodeId: data.nodeId, memberId: data.memberId };
+  const ids = { nodeId: data.nodeId, memberId: data.memberId };
+  if (!withOwner) return ids;
+  if (!("ownerId" in data) || typeof data.ownerId !== "string") throw Error("INVALID_OWNER");
+  return {...ids,ownerId:data.ownerId};
 }
 
 export class HardwareAdmin {
@@ -52,6 +59,15 @@ export class HardwareAdmin {
         return { status: 200, body: { ...ids, ports: await this.hardware.ports() } };
       } catch { return { status: 503, body: { error: "UART_UNAVAILABLE" } }; }
     }
+    if (route === "/hardware/invoke" && req.method === "POST" && req.headers["content-type"] === "application/json") {
+      try {
+        const program = identify(this.home,true);
+        const caller = {nodeId:program.nodeId,memberId:program.ownerId};
+        const data = await requestFields(req);
+        if (data) return await invoke(data,caller,program,this.home,this.ledger,this.hardware);
+      } catch { return { status:503,body:{error:"STATION_UNAVAILABLE"} }; }
+      return {status:403,body:{error:"DELEGATION_DENIED"}};
+    }
     if (route.startsWith("/hardware/operations")) {
       try {
         return await operations(req, route, identify(this.home), this.home, this.ledger, this.hardware);
@@ -60,10 +76,14 @@ export class HardwareAdmin {
     if (route === "/hardware/delegations" && req.method === "GET") {
       try {
         const ids = identify(this.home);
-        return { status: 200, body: { ...ids, delegations: this.ledger.delegations(ids) } };
+        return { status: 200, body: { ...ids, delegations: this.ledger.delegations(ids).map(summary) } };
       } catch {
         return { status: 503, body: { error: "STATION_UNAVAILABLE" } };
       }
+    }
+    if (route.startsWith("/hardware/delegations")) {
+      try { return await manage(req,route,this.home,identify(this.home,true),this.ledger); }
+      catch { return { status: 503, body: { error: "STATION_UNAVAILABLE" } }; }
     }
     return { status: 404, body: { error: "UNKNOWN_HARDWARE_ROUTE" } };
   }

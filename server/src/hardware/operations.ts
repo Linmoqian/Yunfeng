@@ -8,7 +8,7 @@ import { join } from "node:path";
 import type { HardwareHost } from "./host.js";
 import type { Instance, Receipt, Reservation, StationLedger } from "./ledger.js";
 
-function bindings(home: string, memberId: string) {
+export function bindings(home: string, memberId: string) {
   const key = createHash("sha256").update(memberId).digest("hex");
   const dir = join(home, "bindings", key);
   return readdirSync(dir).filter(name => /^resource-[a-z][a-z0-9_-]{0,63}\.json$/.test(name)).map(name => {
@@ -34,6 +34,10 @@ async function body(req: IncomingMessage): Promise<Reservation | undefined> {
     chunks.push(chunk);
   }
   const data: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  return parseOperation(data);
+}
+
+export function parseOperation(data: unknown): Reservation | undefined {
   if (!data || typeof data !== "object"
     || !("id" in data) || !valid(data.id) || !("taskId" in data) || !valid(data.taskId)
     || !("action" in data)
@@ -48,7 +52,7 @@ async function body(req: IncomingMessage): Promise<Reservation | undefined> {
   }
 }
 
-async function refresh(receipt: Receipt, ledger: StationLedger, hardware: HardwareHost): Promise<Receipt> {
+export async function refresh(receipt: Receipt, ledger: StationLedger, hardware: HardwareHost): Promise<Receipt> {
   receipt = ledger.get(receipt, receipt.id) ?? receipt;
   if (receipt.state !== "running" || receipt.cancel) return receipt;
   if (receipt.session !== hardware.session) return ledger.save({ ...receipt, state: "interrupted" });
@@ -119,7 +123,7 @@ export async function operations(req: IncomingMessage, route: string, ids: Insta
   if (!request) return { status: 400, body: { error: "INVALID_OPERATION" } };
   const old = ledger.get(ids, request.id);
   if (old) {
-    if (old.taskId !== request.taskId || old.resource !== request.resource || old.ttlMs !== request.ttlMs || old.action !== request.action || old.baud !== request.baud) {
+    if (old.delegationId || old.taskId !== request.taskId || old.resource !== request.resource || old.ttlMs !== request.ttlMs || old.action !== request.action || old.baud !== request.baud) {
       return { status: 409, body: { error: "OPERATION_CONFLICT" } };
     }
     return { status: 200, body: await refresh(old, ledger, hardware) };
@@ -129,6 +133,11 @@ export async function operations(req: IncomingMessage, route: string, ids: Insta
     return { status: 404, body: { error: "RESOURCE_UNKNOWN" } };
   }
   const receipt = ledger.begin(ids, request);
+  return dispatch(receipt,resources,ledger,hardware);
+}
+
+export async function dispatch(receipt: Receipt, resources: ReturnType<typeof bindings>, ledger: StationLedger, hardware: HardwareHost) {
+  const request = receipt;
   try {
     const result = await hardware.reserve(request.id, request.resource, request.ttlMs,
       resources.map(({ resource, physical }) => ({ resource, physical })));

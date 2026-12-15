@@ -23,3 +23,5 @@ node --test tests/station.test.mjs
 使用带可信电脑扩展的团队节点时，在当前测试进程设置 `YUNFENG_TEST_STATION_TLS=1` 可追加双节点回环配对测试。该测试只连接本机临时站点，不能替代双机实验。可通过 `YUNFENG_TEST_TEAM_BIN` 指定隔离构建的团队节点绝对路径，检查旧节点兼容性。
 
 Windows 串口任务测试用 `uart_fixture` 替换真实外设，经过独立 CLI、设备站 Server、Rust 进程和普通任务 Server 读取。`hardware-server.mjs` 为测试提供临时任务目录。验证的是协议和任务隔离。
+
+串口证据和任务问答运行 `node --test tests/station-evidence.test.mjs tests/hardware-diagnosis.test.mjs`。Windows 下使用支持所有者核验的团队节点运行 `node --test tests/station-delegation.test.mjs`。旧节点不具备签发条件。

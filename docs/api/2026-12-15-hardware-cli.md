@@ -97,3 +97,16 @@ node $cli hardware stop --home $station
 | `cancel --id read-1` | 停止采集并释放通道，查询操作可核对结果 |
 
 同一台电脑的任务 Server 可指定 `--read-station` 读取对应程序和任务的活动通道。参见[本机串口采集与桌面读取](2026-12-15-hardware-service.md#本机串口采集与桌面读取)。
+
+## 所有者委托
+
+以下为 `yunfeng hardware` 的子命令，均追加 `--home <所有者独占的站点绝对目录>`。要求团队节点支持所有者核验。缺少所有者信息时仍能查看状态，不能签发新委托。例中使用演示串口资源，实际采集需先核对目标设备。
+
+| 命令 | 作用 |
+| --- | --- |
+| `delegate --caller-node <宿主ID> --caller-member <成员ID> --project monitor --task dev --resource console --action uart.capture --baud 115200 --ttl-ms 120000 --max-ms 30000 --count 2` | 指定成员在该项目任务内，未来两分钟最多启动两次采集，每次不超过 30 秒。保存返回的 delegation.id |
+| `delegations` | 查看本程序最近 100 条授权、剩余次数与撤销时间 |
+| `invoke --id read-1 --delegation <委托ID> --project monitor --task dev --resource console --action uart.capture --baud 115200 --ttl-ms 12000` | 从所有者本机执行匹配委托，调用者固定为已登记的本机所有者。操作状态沿用 operation、read、cancel 查询 |
+| `revoke --id <委托ID>` | 撤销后拒绝新操作。程序停用后仍可由本机所有者撤销，重复撤销保留首次时间 |
+
+预留使用 `--action resource.reserve` 并省略波特率。无委托的 submit 和 capture 是本机管理者主动操作，只有 invoke 走委托入口。不要向 Agent 或远端提供站点目录、站点凭据或管理端命令执行权。手机号、账号和配对码都不能替代成员 ID。

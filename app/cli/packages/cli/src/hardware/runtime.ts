@@ -31,6 +31,7 @@ export async function request(url: string, init?: RequestInit) {
 		throw new StationError((url.endsWith('/v1/local') ? 'NODE_' : 'SERVER_') + code);
 	});
 	const result: unknown = await response.json();
+	if (!response.ok && record(result) && result.error === 'DELEGATION_DENIED') throw new StationError('DELEGATION_DENIED');
 	if (!response.ok && record(result) && result.error === 'OPERATION_CONFLICT') throw new StationError('OPERATION_CONFLICT');
 	if (!response.ok || !record(result)) throw new StationError('STATION_UNAVAILABLE');
 	return result;

@@ -233,3 +233,16 @@ payload 上限 16 KiB，包含问题、批次范围、解码版本、缺失批�
 本地引用由 Server 绑定原 evidenceId、实例、操作号、通道、解码器、摘要、序号和时间范围。模型仅输出 observed、hypothesis、unknown、verify 四段文本，每段最多 2048 个 UTF-16 码元。历史保存在本任务 embedded/diagnosis.json（版本 1），不把模型文本解释成操作或验收。
 
 无效参数 400，缺少有效预览或未批准 403，任务或接口不存在 404，中止或超时 408，模型未选或工作台不可用 409，区间无效或内容过大 422，预览过多 429，模型不可用或输出无效 502，历史容量或写入失败 507。网络中断导致结果不明时先查历史，不自动重发。
+
+## 设备站管理端委托
+
+以下请求走设备站 Server 的本机管理凭据检查，不接受浏览器来源、普通任务请求或移动 Gateway。签发和使用前通过本机团队控制入口复核当前所有者及启用状态，目标固定为本机登记的 Program。仅允许已启用的 human 或 agent 成员。非本机来源必须存在直接配对，以指纹和代次摘要绑定。管理端 invoke 固定使用本机所有者身份，远端传输另行接入。
+
+| 方法及路径 | 契约 |
+| --- | --- |
+| POST `/api/hardware/delegations` | JSON 含 callerNodeId、callerMemberId、project、taskId、resource、action、ttlMs、maxMs、count。仅 uart.capture 额外要求 baud。返回 nodeId、memberId、delegation |
+| GET `/api/hardware/delegations` | 在原摘要内追加调用成员、项目、所有者和动作范围等字段，保留 id、taskId、expiresAt、remaining、revokedAt。物理指纹与信任代次摘要不返回 |
+| POST `/api/hardware/delegations/{id}/revoke` | 空 JSON 对象。返回程序标识和撤销后的 delegation，重复撤销不更改时间。停用的程序仍可撤权 |
+| POST `/api/hardware/invoke` | 预留或串口采集参数附 delegationId、project。操作回执追加 delegationId、project、callerNodeId、callerMemberId |
+
+项目与任务为 1 至 96 位字母、数字、下划线或短横线，委托资源按登记别名绑定物理身份摘要。有效时长 1 至 86400000 毫秒，单次上限不超过 300000 毫秒或总期限，次数 1 至 1000。首批只接受 resource.reserve、uart.capture，后者波特率固定在 300 至 4000000 内。尚未授权发送和烧录。设备站在原 SQLite 表内保存 scope，不改变旧操作格式。失效或范围不匹配返回 403 DELEGATION_DENIED，操作号冲突返回 409 OPERATION_CONFLICT，站点存储或服务故障返回 503。撤销阻止新动作，已受理的采集可通过 cancel 单独取消。
