@@ -1,11 +1,15 @@
 //! 硬件服务私有协议，驱动只由进程启动代码注入。
 //! Created on 2026-12-15
 //! @author: https://github.com/Linmoqian
+pub mod can;
+mod can_capture;
 mod capture;
 pub mod flash;
 pub mod programmer;
 mod resources;
 pub mod uart;
+#[cfg(windows)]
+mod windows_can;
 #[cfg(windows)]
 mod windows_uart;
 use resources::Resources;
@@ -35,7 +39,14 @@ fn handle(input: Value, ready: &mut bool, resources: &mut Resources) -> Value {
         }
         let mut capabilities = vec!["resource.reserve", "resource.release", "resource.inspect"];
         if cfg!(windows) {
-            capabilities.extend(["uart.list", "uart.open", "uart.read"]);
+            capabilities.extend([
+                "uart.list",
+                "uart.open",
+                "uart.read",
+                "can.list",
+                "can.open",
+                "can.read",
+            ]);
         }
         return json!({"id": id, "result": {
             "protocol": 1, "version": env!("CARGO_PKG_VERSION"), "capabilities": capabilities
@@ -82,8 +93,18 @@ fn read_frames(
 /// 在一对有界消息流上提供协议，输入结束时释放全部会话资源。
 pub fn serve(
     input: impl BufRead + Send + 'static,
+    out: impl Write,
+    driver: impl uart::Driver + 'static,
+) -> io::Result<()> {
+    serve_with_can(input, out, driver, can::Platform)
+}
+
+/// 两种总线复用资源租约，只在启动时注入设备驱动。
+pub fn serve_with_can(
+    input: impl BufRead + Send + 'static,
     mut out: impl Write,
     driver: impl uart::Driver + 'static,
+    can: impl can::Driver + 'static,
 ) -> io::Result<()> {
     // 隔离阻塞读，半帧或空闲管道都不能拖延租约到期。最多预读一条消息。
     let (tx, rx) = mpsc::sync_channel(1);
@@ -91,7 +112,7 @@ pub fn serve(
         .name("hardware-input".into())
         .spawn(move || read_frames(input, tx))?;
     let mut ready = false;
-    let mut resources = Resources::new(driver);
+    let mut resources = Resources::new(driver, can);
     loop {
         let message = match resources.poll() {
             Some(wait) => match rx.recv_timeout(wait) {

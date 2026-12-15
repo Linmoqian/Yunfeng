@@ -330,3 +330,11 @@ profile 包含 board、serial、uid、capacity（字节）、files（按地址�
 programTransport 定向请求 method=flash，携带 id、taskId、delegationId、project、resource、buildId。只接受 firmware.flash 委托，需与 firmware.receive 成功回执同板、同配方、同调用者与配对代次。复验分件与总摘要后按原子事务扣一次并落下发意图。相同 id 重取原回执，冲突返回 409。仅本机可信配置生成工具参数。开始后按工具结束点返回，异常中断记 unknown。回执包含 buildId、digest、board、stage、state、verified 和可选 reason。占用同一串口的独立采集只允许同任务同工程同成员交接，原操作结束后产生 gap.from 和 at，原授权仍有效且身份复核成功才在原剩余时长内恢复，记录 resumeId、resumedAt。
 
 仅在确认校验和复位成功后，按板级配置独立开启最长 5 秒的被动串口采集，受操作截止时间和撤权限制。boot.state 取 passed、failed 或 unverified，分别表示本轮完整行匹配、同格式但版本不同、未取得可用证据。只保留通道、判定时间、序号、单调时标和匹配行摘要或缺证原因，不回传未选日志。工具退出与新开串口之间可能漏掉短暂启动输出，这种情况不能判为通过。
+
+## 经典 CAN 私有标准流
+
+Windows 使用系统目录的 PCANBasic.dll。依据 [PEAK 参数说明](https://www.peak-system.com/produktcd/Develop/PC%20interfaces/Windows/PCAN-Basic%20API/PCAN-Parameter_Documentation.pdf#page=67) 与 [C 接口](https://www.peak-system.com/produktcd/Develop/PC%20interfaces/Windows/PCAN-Basic%20API/Include/PCANBasic.h) 定义调用和时间戳。
+
+- can.list 无需占用。返回 adapters，每项为 deviceId、available、fingerprint。只处理经典 PCAN-USB 的首通道。0、255、全一和重复设备号不提供指纹。缺库返回 PCAN_UNAVAILABLE。
+- can.open 要求预留的 id、resource 和 bitrate（125000、250000、500000、1000000）。重枚举核对唯一身份与通道可用性。先设置并读回监听，再初始化，复核设备号和监听。成功返回 state=listening 和 bitrate。监听不确定返回 LISTEN_UNCONFIRMED。release、租约到期与退出释放通道。
+- can.read 参数同 uart.read，最多返回 128 行，缓存最近 4096 帧。每行追加 frame，包含 canId、extended、rtr、dlc、deviceUs。timeUs 是采集进程单调时间，deviceUs 来自适配器。远程请求帧没有数据字节。通道故障通过 error 报告，缓存读完后 disconnected 为真。
