@@ -9,12 +9,13 @@ import type { Instance, StationLedger } from "./ledger.js";
 import { requestFields } from "./evidence.js";
 import { bindings, dispatch, parseOperation, refresh } from "./operations.js";
 import type { HardwareHost } from "./host.js";
+import { templateDigest } from "./templates.js";
 
 export type Program = Instance & { ownerId: string };
 export type Scope = {
   ownerId: string; callerNodeId: string; callerMemberId: string; project: string;
   resource: string; physical: string; trust: string; maxMs: number;
-  action: "uart.capture" | "resource.reserve"; baud?: number;
+  action: "uart.capture" | "resource.reserve" | "uart.send" | "can.send"; baud?: number; templateDigest?: string;
 };
 export type Delegation = {
   id: string; taskId: string; createdAt: number; revokedAt: number | null;
@@ -73,18 +74,38 @@ export function summary({scope,...rest}: Delegation) {
 async function issue(home: string, program: Program, data: Record<string,unknown>): Promise<Delegation | undefined> {
   const {callerNodeId,callerMemberId,project,taskId,resource,action,baud,ttlMs,maxMs,count} = data;
   if (!id(callerNodeId) || !id(callerMemberId) || !name(project) || !name(taskId) || !name(resource)
-    || (action !== "resource.reserve" && action !== "uart.capture")
+    || (action !== "resource.reserve" && action !== "uart.capture" && action !== "uart.send" && action !== "can.send")
     || !integer(ttlMs,1,86400000) || !integer(maxMs,1,Math.min(ttlMs,300000)) || !integer(count,1,1000)) return;
-  if (action === "uart.capture" ? (!integer(baud,300,4000000) || Object.keys(data).length !== 10)
-    : (baud !== undefined || Object.keys(data).length !== 9)) return;
+  const digest = templateDigest(action,data.template);
+  if (Object.keys(data).length !== (action === "resource.reserve" ? 9 : 10)) return;
+  if (action === "uart.capture" && !integer(baud,300,4000000)) return;
+  if ((action === "uart.send" || action === "can.send") && !digest) return;
   const trust = await verifyTrust(home,program,callerNodeId,callerMemberId);
   if (!trust) return;
   const binding = bindings(home,program.memberId).find(item => item.resource === resource);
-  if (!binding || (action === "uart.capture" && !binding.uart)) return;
+  if (!binding || (action.startsWith("uart.") && !binding.uart) || (action === "can.send" && !binding.pcan)) return;
   const createdAt = Date.now();
   return {id:randomUUID(),taskId,createdAt,expiresAt:createdAt+ttlMs,remaining:count,revokedAt:null,
     scope:{ownerId:program.ownerId,callerNodeId,callerMemberId,project,resource,physical:binding.physical,trust,
-      maxMs,action,...(typeof baud === "number" ? {baud} : {})}};
+      maxMs,action,...(typeof baud === "number" ? {baud} : {}),...(digest ? {templateDigest:digest} : {})}};
+}
+
+export async function checkSend(home: string, program: Program, data: Record<string,unknown>, ledger: StationLedger) {
+  const {delegationId,taskId,project,resource,action,template} = data;
+  const digest = templateDigest(action,template);
+  if (!id(delegationId) || !digest || Object.keys(data).length !== 6) return denied;
+  const {nodeId,memberId,ownerId} = program;
+  const trust = await verifyTrust(home,program,nodeId,ownerId);
+  const grant = ledger.delegation(program,delegationId);
+  if (!trust || !grant || grant.taskId !== taskId || grant.remaining < 1 || grant.revokedAt !== null
+    || grant.expiresAt <= Date.now() || grant.createdAt > Date.now()) return denied;
+  const scope = grant.scope;
+  if (scope.ownerId !== ownerId || scope.callerNodeId !== nodeId || scope.callerMemberId !== ownerId
+    || scope.trust !== trust || scope.resource !== resource || scope.project !== project
+    || scope.action !== action || scope.templateDigest !== digest
+    || !bindings(home,memberId).some(row=>row.resource === resource && row.physical === scope.physical
+      && (action === "can.send" ? row.pcan : row.uart))) return denied;
+  return {status:200,body:{nodeId,memberId,matched:true,executed:false,remaining:grant.remaining}};
 }
 
 /** 发起身份由外层已验证的会话确定，不能读取请求中的自报身份。 */

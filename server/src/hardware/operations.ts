@@ -16,7 +16,8 @@ export function bindings(home: string, memberId: string) {
     if (!row || typeof row !== "object" || !("id" in row) || typeof row.id !== "string"
       || name !== "resource-" + row.id + ".json" || !("fingerprint" in row)
       || typeof row.fingerprint !== "string" || !/^[a-f0-9]{64}$/.test(row.fingerprint)) throw new Error("INVALID_BINDING");
-    return { resource: row.id, physical: row.fingerprint, uart: "kind" in row && row.kind === "uart" };
+    const kind = "kind" in row ? row.kind : undefined;
+    return { resource: row.id, physical: row.fingerprint, uart: kind === "uart", pcan: kind === "pcan" };
   });
 }
 

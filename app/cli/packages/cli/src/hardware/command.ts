@@ -14,6 +14,7 @@ const optionsByAction: Record<string, string[]> = {
 	register: ['--owner-name', '--name'],
 	delegate: ['--caller-node','--caller-member','--project','--task','--resource','--action','--baud','--ttl-ms','--max-ms','--count'],
 	revoke: ['--id'],
+	'check-send': ['--delegation','--project','--task','--resource','--action'],
 	invoke: ['--id','--delegation','--project','--task','--resource','--action','--baud','--ttl-ms'],
 	capture: ['--id', '--task', '--resource', '--ttl-ms', '--baud'], read: ['--id', '--task', '--after'],
 	bind: ['--resource', '--kind', '--port'],
@@ -21,12 +22,24 @@ const optionsByAction: Record<string, string[]> = {
 	pair: ['--address'], confirm: ['--session'], unpair: ['--peer'],
 };
 
+async function readTemplate() {
+	let line = '';
+	process.stdin.setEncoding('utf8');
+	for await (const chunk of process.stdin) {
+		line += chunk;
+		if (line.length > 2048) throw new StationError('DELEGATION_DENIED');
+		if (line.includes('\n')) break;
+	}
+	return JSON.parse(line) as unknown;
+}
+
 async function execute([action, ...args]: string[]) {
 	if (!action || action === 'help') return {
 		usage: 'yunfeng hardware <install|doctor|start|status|stop|uninstall> --home <absolute-directory>',
 		install: '--server <index.js> --node-bin <yunfeng-team-node> --hardware-bin <yunfeng-hardware>',
 		network: 'network | pair --address <https-endpoint> | pairings | confirm --session <id> (stdin) | unpair --peer <id>',
 		program: 'register --owner-name <owner> --name <program> | enable | disable | delegations',
+		template: 'delegate --action <uart.send|can.send> (stdin JSON) | check-send --delegation <id> --action <uart.send|can.send> --resource <name> --task <task> --project <project> (stdin JSON, never writes)',
 		invoke: 'invoke --id <id> --delegation <grant> --project <project> --task <task> --resource <name> --action <resource.reserve|uart.capture> [--baud <rate>] --ttl-ms <ms>',
 		authority: 'delegate --caller-node <node> --caller-member <member> --project <project> --task <task> --resource <name> --action <resource.reserve|uart.capture> [--baud <rate>] --ttl-ms <ms> --max-ms <ms> --count <n> | revoke --id <grant>',
 		uart: 'capture --id <id> --task <task> --resource <alias> --ttl-ms <milliseconds> --baud <rate> | read --id <id> --task <task> --after <cursor>',
@@ -55,6 +68,10 @@ async function execute([action, ...args]: string[]) {
 	if (action === 'status') return runtime ? { ...await manage(home, action), program: await program(home, runtime) } : { running: false };
 	if (!runtime) throw new StationError('NOT_RUNNING');
 	if (action === 'delegations') return stationRequest(home, runtime, 'delegations');
+	if (action === 'check-send') return stationRequest(home,runtime,'check-send',{
+		delegationId: options.get('--delegation'), taskId: options.get('--task'), project: options.get('--project'),
+		action: options.get('--action'), resource: options.get('--resource'), template: await readTemplate(),
+	});
 	if (action === 'invoke') {
 		return stationRequest(home, runtime, 'invoke', {
 			id: options.get('--id'), delegationId: options.get('--delegation'), project: options.get('--project'),
@@ -75,6 +92,7 @@ async function execute([action, ...args]: string[]) {
 			project: options.get('--project'), taskId: options.get('--task'), resource: options.get('--resource'),
 			action: options.get('--action'), ttlMs: Number(options.get('--ttl-ms')), maxMs: Number(options.get('--max-ms')),
 			count: Number(options.get('--count')), ...(options.has('--baud') ? { baud: Number(options.get('--baud')) } : {}),
+			...(['uart.send','can.send'].includes(options.get('--action') ?? '') ? { template:await readTemplate() } : {}),
 		});
 	}
 	if (['submit', 'operation', 'cancel', 'capture', 'read'].includes(action)) {

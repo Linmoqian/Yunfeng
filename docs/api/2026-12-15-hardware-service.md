@@ -246,3 +246,13 @@ payload 上限 16 KiB，包含问题、批次范围、解码版本、缺失批�
 | POST `/api/hardware/invoke` | 预留或串口采集参数附 delegationId、project。操作回执追加 delegationId、project、callerNodeId、callerMemberId |
 
 项目与任务为 1 至 96 位字母、数字、下划线或短横线，委托资源按登记别名绑定物理身份摘要。有效时长 1 至 86400000 毫秒，单次上限不超过 300000 毫秒或总期限，次数 1 至 1000。首批只接受 resource.reserve、uart.capture，后者波特率固定在 300 至 4000000 内。尚未授权发送和烧录。设备站在原 SQLite 表内保存 scope，不改变旧操作格式。失效或范围不匹配返回 403 DELEGATION_DENIED，操作号冲突返回 409 OPERATION_CONFLICT，站点存储或服务故障返回 503。撤销阻止新动作，已受理的采集可通过 cancel 单独取消。
+
+## 扣次与发送模板
+
+发起时验证操作号、委托、任务、项目、实例、物理资源摘要、动作、参数和时限。账本将首次受理和条件扣次放入同一事务，剩余时间不足以覆盖申请时长时拒绝。相同委托和操作号同内容返回原回执，内容变化返回 409。受理后下发失败或未知不退还次数，禁止自动重放。撤销、过期或余量不足时不再接受新号。
+
+委托 POST 新增 uart.send 和 can.send，使用 template 对象取代顶层 baud。仅存规范化的 templateDigest。管理端 POST `/api/hardware/check-send` 接受 delegationId、project、taskId、resource、action、template。仅校验本机所有者的未过期委托。返回 nodeId、memberId、matched、executed 和 remaining。超范围返回 403，无物理副作用，实际发送不得沿用预检结果跳过重新核验。
+
+- uart.send 模板精确匹配 baud 与 hex，允许 1 至 256 字节。
+- can.send 模板精确匹配 bitrate、extended、canId 与 hex，当前预检支持 125000、250000、500000、1000000，限普通数据帧 1 至 8 字节。布尔值 extended 区分 11 位与 29 位标识，参见 [PEAK 帧类型说明](https://www.peak-system.com/documentation/API/PCAN-Basic.Net/html/083d317e-8df1-864f-60be-04065d27d6ff.htm)。
+- hex 必须为整字节连续十六进制，不区分大小写，不接受额外字段、周期参数或通配符。目前无发送执行入口。

@@ -110,3 +110,9 @@ node $cli hardware stop --home $station
 | `revoke --id <委托ID>` | 撤销后拒绝新操作。程序停用后仍可由本机所有者撤销，重复撤销保留首次时间 |
 
 预留使用 `--action resource.reserve` 并省略波特率。无委托的 submit 和 capture 是本机管理者主动操作，只有 invoke 走委托入口。不要向 Agent 或远端提供站点目录、站点凭据或管理端命令执行权。手机号、账号和配对码都不能替代成员 ID。
+
+## 单次发送模板预检
+
+沿用 delegate 命令，action 指定 `uart.send` 或 `can.send`，省略 --baud。标准输入传一行 JSON，最多 2048 个字符。串口示例为 `{"baud":115200,"hex":"4142430a"}`，经典 CAN 示例为 `{"bitrate":500000,"extended":false,"canId":291,"hex":"0102"}`。仅在授权明确允许该内容时签发。模板内容不会出现在命令参数和授权列表中。
+
+使用 `check-send --delegation <委托ID> --project monitor --task dev --resource console --action uart.send` 和同一份标准输入检查本机所有者的委托。成功返回 matched 为 true、executed 为 false 和 remaining。只预检授权，不占用设备、不下发、不扣次。实际单次写入在 HW-31 验证。

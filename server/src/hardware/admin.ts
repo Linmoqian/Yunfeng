@@ -10,7 +10,7 @@ import type { HardwareHost } from "./host.js";
 import { StationLedger } from "./ledger.js";
 import { operations } from "./operations.js";
 import { workspaceRoute } from "./workspaces.js";
-import { invoke, manage, summary } from "./delegations.js";
+import { checkSend, invoke, manage, summary } from "./delegations.js";
 import { requestFields } from "./evidence.js";
 
 function identify(home: string, withOwner: true): import("./delegations.js").Program;
@@ -59,11 +59,13 @@ export class HardwareAdmin {
         return { status: 200, body: { ...ids, ports: await this.hardware.ports() } };
       } catch { return { status: 503, body: { error: "UART_UNAVAILABLE" } }; }
     }
-    if (route === "/hardware/invoke" && req.method === "POST" && req.headers["content-type"] === "application/json") {
+    if (["/hardware/invoke","/hardware/check-send"].includes(route)
+      && req.method === "POST" && req.headers["content-type"] === "application/json") {
       try {
         const program = identify(this.home,true);
         const caller = {nodeId:program.nodeId,memberId:program.ownerId};
         const data = await requestFields(req);
+        if (data && route === "/hardware/check-send") return await checkSend(this.home,program,data,this.ledger);
         if (data) return await invoke(data,caller,program,this.home,this.ledger,this.hardware);
       } catch { return { status:503,body:{error:"STATION_UNAVAILABLE"} }; }
       return {status:403,body:{error:"DELEGATION_DENIED"}};
