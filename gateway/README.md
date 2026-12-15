@@ -41,7 +41,7 @@ CLI 参数优先，其次环境变量，最后默认值。
 | `--upstream` | `YUNFENG_GATEWAY_UPSTREAM` | `http://127.0.0.1:8000` | 桌面端 Agent 服务地址 |
 | `--auth-token` | `YUNFENG_GATEWAY_TOKEN` | 随机生成 | 移动端访问凭证 |
 | `--cors-origin` | `YUNFENG_GATEWAY_CORS_ORIGIN` | `*` | CORS 允许来源 |
-| `--allow-all` | `YUNFENG_GATEWAY_ALLOW_ALL` | `false` | 是否放开全部 `/api/*` |
+| `--allow-all` | `YUNFENG_GATEWAY_ALLOW_ALL` | `false` | 是否放开 `/api/*`，始终排除 `/api/hardware` 及其子路径 |
 
 ## 移动端接入
 

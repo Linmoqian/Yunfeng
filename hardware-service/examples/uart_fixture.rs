@@ -26,6 +26,10 @@ impl Driver for Fixture {
         }])
     }
     fn open(&mut self, _: &Port, baud: u32) -> io::Result<Box<dyn Read>> {
+        // 只在独立测试进程中模拟下发后、返回结果前退出。
+        if baud == 123456 {
+            std::process::exit(17);
+        }
         if baud == 460800 {
             self.0 += 1;
             return Ok(Box::new(Cursor::new(

@@ -1,4 +1,6 @@
-// 网关核心：受 token 保护的 HTTP/SSE 反向代理。
+// 网关核心按令牌和路径授权转发 HTTP 与 SSE。
+// Created on 2026-12-15
+// @author: https://github.com/Linmoqian
 // 移动端只与网关通信；网关把允许的 /api 请求转发给本机桌面端服务，
 // 并在入口、SSE 生命周期与上游故障处输出关键日志。
 
@@ -81,6 +83,8 @@ function applyCors(res: ServerResponse, config: GatewayConfig): void {
 /** 默认最小权限：移动端看任务/对话与选择模型所需的路由。 */
 function isAllowedPath(pathname: string, config: GatewayConfig): boolean {
   if (pathname.startsWith("/api/") === false) return false;
+  // 站点管理与工作台证据仅允许本机直连，通配模式也不扩大授权。
+  if (pathname === "/api/hardware" || pathname.startsWith("/api/hardware/")) return false;
   if (config.allowAll) return true;
   for (const prefix of ["/api/tasks", "/api/sessions"]) {
     if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return true;
@@ -173,7 +177,7 @@ export function createGateway(config: GatewayConfig, options: GatewayOptions = {
       auth: { required: true, header: "Authorization: Bearer <token> 或 X-Yunfeng-Token" },
       upstream: { url: config.upstream, reachable },
       allowedPaths: config.allowAll
-        ? ["/api/*"]
+        ? ["/api/*", "!/api/hardware", "!/api/hardware/*"]
         : ["/api/tasks*", "/api/sessions*", "/api/models", "/api/models-config"],
     });
   }

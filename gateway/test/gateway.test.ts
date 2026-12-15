@@ -1,5 +1,6 @@
-// 网关集成测试：使用 mock 上游验证认证、路径白名单、REST 转发、
-// SSE 事件透传、上游故障与关键日志。
+// 网关集成测试，使用 mock 上游验证认证、路径白名单、SSE 透传与故障日志。
+// Created on 2026-12-15
+// @author: https://github.com/Linmoqian
 
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -192,7 +193,7 @@ test("SSE 事件流透传并输出连接/事件/关闭日志", async (t) => {
   assert.ok(gateway.logs.some((line) => line.includes("[SSE] 关闭") && line.includes("events=3") && line.includes("key_events=2")));
 });
 
-test("默认白名单拒绝 /api/files，--allow-all 开放全部 /api", async (t) => {
+test("默认白名单拒绝 /api/files，--allow-all 可开放文件接口", async (t) => {
   const upstream = await startUpstream();
   const gateway = await startGateway(upstream.port);
   const openGateway = await startGateway(upstream.port, { allowAll: true });
@@ -241,4 +242,15 @@ test("上游不可达返回结构化 502 并输出错误日志", async (t) => {
   const body = await response.json() as { error: { code: string } };
   assert.equal(body.error.code, "upstream_unreachable");
   assert.ok(gateway.logs.some((line) => line.includes("[代理] 上游不可达")));
+});
+
+test("通配转发也不允许访问设备站或本机工作台证据", async t => {
+  const upstream = await startUpstream();
+  const gateway = await startGateway(upstream.port, {allowAll:true});
+  t.after(()=>Promise.all([closeServer(upstream.server),closeServer(gateway.server)]));
+  for(const path of ["/api/hardware/send","/api/hardware/workspaces/dev/evidence","/api/hardware/peer"]){
+    const response=await fetch("http://127.0.0.1:"+gateway.port+path,{headers:{Authorization:"Bearer test-token"}});
+    assert.equal(response.status,404);
+    assert.ok(!upstream.seenPaths.includes(path));
+  }
 });
