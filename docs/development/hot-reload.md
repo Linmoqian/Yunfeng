@@ -2,7 +2,9 @@
 
 ## 统一开发入口
 
-- 桌面开发统一使用项目定义的 `pnpm tauri dev`，由 Tauri CLI 同时管理前端开发服务器和 Rust 应用进程。
+- 桌面 Web UI 日常开发先用内置浏览器打开 Vite 页面。按[桌面开发入口](../../app/desktop/scripts/dev/README.md)独立启动 Server 和 Vite，即可调试科研任务、可视化和模型问答。
+- Rust/Tauri 作为桌面薄壳。新业务状态和模型权限放在 Server，视图与交互放在 TypeScript。窗口、托盘、系统集成和确需原生权限的能力通过适配器接入，浏览器不依赖 Rust 进程。
+- 需要桌面壳联调时使用项目定义的 `pnpm tauri dev`，由 Tauri CLI 同时管理前端开发服务器和 Rust 应用进程。
 - 仓库现有两个 Tauri 壳，入口分别位于 `app/desktop/`（桌面端 Web UI + 托盘 + 后端编排）与 `app/mobile/`（移动端薄客户端 + 系统通知）。改哪个壳的前端或 Rust 代码就在哪个目录执行 `pnpm tauri dev`；两者互不关联，不要混用目录。
 - `tauri.conf.json` 的 `build.beforeDevCommand` 启动 Vite，`build.devUrl` 必须与 Vite 的开发地址和端口一致。
 - 不额外编写重复的文件监听或进程守护脚本；确有性能问题时，优先使用 `.taurignore` 排除生成文件、构建产物等无关路径。
@@ -26,7 +28,7 @@
 
 ## 验证
 
-开发环境至少验证以下路径：
+涉及桌面壳的改动至少验证以下路径：
 
 1. 修改一个 React 组件或 CSS Module，确认界面由 Vite HMR 更新且无重复订阅。
 2. 修改一个 Rust command，确认终端完成重新编译、应用自动重启且新逻辑生效。

@@ -1,5 +1,25 @@
 # 桌面开发入口
 
+## 日常调试用内置浏览器
+
+在仓库根目录打开两个终端。第一个启动 Server。若要在本机复用 Pi 的模型与凭据，只在当前进程环境显式指定已有 Pi 配置目录。该目录同时供当前服务的模型设置使用，避免在调试期间改写认证配置。
+
+```powershell
+$env:YUNFENG_AGENT_DIR = Join-Path $HOME '.pi/agent'
+pnpm --dir server exec tsx watch src/index.ts --port 18942
+```
+
+第二个启动与桌面端共用的 React 页面，使用本机代理访问上面的 Server。
+
+```powershell
+$env:YF_API_PROXY = 'http://127.0.0.1:18942'
+pnpm --dir app/desktop dev --port 5188
+```
+
+在内置浏览器访问 [工作台](http://localhost:5188/)，进入科研任务并打开生物工作台。可复制形如 `/?task=<任务 ID>&view=bio` 的地址，刷新后继续调试同一对象。新任务通过模型设置选择已授权的服务商，勿在 URL 中放置令牌。独立验收可先将 `YUNFENG_DATA_DIR` 指向专用测试目录，避免向日常任务写入测试记录。
+
+## 桌面壳联调
+
 在 `app/desktop/` 执行 `pnpm tauri dev`，也兼容项目既有的 `npm run tauri dev`。入口转交 Tauri CLI，由其启动 Vite、构建和监听 Rust。
 
 macOS 使用 Cargo runner 生成 `src-tauri/target/debug/dev-bundle/Yunfeng 开发.app`，复用项目应用标识与图标，执行本机临时签名。应用包作为开发产物留在 Cargo target 目录，不入库。
