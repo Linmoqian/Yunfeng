@@ -8,21 +8,21 @@ import type { SessionMessage, TaskState, TaskStreamEvent, TaskCommand, TaskInter
 type Listener = (event: TaskStreamEvent) => void;
 export type DemoId = "office" | "studio";
 export const names = { office: "办公电脑", studio: "设计工作站" };
-type Sample = [string, string, TaskState["status"], string];
+type Sample = [string, string, TaskState["status"], string, string];
 const samples: Record<DemoId, Sample[]> = {
   office: [
-    ["云枫", "调整移动端布局", "waiting_approval", "手机端会保留当前对话。你可以随时拉开左侧菜单查看其他项目，回到原会话时继续输入。\n\n**这次调整的三个位置**\n\n1. **设备**　从侧栏顶部切换电脑，或配对新设备。\n2. **项目**　点文件夹展开会话，点右侧的编辑图标在项目内新建。\n3. **对话**　点右上角浏览文件，输入框左侧可以切换模型和打开终端。\n\n平板横屏时，项目和对话可以并排显示。"],
-    ["云枫", "检查任务事件流", "running", "正在核对重连后的消息顺序。"],
-    ["云枫", "补充接入说明", "completed", "已整理连接引导和常见问题。"],
-    ["实验记录", "汇总本周测量结果", "waiting_input", "需要按日期还是批次汇总？"],
-    ["实验记录", "导出图表", "failed", "示例数据中缺少日期列，可以重试。"],
-    ["个人笔记", "整理会议纪要", "completed", "整理了三条待办事项。"],
+    ["云枫", "调整移动端布局", "waiting_approval", "手机端会保留当前对话。你可以随时拉开左侧菜单查看其他项目，回到原会话时继续输入。\n\n**这次调整的三个位置**\n\n1. **设备**　从侧栏顶部切换电脑，或配对新设备。\n2. **项目**　点文件夹展开会话，点右侧的编辑图标在项目内新建。\n3. **对话**　点右上角浏览文件，输入框左侧可以切换模型和打开终端。\n\n平板横屏时，项目和对话可以并排显示。", "开发助手"],
+    ["云枫", "检查任务事件流", "running", "正在核对重连后的消息顺序。", "测试助手"],
+    ["云枫", "补充接入说明", "completed", "已整理连接引导和常见问题。", "开发助手"],
+    ["实验记录", "汇总本周测量结果", "waiting_input", "需要按日期还是批次汇总？", "林舟"],
+    ["实验记录", "导出图表", "failed", "示例数据中缺少日期列，可以重试。", "测试助手"],
+    ["个人笔记", "整理会议纪要", "completed", "整理了三条待办事项。", "林舟"],
   ],
   studio: [
-    ["图标库", "确认枫叶图标方案", "waiting_approval", "图标已完成，请确认示例预览。"],
-    ["图标库", "整理图标目录", "completed", "已将常用图标分为三组。"],
-    ["作品集", "制作封面", "running", "正在组合版式。"],
-    ["作品集", "调整暗色主题", "waiting_input", "你更喜欢哪种灰色？"],
+    ["图标库", "确认枫叶图标方案", "waiting_approval", "图标已完成，请确认示例预览。", "设计助手"],
+    ["图标库", "整理图标目录", "completed", "已将常用图标分为三组。", "设计助手"],
+    ["作品集", "制作封面", "running", "正在组合版式。", "排版助手"],
+    ["作品集", "调整暗色主题", "waiting_input", "你更喜欢哪种灰色？", "陈禾"],
   ],
 };
 
@@ -31,6 +31,7 @@ export class DemoComputer implements WorkspaceClient {
   private history = new Map<string, SessionMessage[]>();
   private summaries = new Set<Listener>();
   private events = new Map<string, Listener>();
+  readonly initialOwners = new Map<string, string>();
   readonly folder: string;
   readonly name: string;
   readonly terminals: string[][] = [[], []];
@@ -38,8 +39,9 @@ export class DemoComputer implements WorkspaceClient {
   constructor(readonly id: DemoId) {
     this.name = names[id];
     this.folder = "/Projects/" + samples[id][0][0];
-    samples[id].forEach(([folder, title, status, reply], i) => {
+    samples[id].forEach(([folder, title, status, reply, owner], i) => {
       const task = this.add(title, status, { cwd: "/Projects/" + folder }, i + 1);
+      this.initialOwners.set(task.id, owner);
       this.append(task.id, "assistant", reply);
     });
   }

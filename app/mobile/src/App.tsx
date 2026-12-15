@@ -20,6 +20,7 @@ import { WindowControls } from "./components/WindowControls";
 import { Button } from "./components/ui/button";
 import type { Panel, Tool } from "./components/Sidebar";
 import { DemoComputer, type DemoId } from "./demo/computers";
+import { useDemoTeam } from "./demo/team";
 import { Tools } from "./demo/Tools";
 
 function Welcome({ connect, demo }: { connect: () => void; demo: () => void }) {
@@ -38,7 +39,8 @@ function App() {
   const [selected, choose] = useState<DemoId | null>(null);
   const pc = selected ? computers[selected] : null;
   const [panel, show] = useState<Panel | "remote" | null>(null);
-  const [newOnSwitch, setNewOnSwitch] = useState(false);
+  const team = useDemoTeam(pc);
+  const [landing, setLanding] = useState<"new" | "team">();
   const [fromEditor, setFromEditor] = useState(false);
   const gateway = useGateway(!pc);
   const remote = useRemoteDesktop();
@@ -51,7 +53,8 @@ function App() {
   useBack(panel ? close : workspaceBack);
 
   const switchComputer = (id: DemoId | null) => {
-    setNewOnSwitch(fromEditor && panel === "computers" && id !== selected);
+    const creating = fromEditor && panel === "computers" && id !== selected;
+    setLanding(panel === "team" ? "team" : creating ? "new" : undefined);
     choose(id);
     if (!id && !gateway.configured) show("settings");
     else if (!tool) close();
@@ -59,7 +62,7 @@ function App() {
   const openPanel = (name: Panel, creating = false) => {
     setFromEditor(creating && name === "computers");
     if (name === "pair") {
-      setNewOnSwitch(false);
+      setLanding(undefined);
       choose(null);
       show("settings");
     } else show(name);
@@ -73,12 +76,12 @@ function App() {
       {!pc && <ConnectionBanner online={gateway.online} onRetry={() => void gateway.checkOnline()} />}
       {client ? <Workspace key={selected ?? gateway.connectionId}
         client={client} demo={!!pc} computer={pc?.name ?? "我的电脑"} online={pc ? true : gateway.online}
-        notify={!pc && notify} initialNew={newOnSwitch} onPanel={openPanel}
+        notify={!pc && notify} landing={landing} team={team} onPanel={openPanel}
         setBack={setBack} hidden={!!pc && !!tool} /> :
         <Welcome connect={() => show("settings")} demo={() => switchComputer("office")} />}
       {pc && tool && <Tools tool={tool} pc={pc} close={close} />}
-      {(panel === "computers" || (!pc && tool)) && <ComputerPicker current={selected}
-        configured={gateway.configured} requested={tool} select={switchComputer} close={close} />}
+      {(panel === "computers" || panel === "team" || (!pc && tool)) && <ComputerPicker current={selected}
+        configured={gateway.configured} requested={panel === "team" ? "team" : tool} select={switchComputer} close={close} />}
       {pc && panel === "settings" && <div className="action-sheet-backdrop" onClick={close}>
         <section className="action-sheet pc-picker" onClick={e => e.stopPropagation()}>
           <header className="action-sheet-header">演示设置<button className="icon-button"

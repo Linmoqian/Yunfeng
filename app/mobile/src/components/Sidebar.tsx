@@ -3,28 +3,28 @@
  * @author: https://github.com/Linmoqian
  */
 import { useState } from "react";
-import { ChevronDown, Ellipsis, KanbanSquare, Plus, Search, SquarePen, Terminal, UserRound, X } from "lucide-react";
+import { ChevronDown, Ellipsis, KanbanSquare, Plus, Search, SquarePen, Terminal, UserRound, Users, X } from "lucide-react";
 import type { UseTasksResult } from "@/hooks/useTasks";
 import { MapleMark } from "./MapleMark";
 import { TaskList, type TaskActions } from "./TaskList";
 import { WindowControls } from "./WindowControls";
 
 export type Tool = "files" | "terminal";
-export type Panel = "computers" | Tool | "settings" | "pair";
+export type Panel = "computers" | "team" | Tool | "settings" | "pair";
 interface Props extends TaskActions {
   tasks: UseTasksResult;
   activeId?: string;
   computer: string;
   online: boolean | null;
   demo: boolean;
-  onBoard: () => void;
+  onView: (view: "board" | "team") => void;
   query: string;
   onQuery: (value: string) => void;
   onPanel: (panel: Panel) => void;
 }
 
 export function Sidebar(props: Props) {
-  const { tasks, computer, online, onBoard, onNew, query, onQuery, onPanel } = props;
+  const { tasks, computer, online, onView, onNew, query, onQuery, onPanel } = props;
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
   const [projects, expand] = useState(true);
@@ -43,6 +43,10 @@ export function Sidebar(props: Props) {
         </button>
         <button onClick={() => onPanel("pair")}><Plus size={17} />配对设备</button>
       </section>
+      <nav className="drawer-views" aria-label="协作">
+        <button onClick={() => onView("board")}><KanbanSquare size={17} />看板</button>
+        <button onClick={() => onView("team")}><Users size={17} />团队</button>
+      </nav>
       <div className="group-toolbar">
         <button onClick={() => expand(!projects)} aria-expanded={projects}>项目<ChevronDown size={14} /></button>
         <button className="icon-button" title="项目选项" aria-expanded={menu}
@@ -51,7 +55,6 @@ export function Sidebar(props: Props) {
       </div>
       {menu && <div className="drawer-tools">
         <button onClick={() => { setSearch(true); expand(true); setMenu(false); }}><Search size={15} />搜索</button>
-        <button onClick={() => { onBoard(); setMenu(false); }}><KanbanSquare size={15} />看板</button>
         <button onClick={() => { onPanel("terminal"); setMenu(false); }}><Terminal size={15} />终端</button>
       </div>}
       {search && <div className="drawer-search">

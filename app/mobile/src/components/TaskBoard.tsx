@@ -1,20 +1,22 @@
-/* 按任务状态横向排列五列看板
+/* 按任务状态分组的手机与平板看板
  * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
 import { MoreHorizontal } from "lucide-react";
 import type { TaskState } from "@/lib/types";
 import { BOARD_COLUMNS, groupTasksByStatus } from "@/lib/taskLabels";
+import { folderTitle } from "./TaskList";
 import { TaskStatusCapsule } from "./TaskStatusCapsule";
 
 interface TaskBoardProps {
   tasks: TaskState[];
+  owner?: (taskId: string) => string;
   onPick: (task: TaskState) => void;
   onMore: (task: TaskState) => void;
 }
 
-/** 任务看板：按状态分列、横向滚动吸附；点击卡片回到对话，更多按钮打开操作单。 */
-export function TaskBoard({ tasks, onPick, onMore }: TaskBoardProps) {
+/** 任务看板：点击卡片回到对话，更多按钮打开操作单。 */
+export function TaskBoard({ tasks, owner, onPick, onMore }: TaskBoardProps) {
   const groups = groupTasksByStatus(tasks);
 
   return (
@@ -40,10 +42,15 @@ export function TaskBoard({ tasks, onPick, onMore }: TaskBoardProps) {
                       title={task.cwd}
                     >
                       <span className="board-card-title">{task.title || "未命名任务"}</span>
-                      <TaskStatusCapsule task={task} />
-                      <small>
-                        {task.updatedAt ? new Date(task.updatedAt).toLocaleString() : ""}
-                      </small>
+                      {task.status === "running" && task.currentAction && <TaskStatusCapsule task={task} />}
+                      <span className="board-meta">
+                        <span>{folderTitle(task.cwd)}{owner && " · " + (owner(task.id) || "未分配")}</span>
+                        {task.updatedAt && <time dateTime={task.updatedAt} title={new Date(task.updatedAt).toLocaleString()}>
+                          {new Date(task.updatedAt).toLocaleString("zh-CN", {
+                            month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
+                          })}
+                        </time>}
+                      </span>
                     </button>
                     <button
                       type="button"

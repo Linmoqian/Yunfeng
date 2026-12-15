@@ -5,6 +5,7 @@
 import { useRef, type ReactNode, type TouchEvent } from "react";
 
 interface Props {
+  covered: boolean;
   open: boolean;
   narrow: boolean;
   change: (value: boolean) => void;
@@ -12,7 +13,7 @@ interface Props {
   children: ReactNode;
 }
 
-export function AppShell({ home, open, narrow, change, children }: Props) {
+export function AppShell({ covered, home, open, narrow, change, children }: Props) {
   const start = useRef<{ x: number; y: number } | null>(null);
   const shell = useRef<HTMLDivElement>(null);
   const drawer = useRef<HTMLDivElement>(null);
@@ -46,7 +47,7 @@ export function AppShell({ home, open, narrow, change, children }: Props) {
     shell.current.classList.add("dragging");
     shell.current.style.setProperty("--slide", position + "px");
   };
-  return <div className={"app-shell workspace" + (open ? " revealed" : "")} ref={shell}
+  return <div className={"app-shell workspace" + (open ? " revealed" : "")} ref={shell} inert={covered} aria-hidden={covered}
     onTouchStart={begin} onTouchMove={move} onTouchEnd={finish} onTouchCancel={() => finish()}>
     <div className="drawer-base" ref={drawer} inert={narrow && !open}>{home}</div>
     <div className="session-surface">

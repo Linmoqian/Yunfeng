@@ -11,8 +11,8 @@ import type { WorkspaceClient } from "@/lib/gateway";
 import type { TaskState } from "@/lib/types";
 import { Sidebar, type Panel } from "./Sidebar";
 import { NewTask, type Draft } from "./NewTask";
-import { ChevronLeft } from "lucide-react";
-import { TaskBoard } from "./TaskBoard";
+import type { DemoTeam } from "@/demo/team";
+import { Collaboration, type View } from "./Collaboration";
 import { AppShell } from "./AppShell";
 import { TaskActionSheet } from "./TaskActionSheet";
 import { Toast } from "./Toast";
@@ -26,7 +26,8 @@ interface Props {
   online: boolean | null;
   notify: boolean;
   onPanel: (panel: Panel, creating?: boolean) => void;
-  initialNew: boolean;
+  landing?: "new" | "team";
+  team?: DemoTeam;
   setBack: Dispatch<SetStateAction<(() => void) | undefined>>;
   hidden: boolean;
 }
@@ -34,10 +35,10 @@ interface Props {
 function useWorkspace(props: Props) {
   const [query, setQuery] = useState("");
   const [term, setTerm] = useState("");
-  const [board, setBoard] = useState(false);
-  const [creating, start] = useState(props.initialNew);
-  const initial = useRef(!props.initialNew);
-  const [drawer, show] = useState(false);
+  const [view, setView] = useState<View | null>(props.landing === "team" ? "team" : null);
+  const [creating, start] = useState(props.landing === "new");
+  const initial = useRef(!creating);
+  const [drawer, show] = useState(props.landing === "team" && window.innerWidth <= 760);
   const [narrow, setNarrow] = useState(() => window.innerWidth <= 760);
   useEffect(() => {
     const resize = () => {
@@ -58,19 +59,22 @@ function useWorkspace(props: Props) {
     initial.current = false;
     start(false);
     show(false);
-    setBoard(false);
+    setView(null);
     void task.openTask(t);
   };
   useEffect(() => {
     if (!initial.current || tasks.loading) return;
-    if (tasks.tasks.length) pick(tasks.tasks[0]);
+    if (tasks.tasks.length) {
+      initial.current = false;
+      void task.openTask(tasks.tasks[0]);
+    }
     else if (tasks.error) show(narrow);
     else { initial.current = false; start(true); }
   }, [tasks.loading, tasks.tasks, tasks.error]);
   const closeDrawer = useCallback(() => show(false), []);
   const closeAction = useCallback(() => setAction(null), []);
-  const hideBoard = useCallback(() => setBoard(false), []);
-  const previous = action ? closeAction : board ? hideBoard : drawer ? closeDrawer : undefined;
+  const closeView = useCallback(() => setView(null), []);
+  const previous = action ? closeAction : view ? closeView : drawer ? closeDrawer : undefined;
   const { setBack } = props;
   useLayoutEffect(() => {
     setBack(() => previous);
@@ -123,7 +127,7 @@ function useWorkspace(props: Props) {
       await props.client.sendTaskCommand(action.id, { type: "retry" });
       pick({ ...action, status: "running" });
     })} />;
-  return { query, setQuery, board, setBoard, creating, start, setAction, toast, say, task, tasks, models, drawer, show, narrow, initial, pick, sheet };
+  return { query, setQuery, view, setView, creating, start, setAction, toast, say, task, tasks, models, drawer, show, narrow, initial, pick, sheet };
 }
 
 export function Workspace(props: Props) {
@@ -159,25 +163,29 @@ export function Workspace(props: Props) {
 
   const chooseTask = (row: TaskState) => {
     cancelPending();
-    if (row.id === id) { w.show(false); w.setBoard(false); }
+    if (row.id === id) { w.show(false); w.setView(null); }
     else w.pick(row);
   };
+  const openView = (view: View) => {
+    if (view === "team" && !props.team) props.onPanel("team");
+    else w.setView(view);
+  };
   const home = <Sidebar computer={props.computer} onPanel={props.onPanel}
-    demo={props.demo} online={props.online} onBoard={() => w.setBoard(true)}
+    demo={props.demo} online={props.online} onView={openView}
     tasks={w.tasks} activeId={id} query={w.query} onQuery={w.setQuery}
     onPick={chooseTask} onMore={w.setAction}
     onNew={cwd => {
       if (busy) return;
       w.initial.current = false;
       w.show(false);
-      w.setBoard(false);
+      w.setView(null);
       w.task.closeTask();
       change({ ...draft, cwd: cwd ?? draft.cwd });
       w.start(true);
     }} />;
 
   return <div className="workspace-body" hidden={props.hidden}>
-    <AppShell home={home} narrow={w.narrow} open={w.drawer} change={w.show}>
+    <AppShell covered={!!w.view} home={home} narrow={w.narrow} open={w.drawer} change={w.show}>
       {!current && !w.creating && !w.tasks.error ? <p className="empty-hint">加载会话…</p> :
         !current ? <NewTask computer={props.computer} draft={draft} change={change}
         folders={w.tasks.folders} models={w.models} busy={busy} send={create}
@@ -189,13 +197,9 @@ export function Workspace(props: Props) {
             onDraft={text => setMessages(previous => ({ ...previous, [current.id]: text }))} />
         </Suspense>}
     </AppShell>
-    {w.board && <div className="board-page">
-      <header><button className="icon-button" title="返回侧栏" onClick={() => w.setBoard(false)}>
-        <ChevronLeft size={20} /></button>看板 · {props.computer}{props.demo && " · 演示数据"}
-        {w.tasks.more && <button onClick={w.tasks.loadMore}>加载更多</button>}
-      </header>
-      <TaskBoard tasks={w.tasks.tasks} onPick={chooseTask} onMore={w.setAction} />
-    </div>}
+    {w.view && <Collaboration view={w.view} onView={openView} onClose={() => w.setView(null)}
+      computer={props.computer} team={props.team} tasks={w.tasks} query={w.query.trim()}
+      onPick={chooseTask} onMore={w.setAction} />}
     {w.sheet}
     <Toast message={w.toast} />
   </div>;

@@ -4,7 +4,7 @@
  */
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
-import { render, screen, cleanup, fireEvent, waitFor, renderHook, act } from "@testing-library/react";
+import { render, within, screen, cleanup, fireEvent, waitFor, renderHook, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DemoComputer } from "./demo/computers";
 import { useTask } from "./hooks/useTask";
@@ -113,8 +113,7 @@ it("搜索后从看板返回原视图，草稿按任务隔离", async () => {
   await user.type(query, "移动端");
   await screen.findByText("调整移动端布局", { selector: ".row-title" });
   await waitFor(() => expect(screen.queryByText("检查任务事件流")).toBeNull());
-  await user.click(screen.getByTitle("项目选项"));
-  await user.click(screen.getByText("看板"));
+  await user.click(screen.getByRole("button", { name: "看板" }));
   await user.click(screen.getByText("调整移动端布局", { selector: ".board-card-title" }));
   await user.type(await screen.findByLabelText("消息"), "草稿 A");
   await user.click(screen.getByTitle("打开侧栏"));
@@ -125,6 +124,55 @@ it("搜索后从看板返回原视图，草稿按任务隔离", async () => {
   await user.click(screen.getByTitle("打开侧栏"));
   await user.click(screen.getByText("调整移动端布局", { selector: ".row-title" }));
   expect(screen.getByDisplayValue("草稿 A")).toBeTruthy();
+});
+
+it("从侧栏进入团队，分配任务后看板和会话保持同步", async () => {
+  const user = userEvent.setup();
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  render(<App />);
+  await user.click(screen.getByText("体验演示"));
+  await user.type(await screen.findByLabelText("消息"), "保留原草稿");
+  await user.click(screen.getByTitle("打开侧栏"));
+  await user.click(screen.getByRole("button", { name: "团队" }));
+  const panel = within(screen.getByRole("region", { name: "看板与团队" }));
+  const owner = panel.getByLabelText("调整移动端布局的负责人");
+  await user.selectOptions(owner, "测试助手");
+  const member = panel.getByRole("group", { name: "测试助手" });
+  expect(within(member).getByText("调整移动端布局")).toBeTruthy();
+  await user.click(panel.getByRole("button", { name: "看板" }));
+  const card = panel.getByRole("button", { name: /调整移动端布局/ });
+  expect(card.textContent).toContain("测试助手");
+  await user.click(card);
+  expect(screen.getByDisplayValue("保留原草稿")).toBeTruthy();
+  await user.click(screen.getByText("同意"));
+  await screen.findByText("已确认，布局调整完成。");
+  await user.click(screen.getByTitle("打开侧栏"));
+  await user.click(screen.getByRole("button", { name: "团队" }));
+  const group = within(screen.getByRole("group", { name: "测试助手" }));
+  await user.click(await group.findByRole("button", { name: /调整移动端布局.*已完成/ }));
+  expect(screen.getByDisplayValue("保留原草稿")).toBeTruthy();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("真实电脑可直接用看板，团队需明确选择演示电脑", async () => {
+  const user = userEvent.setup();
+  saveGatewaySettings({ baseUrl: "https://example.test", token: "fixture" });
+  vi.spyOn(GatewayClient.prototype, "subscribeTaskSummary").mockReturnValue(() => {});
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, tasks: [], total: 0 })));
+  render(<App />);
+  await user.click(await screen.findByTitle("打开侧栏"));
+  await user.click(screen.getByRole("button", { name: "看板" }));
+  const panel = within(screen.getByRole("region", { name: "看板与团队" }));
+  expect(panel.queryByText(/演示数据/)).toBeNull();
+  await user.click(panel.getByRole("button", { name: "团队" }));
+  expect(screen.getByText(/团队仅供演示/)).toBeTruthy();
+  await user.click(screen.getByTitle("关闭"));
+  await user.click(panel.getByTitle("返回侧栏"));
+  await user.click(screen.getByRole("button", { name: "团队" }));
+  await user.click(screen.getByText("设计工作站", { selector: ".pc-picker button" }));
+  expect(await screen.findByRole("group", { name: "设计助手" })).toBeTruthy();
+  expect(screen.queryByRole("group", { name: "测试助手" })).toBeNull();
 });
 
 it("已配置电脑只在明确选择后切到演示，结束真实订阅并保留配置", async () => {
