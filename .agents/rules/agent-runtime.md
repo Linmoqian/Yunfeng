@@ -1,10 +1,11 @@
 # Agent 自动化与科研运行时
 
-## 组件操作
+## 自动化接口
 
-- 优先复用现有自动化接口，让 Agent 和受信程序通过少量明确调用更新权威状态、触发组件渲染及操作。沿用权限与参数校验，新增能力同步维护调用类型、核心测试和[接口文档](api.md)。
-- 开发 Agent 使用 `app_component`，受信程序使用 `server/src/agent/component-client.ts`。详见[组件 API](../../docs/api/2026-10-14-component-sharing.md)。
-- 科研 Agent 通过 execute 中的 `update_component` 发布当前任务的报告进度、指标与结论。字段从真实项目报告读取，验收由 Runtime 附加。展示快照复用 TaskStore 和 SSE，避免独立科研状态源。见[科研组件更新](../../docs/api/2026-10-15-research-runtime.md#科研组件更新)。
+- 复用[组件接口](../../docs/api/2026-10-14-component-sharing.md#agent-与程序入口)，用最少调用操作权威状态。
+- 按 `no-prose` 将可判定约束写入类型、参数 Schema 和执行校验。用[违规用例](../../server/test/component-tool.test.ts)证明拦截生效后，移除重复提示。
+- 保留风险判断、权限、用户让权和回执要求。写入成功后仍须核实界面呈现。
+- [科研展示](../../docs/api/2026-10-15-research-runtime.md#科研组件更新)保留报告来源、Runtime 验收和任务隔离。
 
 ## Pi SDK 与任务状态
 

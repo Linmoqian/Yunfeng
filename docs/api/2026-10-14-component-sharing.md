@@ -98,8 +98,11 @@ URL、窗口标签和配置由 Rust 固定，不允许调用方提供远程页�
 | 字段 | 位置 | 类型 | 必填 | 默认值 | 约束 | 说明 |
 | --- | --- | --- | --- | --- | --- | --- |
 | component | 工具/SDK | string | 是 | — | writing/resources | 固定组件 ID |
-| action | 工具 | string | 是 | — | read/patch/open/close | SDK 用对应方法名 |
-| patch | 工具/SDK | object | patch 必填，open 可选 | — | 与现有组件 patch 相同 | read/close 拒绝此字段；open 可一步更新并打开 |
+| action | 工具 | string | 是 | — | read/status/patch/open/close/focus/blur | SDK 用对应方法名 |
+| target | 工具/SDK | string | focus 可选 | component | [当前组件的注册区域](2026-10-16-component-focus.md) | 其他操作不接受 |
+| patch | 工具/SDK | object | patch 必填，open 可选 | — | 与现有组件 patch 相同 | 其他操作不接受 |
+
+Pi 按[工具参数定义](../../server/src/agent/component-tool.ts)检查字段与结构。工具在发送前拒绝跨组件的区域和补丁字段，错误提示列出当前组件的可选项。SDK 与工具仍共用桌面端的最终数据校验、权限和[交互门禁](2026-10-16-component-interaction.md)。既有合法请求格式不变。
 
 SDK：`server/src/agent/component-client.ts`，`applicationComponents()` 仅使用桌面父进程注入的 `YUNFENG_APP_PORT` / `YUNFENG_APP_TOKEN`。它复用终端已有的随机 loopback 通道与令牌，不增设监听端口。受信程序须由宿主传入连接环境，不把令牌返回前端、写入配置、日志或模型消息。独立 server 不注册组件工具，SDK 在未配置连接时返回 undefined。
 
