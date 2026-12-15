@@ -11,76 +11,9 @@ import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { components, ext, launch, station } from "./station-fixture.mjs";
 import { start, seedTasks } from "./hardware-server.mjs";
+import { project } from "./firmware-fixture.mjs";
 
-const tls = {skip:process.platform!=="win32" || process.env.YUNFENG_TEST_STATION_TLS!=="1", timeout:160000};
-
-function confirm(device,session) {
-  return new Promise((done,fail)=>{
-    const proc=execFile(process.execPath,[...device.args("confirm"),"--session",session.id],
-      {windowsHide:true,timeout:15000},error=>error?fail(error):done());
-    proc.stdin.end(session.code+"\n");
-  });
-}
-
-async function connect(a,b) {
-  const {address}=await b.run("network");
-  const pending = await a.run("pair","--address",address);
-  const first = pending.pairings.find(item=>!item.confirmed);
-  const second = (await b.run("pairings")).pairings.find(item=>item.id===first.id);
-  assert.ok(first.code && first.id===second.id && first.code===second.code);
-  await confirm(a,first);
-  await confirm(b,second);
-  for (let n=0;n<15;n++) {
-    if ((await a.run("network")).trusted.some(p=>p.id===first.peerId)
-      && (await b.run("network")).trusted.some(p=>p.id===second.peerId)) return;
-    await delay(150);
-  }
-  assert.fail("未建立直接信任");
-}
-
-async function pair(t) {
-  const running=[];
-  t.after(async()=>{
-    for (const [device,live] of running) {
-      await device.run("stop");
-      await live.exit;
-    }
-  });
-  const a=await station(t),b=await station(t);
-  for (const device of [a,b]) {
-    await device.run("install",...components.slice(0,-1),resolve("hardware-service/target/debug/examples/uart_fixture"+ext));
-    running.push([device,await launch(device)]);
-  }
-  const dest=await b.run("register","--owner-name","台架所有者","--name","试验站");
-  await b.run("bind","--kind","uart","--resource","console","--port","COM9");
-  await connect(a,b);
-  let ready=false;
-  for (let n=0;n<20;n++) {
-    const state=await a.run("callers");
-    if (state.callers.some(p=>p.memberId===dest.ownerId && p.nodeId===dest.nodeId)) { ready=true; break; }
-    if (n===19) assert.fail("发起机未同步到设备所有者 "+JSON.stringify(state));
-    await delay(350);
-  }
-  assert.ok(ready);
-  const src=await a.run("register","--owner-name","发起者","--name","研发站");
-  for(let n=0;n<20;n++) {
-    if ((await b.run("callers")).callers.some(p=>p.memberId===src.ownerId && p.nodeId===src.nodeId)) break;
-    if (n===19) assert.fail("设备站未同步到发起成员");
-    await delay(250);
-  }
-  const grant=async()=>{
-    for(let i=0;i<12;i++){
-      try {
-        const result=await b.run("delegate","--caller-node",src.nodeId,"--caller-member",src.ownerId,
-          "--project","monitor","--task","dev","--resource","console","--action","uart.capture",
-          "--baud","115200","--ttl-ms","120000","--max-ms","60000","--count","2");
-        return result.delegation;
-      } catch(error){ if(i===11 || !String(error).includes("DELEGATION_DENIED")) throw error; }
-      await delay(250);
-    }
-  };
-  return {a,b,src,dest,grant,running};
-}
+import { connect, pair, tls } from "./station-pair.mjs";
 
 test("直接配对两节点由发起端委派、原号查询、取消并核对设备端结果",tls,async t=>{
   const {a,b,src,dest,grant}=await pair(t);
@@ -360,4 +293,48 @@ test("原任务绑定的 Agent 独立于所有者提交已核准清单，委派�
   assert.equal((await b.run("operation","--id","run-science")).callerMemberId,agent.memberId);
   assert.equal((await (await get({},other+"/operations")).json()).items[0].id,"run-science");
   assert.deepEqual((await (await get({},link+"/operations")).json()).items,result.items);
+});
+
+test("固件委托只接收指定工程配方的实际产物，错板或构建后替换不扣次",tls,async t=>{
+  const {a,b,src,dest}=await pair(t);
+  const {register,build}=await project(t,a);
+  const config=await register();
+  const manifest=await build("fw-01");
+  await new Promise((done,fail)=>{
+    const child=execFile(process.execPath,[...b.args("bind"),"--kind","board","--resource","target"],{windowsHide:true},
+      err=>err?fail(err):done());
+    child.stdin.end(JSON.stringify({identity:"FIXTURE-BOARD",location:"bay-1"})+"\n");
+  });
+  const grant=async board=>(await b.run("delegate","--caller-node",src.nodeId,"--caller-member",src.ownerId,
+    "--project","test","--task","dev","--resource","target","--action","firmware.receive","--board",board,
+    "--recipe",config.recipeDigest,"--ttl-ms","120000","--max-ms","60000","--count","2")).delegation;
+  const deliver=(permission,id="fw-01")=>a.run("publish","--peer",dest.nodeId,"--program",dest.memberId,
+    "--delegation",permission.id,"--project","test","--resource","target","--task","dev","--id",id);
+  await assert.rejects(deliver(await grant("ESP32-S3")),/DELEGATION_DENIED/);
+  const permission=await grant("STM32F407");
+  const sent=await deliver(permission);
+  assert.equal(sent.state,"succeeded");
+  assert.equal(sent.manifest.revision,manifest.revision);
+  assert.deepEqual(sent.manifest.files,manifest.files);
+  assert.deepEqual(await deliver(permission),sent);
+  await build("fw-02");
+  await writeFile(join(a.home,"builds","test","task-dev","build-fw-02","boot.bin"),"replaced");
+  await assert.rejects(deliver(permission,"fw-02"),/ARTIFACT_CHANGED/);
+  assert.equal((await b.run("delegations")).delegations.find(g=>g.id===permission.id).remaining,1);
+  const next=await build("fw-03");
+  assert.equal((await deliver(permission,"fw-03")).manifest.marker,next.marker);
+  assert.equal((await b.run("delegations")).delegations.find(g=>g.id===permission.id).remaining,0);
+  const other=await grant("STM32F407");
+  const route={action:"programTransport",peer:dest.nodeId,program:dest.memberId};
+  const forged=Buffer.from("FW wrong");
+  const digest=createHash("sha256").update(forged).digest("hex");
+  const {key}=await team(a,{...route,method:"send",request:{method:"put",taskId:"dev",project:"test",
+    resource:"target",id:"fw-bad",delegationId:other.id,bytes:forged.length,index:0,digest,chunkDigest:digest,
+    content:forged.toString("base64"),manifest:{...sent.manifest,id:"fw-bad",marker:"FW fw-bad"}}});
+  for (let i=0;i<40;i++) {
+    const reply=await team(a,{...route,method:"poll",key});
+    if (!reply.pending) { assert.equal(reply.result.body.state,"failed"); break; }
+    if (i===39) assert.fail("错误镜像没有校验结果");
+    await delay(150);
+  }
 });

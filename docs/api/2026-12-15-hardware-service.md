@@ -307,3 +307,9 @@ sequence 委托在设备站登记固定 id 与 steps。每步使用单独操作�
 | GET /api/hardware/workspaces/{taskId}/{nodeId}/{memberId}/operations | 普通本地任务入口，只读当前关联实例的最近 128 份清单回执，返回 items。未关联或归档为 404。各项只含 taskId、nodeId、memberId、agentId、id、digest 和 state。任务 SSE 的 task_updated 附带同一 hardware 摘要 |
 
 HARDWARE_FORBIDDEN 拒绝新增操作，HARDWARE_RESULT_UNKNOWN 表示未取得有效回执。超时、取消等待和链路错误都不能证明设备未执行，也不会触发重新下发。设备站可能按已批准清单继续执行，要求立即阻止后续步骤时须在设备站撤权。工作台只显示最近收到的结果。
+
+## 按项目接收固件
+
+firmware.receive 授权限定 board、recipeDigest 和已绑定的板卡资源，可按不同构建号多次使用。put 在原有分块字段上增加 manifest，含 version=1、id、taskId、project、board、recipeDigest、revision、changes、marker、toolDigest、files。files 每项只有 name、address、bytes 和 digest。按地址升序连续拼接产物字节，分块序号沿用定向文件协议。设备站复核板型、范围、不重叠地址、构建号、配方及摘要，完成后按每个镜像的长度和摘要再校验。工作目录、命令及其他工程文件不发送。
+
+首个合法块按构建扣一次，后续同号须匹配已受理的整份清单和摘要。歧义或内容不符返回 403 或 409，最终分件不符标记 failed。成功只代表传输完成。配方来源依赖受信发起站，不能防止该电脑上本身拥有管理权限的人伪造构建。实际写入需要独立授权。

@@ -115,3 +115,28 @@ export async function build(home:string,options:Map<string,string>,input?:unknow
 		throw failure;
 	}
 }
+
+/** 发送前重新读取登记和实际产物。只投递本轮的固件字节与必要元数据。 */
+export async function packaged(home:string,options:Map<string,string>) {
+	const project=options.get('--project'),taskId=options.get('--task'),id=options.get('--id');
+	if (!project || !/^[a-z0-9_-]{1,64}$/.test(project) || !id || !taskId
+		|| ![id,taskId].every(s=>/^[a-zA-Z0-9_-]{1,96}$/.test(s))) throw invalid();
+	const dir=join(home,'builds',project,'task-'+taskId,'build-'+id);
+	try {
+		const record=JSON.parse(await readFile(join(dir,'manifest.json'),'utf8'));
+		const {spec,toolDigest}=JSON.parse(await readFile(join(home,'recipes','project-'+project+'.json'),'utf8'));
+		const recipe=parse(spec);
+		if (record.state!=='built' || record.version!==1 || record.taskId!==taskId || record.id!==id
+			|| record.project!==project || record.board!==recipe.board || record.marker!==recipe.marker.replaceAll('{build}',id)
+			|| record.recipeDigest!==hash(JSON.stringify(recipe)) || record.toolDigest!==toolDigest
+			|| JSON.stringify(record.files)!==JSON.stringify(await outputs(dir,recipe))) throw invalid();
+		const data=[];
+		for (const file of record.files) {
+			const bytes=await readFile(join(dir,file.name));
+			if (bytes.length!==file.bytes || hash(bytes)!==file.digest) throw invalid();
+			data.push(bytes);
+		}
+		const {version,board,recipeDigest,revision,changes,marker,files}=record;
+		return {bytes:Buffer.concat(data),manifest:{version,id,taskId,project,board,recipeDigest,revision,changes,marker,toolDigest,files}};
+	} catch { throw new StationError('ARTIFACT_CHANGED'); }
+}

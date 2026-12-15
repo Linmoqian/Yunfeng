@@ -166,3 +166,7 @@ REMOTE_UNAVAILABLE 表示无法建立或保持定向通信，REMOTE_RESULT_UNKNO
 运行 `yunfeng hardware build --home <站点目录> --project <项目别名> --task dev --id build-001`。cwd 必须为 Git 根目录。项目命令需把本轮镜像写到环境变量 YUNFENG_BUILD_DIR 指定的全新目录，并使用 YUNFENG_BUILD_ID 区分版本。固定参数中也可使用 {out} 和 {build}。构建最长 300 秒。版本标识 marker 必须含 {build}。STM32F407 接收 1 个二进制文件，ESP32-S3 接收 3 至 8 个，按字节给出地址，不允许重叠。设备端还需核对具体板型容量及布局。
 
 成功返回 built、项目与任务、构建号、板型、预期标识、Git 版本、工作区摘要、配方摘要、工具版本及摘要、文件名、地址、长度与 SHA-256。工作区摘要覆盖已跟踪差异与非忽略的未跟踪文件，不覆盖忽略项和外部依赖。失败记录保留在本机，BUILD_EXISTS 禁止复用构建号，BUILD_FAILED、MISSING_ARTIFACT、IMAGE_RANGE、SOURCE_CHANGED 均不得进入传输。
+
+## 发送本轮固件
+
+设备站为已绑定的 board 资源签发 `delegate --action firmware.receive --board STM32F407 --recipe <登记返回的recipeDigest>`，沿用调用成员、任务、工程、时长和次数限制。板型也可为 ESP32-S3。发起站运行 `publish --peer <节点> --program <程序> --delegation <委托> --project <工程> --task <任务> --resource <板别名> --id <构建号>`，可选 --part。只读取对应构建的固件文件，不接受 --file。每次发送前重新检查当前文件和构建清单。ARTIFACT_CHANGED 表示不可使用该构建。原号用 transfer-status 查询缺块及终态。

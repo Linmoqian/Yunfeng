@@ -16,7 +16,8 @@ export type Instance = { nodeId: string; memberId: string };
 export type Reservation = { id: string; taskId: string; resource: string; ttlMs: number } & (
   { action: "resource.reserve"; baud?: never } | { action: "uart.capture"; baud: number }
 );
-export type Upload = {action:"artifact.receive";id:string;taskId:string;resource:string;ttlMs:number;baud?:never;
+export type Upload = {action:"artifact.receive"|"firmware.receive";manifest?:import("./firmware.js").Firmware;
+  id:string;taskId:string;resource:string;ttlMs:number;baud?:never;
   bytes:number;digest:string;missing:number[]};
 type Sequence = {action:"sequence"; id:string;taskId:string;resource:string;ttlMs:number;baud?:never;
   sequenceDigest:string; steps:string[]; current?:string};
@@ -100,7 +101,7 @@ export class StationLedger {
           .run(nodeId,memberId,grant.id,request.taskId,createdAt,expiresAt,JSON.stringify(grant.scope));
         if (!changed.changes) { db.exec("ROLLBACK"); return; }
         const receipt: Receipt = {nodeId,memberId,...request,delegationId:grant.id,project,callerNodeId,callerMemberId,
-          createdAt,expiresAt,state:request.action === "artifact.receive" ? "receiving" : "dispatching"};
+          createdAt,expiresAt,state:request.action === "artifact.receive" || request.action==="firmware.receive" ? "receiving" : "dispatching"};
         db.prepare("INSERT INTO operation(node,member,id,receipt) VALUES (?,?,?,?)")
           .run(nodeId,memberId,request.id,JSON.stringify(receipt));
         db.exec("COMMIT");
