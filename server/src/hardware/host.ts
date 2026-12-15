@@ -169,8 +169,8 @@ export class HardwareHost {
     return result.adapters;
   }
 
-  async openCan(id:string,resource:string,bitrate:number) {
-    const reply=await this.send(id,{action:"can.open",resource,bitrate});
+  async openCan(id:string,resource:string,bitrate:number,dbc?:unknown) {
+    const reply=await this.send(id,{action:"can.open",resource,bitrate,dbc});
     if (typeof reply.error==="string" && /^[A-Z_]{1,40}$/.test(reply.error)) return reply.error;
     if (!record(reply.result) || reply.result.state!=="listening" || reply.result.bitrate!==bitrate) throw Error("INVALID_RESPONSE");
     return "connected";
@@ -263,8 +263,23 @@ export function parseUartBatch(value:unknown, after:number,can=false) {
       || typeof extended!=="boolean" || typeof rtr!=="boolean" || typeof dlc!=="number" || !Number.isInteger(dlc)
       || dlc<0 || dlc>8 || item.hex.length!==(rtr?0:dlc*2) || typeof deviceUs!=="number"
       || !Number.isSafeInteger(deviceUs) || deviceUs<0) throw Error("INVALID_FRAME");
-    return {...row,frame:{canId,extended,dlc,rtr,deviceUs}};
+    return {...row,frame:{canId,extended,dlc,rtr,deviceUs,...(item.frame.dbc!==undefined?{dbc:decodeSignals(item.frame.dbc)}:{})}};
   });
   return { rows, gap: value.gap, cursor: value.cursor, disconnected: value.disconnected,
     ...(can ? {kind:"can",error:typeof value.error==="string" && /^[A-Z_]{1,40}$/.test(value.error)?value.error:null} : {}) };
+}
+
+function decodeSignals(value:unknown) {
+  if (!record(value) || typeof value.source!=="string" || value.source.length>96 || /[\\/]/.test(value.source)
+    || typeof value.version!=="string" || value.version.length>96 || typeof value.digest!=="string"
+    || !/^[a-f0-9]{64}$/.test(value.digest)) throw Error("INVALID_DBC");
+  const meta={source:value.source,version:value.version,digest:value.digest};
+  if (typeof value.reason==="string" && /^[A-Z_]{1,40}$/.test(value.reason)) return {...meta,reason:value.reason};
+  if (!Array.isArray(value.signals) || value.signals.length>32) throw Error("INVALID_DBC");
+  const signals=value.signals.map((s:unknown)=>{
+    if (!record(s) || typeof s.name!=="string" || !/^[a-zA-Z0-9_]{1,64}$/.test(s.name) || typeof s.value!=="number"
+      || !Number.isFinite(s.value) || typeof s.unit!=="string" || s.unit.length>32) throw Error("INVALID_SIGNAL");
+    return {name:s.name,value:s.value,unit:s.unit};
+  });
+  return {...meta,signals};
 }

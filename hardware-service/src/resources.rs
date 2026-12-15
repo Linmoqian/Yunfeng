@@ -175,13 +175,28 @@ impl Resources {
             let Some(bitrate) = input["bitrate"]
                 .as_u64()
                 .and_then(|n| u32::try_from(n).ok())
-                .filter(|_| input.as_object().is_some_and(|m| m.len() == 4))
+                .filter(|_| {
+                    input
+                        .as_object()
+                        .is_some_and(|m| m.len() == 4 + usize::from(m.contains_key("dbc")))
+                })
             else {
                 return json!({"id":id,"error":"INVALID_REQUEST"});
             };
+            let dbc = if let Some(d) = input.get("dbc") {
+                match crate::dbc::Database::parse(
+                    d["source"].as_str().unwrap_or_default(),
+                    d["text"].as_str().unwrap_or_default(),
+                ) {
+                    Ok(db) => Some(db),
+                    Err(code) => return json!({"id":id,"error":code}),
+                }
+            } else {
+                None
+            };
             return match crate::can::connect(self.can.as_mut(), key, bitrate) {
                 Ok(bus) if Instant::now() < lease.expires => {
-                    lease.can = Some(crate::can_capture::Capture::new(bus));
+                    lease.can = Some(crate::can_capture::Capture::new(bus, dbc));
                     json!({"id":id,"result":{"state":"listening","bitrate":bitrate}})
                 }
                 Ok(_) => json!({"id":id,"error":"LEASE_EXPIRED"}),

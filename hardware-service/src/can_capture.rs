@@ -7,14 +7,16 @@ use std::{collections::VecDeque, time::Instant};
 
 pub(crate) struct Capture {
     bus: Box<dyn Bus>,
+    dbc: Option<crate::dbc::Database>,
     rows: VecDeque<Value>,
     seq: u64,
     error: Option<&'static str>,
 }
 impl Capture {
-    pub(crate) fn new(bus: Box<dyn Bus>) -> Self {
+    pub(crate) fn new(bus: Box<dyn Bus>, dbc: Option<crate::dbc::Database>) -> Self {
         Self {
             bus,
+            dbc,
             rows: VecDeque::new(),
             seq: 0,
             error: None,
@@ -50,8 +52,12 @@ impl Capture {
             if self.rows.len() >= 4096 {
                 self.rows.pop_front();
             }
-            self.rows.push_back(json!({"seq":self.seq,"timeUs":epoch.elapsed().as_micros() as u64,"hex":hex,"text":text,
-                "frame":{"canId":f.can_id,"extended":f.extended,"rtr":f.rtr,"dlc":f.dlc,"deviceUs":f.device_us}}));
+            let mut row = json!({"seq":self.seq,"timeUs":epoch.elapsed().as_micros() as u64,"hex":hex,"text":text,
+                "frame":{"canId":f.can_id,"extended":f.extended,"rtr":f.rtr,"dlc":f.dlc,"deviceUs":f.device_us}});
+            if let Some(db) = &self.dbc {
+                row["frame"]["dbc"] = db.decode(&f);
+            }
+            self.rows.push_back(row);
         }
         true
     }
@@ -61,11 +67,16 @@ impl Capture {
         }
         let start = self.seq - self.rows.len() as u64;
         let gap = start.saturating_sub(after);
+        let mut size = 0;
         let rows: Vec<_> = self
             .rows
             .iter()
             .skip(after.saturating_sub(start) as usize)
             .take(128)
+            .take_while(|row| {
+                size += row.to_string().len() + 1;
+                size <= 48 * 1024
+            })
             .collect();
         let cursor = after + gap + rows.len() as u64;
         json!({"id":id,"result":{"rows":rows,"cursor":cursor,"gap":gap,"error":self.error,"disconnected":self.error.is_some() && cursor==self.seq}})

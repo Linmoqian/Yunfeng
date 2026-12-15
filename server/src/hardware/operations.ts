@@ -17,7 +17,7 @@ export function bindings(home: string, memberId: string) {
       || name !== "resource-" + row.id + ".json" || !("fingerprint" in row)
       || typeof row.fingerprint !== "string" || !/^[a-f0-9]{64}$/.test(row.fingerprint)) throw new Error("INVALID_BINDING");
     const kind = "kind" in row ? row.kind : undefined;
-    return { resource: row.id, physical: row.fingerprint, uart: kind === "uart", pcan: kind === "pcan",probe:kind==="probe",board:kind==="board" };
+    return { resource: row.id, physical: row.fingerprint,dbc:kind==="pcan" && "dbc" in row ? row.dbc:undefined, uart: kind === "uart", pcan: kind === "pcan",probe:kind==="probe",board:kind==="board" };
   });
 }
 
@@ -152,7 +152,8 @@ export async function dispatch(receipt: Receipt, resources: ReturnType<typeof bi
       resources.map(({ resource, physical }) => ({ resource, physical })));
     if (result === "reserved") {
       if (request.action === "uart.capture" || request.action === "can.capture") {
-        const state = request.action==="can.capture" ? await hardware.openCan(request.id,request.resource,request.baud)
+        const state = request.action==="can.capture" ? await hardware.openCan(request.id,request.resource,request.baud,
+          resources.find(row=>row.resource===request.resource)?.dbc)
           : await hardware.openUart(request.id, request.resource, request.baud);
         if (state !== "connected") {
           const released = await hardware.release(request.id, request.resource).catch(() => false);

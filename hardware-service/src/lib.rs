@@ -4,6 +4,7 @@
 pub mod can;
 mod can_capture;
 mod capture;
+pub mod dbc;
 pub mod flash;
 pub mod programmer;
 mod resources;

@@ -192,3 +192,5 @@ ESP32-S3 的 uid 为冒号分隔的六字节 MAC，不传 serial，interface 与
 ## 经典 CAN 采集
 
 在设备站使用 `adapters` 查询本机设备号、可用性与可绑定状态。对已设置唯一设备号的 PCAN-USB 执行 `bind --kind pcan --resource bus --device-id 42`。设备号按本机返回值替换。旧版手工描述不能代替实际设备号。在设备端运行 `can-capture --id frames --task dev --resource bus --ttl-ms 60000 --bitrate 500000`，沿用 read、operation、cancel。委托、本机 invoke 和 remote 使用 `--action can.capture --bitrate 500000`，支持 125、250、500 和 1000 kbit/s。默认只监听，不发送。
+
+绑定设备号时可额外指定 `--dbc <本机绝对路径.dbc>`，仅在设备端保存 UTF-8 定义快照。选择的文件名、版本、摘要和信号名、值、单位将随已授权数据传输，请使用可共享的文件名。原文件与本机路径不传到对端。当前上限 32 KiB，转为 JSON 后不超过 60000 字节。换定义使用新的资源别名。

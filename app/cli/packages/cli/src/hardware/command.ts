@@ -34,7 +34,7 @@ const optionsByAction: Record<string, string[]> = {
 	'check-send': ['--delegation','--project','--task','--resource','--action'],
 	invoke: ['--id','--delegation','--project','--task','--resource','--action','--baud','--ttl-ms'],
 	capture: ['--id', '--task', '--resource', '--ttl-ms', '--baud'], read: ['--id', '--task', '--after'],
-	bind: ['--resource', '--kind', '--port','--device-id'],
+	bind: ['--resource', '--kind', '--port','--device-id','--dbc'],
 	'can-capture':['--id','--task','--resource','--ttl-ms','--bitrate'],
 	submit: ['--id','--task','--resource','--ttl-ms'], operation: ['--id'], cancel: ['--id'],
 	pair: ['--address'], confirm: ['--session'], unpair: ['--peer'],
@@ -70,7 +70,7 @@ function help() {
 		invoke: 'invoke --id <id> --delegation <grant> --project <project> --task <task> --resource <name> --action <resource.reserve|uart.capture> [--baud <rate>] --ttl-ms <ms>',
 		authority: 'delegate --caller-node <node> --caller-member <member> --project <project> --task <task> --resource <name> --action <resource.reserve|uart.capture> [--baud <rate>] --ttl-ms <ms> --max-ms <ms> --count <n> | revoke --id <grant>',
 		uart: 'capture --id <id> --task <task> --resource <alias> --ttl-ms <milliseconds> --baud <rate> | read --id <id> --task <task> --after <cursor>',
-		can:'adapters | bind --kind pcan --device-id <id> --resource <alias> | can-capture --bitrate <rate> (capture options) | delegate and remote --action can.capture --bitrate <rate>',
+		can:'adapters | bind --kind pcan --device-id <id> --resource <alias> [--dbc <absolute path>] | can-capture --bitrate <rate> (capture options) | delegate and remote --action can.capture --bitrate <rate>',
 		bind: 'ports | bind --resource <alias> --kind <board|uart|probe|pcan> (stdin JSON or --port COMn for uart)',
 		operations: 'submit --id <id> --task <task> --resource <alias> --ttl-ms <milliseconds> | operation --id <id> | cancel --id <id>',
 	};

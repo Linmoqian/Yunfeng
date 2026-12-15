@@ -10,8 +10,9 @@ import { RecordButton } from "./Recording";
 export type Source = { taskId: string; nodeId: string; memberId: string };
 type Channel = { id: string; resource: string; baud: number; kind?:"can" };
 class Interrupted extends Error {}
+export type Dbc={source:string;version:string;digest:string;reason?:string;signals?:{name:string;value:number;unit:string}[]};
 export type Row = { seq: number; timeUs: number; text: string; hex: string; gap: number;
-  frame?:{canId:number;extended:boolean;rtr:boolean;dlc:number;deviceUs:number} };
+  frame?:{canId:number;extended:boolean;rtr:boolean;dlc:number;deviceUs:number;dbc?:Dbc} };
 
 function endpoint({ taskId, nodeId, memberId }: Source) {
   return "/api/hardware/workspaces/" + [taskId, nodeId, memberId].map(encodeURIComponent).join("/") + "/uart";
@@ -126,6 +127,7 @@ function StreamView({ channel, rows, stopped, path, source, clock }: {
   const [hex, format] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const visible = frozen ?? rows;
+  const db=visible.at(-1)?.frame?.dbc;
   useEffect(() => {
     if (!frozen && list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [visible, frozen]);
@@ -149,6 +151,7 @@ function StreamView({ channel, rows, stopped, path, source, clock }: {
       </>}
     </div>
     {stopped && <p role="status">{can?"CAN 停止采集 · "+stopped:"串口已断开，显示最后收到的记录。"}</p>}
+    {db && <p title={db.digest}>{db.source} · {db.version || "无版本号"} · SHA-256 {db.digest.slice(0,12)}</p>}
     {selection.controls}
     {frozen && <p>已新增 {rows.filter(row => row.seq > (frozen.at(-1)?.seq ?? 0)).length} 批</p>}
     <div className={styles.rows} ref={list} tabIndex={0}>
@@ -170,7 +173,10 @@ function StreamView({ channel, rows, stopped, path, source, clock }: {
                 freeze(visible);
                 selection.choose(row.seq);
               }}>{(row.timeUs / 1e6).toFixed(3)}</button>
-            <code>{value}</code>
+            <code>{value}{frame?.dbc?.signals?.map(s=>
+              <span key={s.name}>  {s.name} = {s.value} {s.unit}</span>)}
+              {frame?.dbc?.reason && <span>  未解码 · {frame.dbc.reason}</span>}
+            </code>
           </div>}
         </div>;
       })}

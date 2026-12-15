@@ -342,3 +342,7 @@ Windows 使用系统目录的 PCANBasic.dll。依据 [PEAK 参数说明](https:/
 ### 站点与任务读取
 
 本机管理凭据 GET `/api/hardware/adapters` 返回 nodeId、memberId 和 adapters，与 can.list 同形。驱动不可用返回 503 PCAN_UNAVAILABLE。操作、委托和预核清单增加 can.capture，沿用 baud 字段传每秒比特数。资源须为绑定的 pcan。定向读取复用现有 channels、read 和工作台的 /uart 路径。CAN 通道额外返回 kind=can 和每行的 frame，串口保持原有结构。工作台按格式和十六进制 ID 精确过滤，保存与录制仍以完整原始区间为准。CAN 证据 decoder 为 can-v1。
+
+### DBC 信号
+
+can.open 可选 dbc 对象，包含 source 文件名和 text 定义，由设备站从绑定快照生成。支持经典 CAN 非复用整数信号，长度 1 到 53 位，每帧最多 32 个信号。标准和扩展 ID 独立匹配，扩展 ID 按 DBC 高位标志处理。按 Intel 或 Motorola 位序取值，符号扩展后应用比例与偏移。每帧的 frame.dbc 含 source、version、digest 和 signals（name、value、unit），或 reason。长度不符、未知帧、远程请求帧、复用或浮点定义均不生成虚假值。单次读取按 128 帧或约 48 KiB 截止。

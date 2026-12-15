@@ -3,7 +3,7 @@
 // @author: https://github.com/Linmoqian
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, isAbsolute, join } from 'node:path';
 import { record, StationError } from './installation.js';
 import { stationRequest, type Runtime } from './runtime.js';
 
@@ -87,11 +87,22 @@ export async function bind(home: string, memberId: string, options: Map<string, 
 	const fingerprint = deviceId ? digest('PCAN-USB:'+deviceId) : port ? (await ports(home, runtime, memberId)).find(row => row.port === port.toUpperCase())?.fingerprint
 		: await descriptor();
 	if (!fingerprint) throw new StationError('PORT_UNVERIFIED');
+	const file=options.get('--dbc');
+	let dbc;
+	if(file){
+		if (!deviceId || !isAbsolute(file) || !file.toLowerCase().endsWith('.dbc') || basename(file).length>96) {
+			throw new StationError('INVALID_DBC');
+		}
+		const bytes=await readFile(file);
+		if(bytes.length>32768 || !bytes.length) throw new StationError('INVALID_DBC');
+		dbc={source:basename(file),text:new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)};
+		if(Buffer.byteLength(JSON.stringify(dbc))>60000) throw new StationError('INVALID_DBC');
+	}
 	const directory = join(home, 'bindings', digest(memberId));
 	await mkdir(directory, { recursive: true, mode: 0o700 });
 	if ((await bindings(home, memberId)).length >= 128) throw new StationError('BINDING_LIMIT');
 	try {
-		await writeFile(join(directory, 'resource-' + id + '.json'), JSON.stringify({ id, kind, fingerprint }),
+		await writeFile(join(directory, 'resource-' + id + '.json'), JSON.stringify({ id, kind, fingerprint, dbc }),
 			{ mode: 0o600, flag: 'wx' });
 	} catch (error) {
 		if (record(error) && error.code === 'EEXIST') throw new StationError('BINDING_EXISTS');
