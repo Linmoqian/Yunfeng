@@ -9,7 +9,7 @@ import type {Session} from "./useWorkspace"
 import styles from "./Bio.module.css"
 type Gene={id:string;species:string;seq_region_name:string;assembly_name:string;start:number;end:number;Transcript:EnsemblTranscript[]}
 const api="https://rest.ensembl.org/"
-export function Transcripts({item,session}:{item:Entry;session:Session}){
+export function Transcripts({item,session,close}:{item:Entry;session:Session;close:()=>void}){
  const [gene,select]=useState<Gene>()
  const controller=useRef<AbortController|null>(null)
  useEffect(()=>()=>controller.current?.abort(),[])
@@ -44,9 +44,9 @@ export function Transcripts({item,session}:{item:Entry;session:Session}){
      genes:genes.map((x:Gene&{external_name?:string})=>({name:x.external_name??x.id,start:x.start-1,end:x.end}))}})
  }
  if(!item.genes.length)return null
- return <details><summary>Ensembl · 关联基因与转录本</summary>
+ return <>
  <div className={styles.row}>{item.genes.map(id=><button key={id} onClick={()=>session.run(()=>lookup(id))}>{id}</button>)}</div>
  {gene&&<div className={styles.row}>{gene.assembly_name} {gene.Transcript.map(tx=>
- <button disabled={!tx.Translation} key={tx.id} onClick={()=>session.run(()=>attach(gene,tx))}>{tx.id} · {tx.Translation?.length??"非编码"}</button>)}</div>}
- </details>
+ <button disabled={!tx.Translation} key={tx.id} onClick={()=>session.run(async()=>{await attach(gene,tx);close()})}>{tx.id} · {tx.Translation?.length??"非编码"}</button>)}</div>}
+ </>
 }

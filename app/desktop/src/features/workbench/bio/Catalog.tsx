@@ -2,7 +2,7 @@
  * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
-import {useRef,useState} from "react"
+import {useState} from "react"
 import {confidence,executeView,fasta,intervals,uniprot,type Entry,type BioObject,type Structure} from "./domain"
 import type {Session} from "./useWorkspace"
 import styles from "./Bio.module.css"
@@ -23,65 +23,43 @@ function withStructure(item:Entry,s:Structure){
  rows:scores.map((value,i)=>({start:i,end:i+1,value}))})
  return {...item,camera:undefined,structure:s,tracks}
 }
-export function Catalog({session}:{session:Session}){
- const {put,item,run}=session
- const [results,list]=useState<Entry[]>([])
- const [query,type]=useState("")
- const [kind,choose]=useState<BioObject["kind"]>()
- const [loading,wait]=useState(false)
- const last=useRef<AbortController|null>(null)
- async function search(offline:boolean){
-   last.current?.abort()
-   const controller=last.current=new AbortController()
-   const url=offline?"/bio/samples.json":"https://rest.uniprot.org/uniprotkb/search?size=12&format=json&query="+encodeURIComponent(query.trim())
-   wait(true)
-   try{
-    const data=await (await resource(url,AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]))).json()
-    if(!controller.signal.aborted)list(offline?data:data.results.map(uniprot))
-   }finally{if(!controller.signal.aborted)wait(false)}
- }
- async function open(e:Entry){
-   if(e.structure){
-     const data=await (await resource("/bio/"+e.structure.data)).text()
-     if(await digest(data)!==e.structure.checksum)throw Error("结构文件校验失败")
-     e=withStructure(e,{...e.structure,data})
-   }
-   put(session.ref.current.items.find(i=>i.target===e.target)??e);list([])
- }
- async function importFile(file:File){
-   const text=await file.text(),name=file.name
-   if(/\.(gff3?|bed|json)$/i.test(name)){
-     if(!item)throw Error("请先选择注释的目标对象")
-     const track=/\.json$/i.test(name)?JSON.parse(text):intervals(text,name,item.target)
-     put(executeView(item,{action:"register_track",track},false).entry);return
-   }
-   if(/\.(pdb|cif|mmcif)$/i.test(name)){
-     const predicted=confidence(text).length>0
-     const target=crypto.randomUUID()
-     put({name,id:name,species:"本地",target,kind:"Protein",sequence:"",genes:[],pdb:[],tracks:[],
-       source:{label:name,retrieved:new Date().toISOString(),checksum:await digest(text)},
-       structure:{data:text,label:predicted?"AlphaFold 预测":"本地结构 · 来源待核对",format:/\.pdb$/i.test(name)?"pdb":"mmcif",predicted}})
-     return
-   }
-   const checksum=await digest(text)
-   put(...fasta(text,name,kind).map((x):Entry=>({...x,source:{...x.source,checksum},id:x.name,species:"本地",target:x.name.split(/\s/)[0],tracks:[],genes:[],pdb:[]})))
- }
- return <>
- <div className={styles.row}>
- <form className={styles.search} onSubmit={e=>{e.preventDefault();if(query.trim())void run(()=>search(false))}}>
- <input aria-label="数据库检索" placeholder="搜索基因、蛋白质或 UniProt 编号" value={query} onChange={e=>type(e.target.value)}/>
- <button disabled={loading}>检索</button></form>
- <button onClick={()=>run(()=>search(true))}>离线样例</button>
- <select aria-label="FASTA 类型" value={kind??""} onChange={e=>choose(e.target.value as BioObject["kind"]||undefined)}>
- <option value="">自动识别</option>{["DNA","RNA","Protein"].map(k=><option key={k}>{k}</option>)}</select>
- <label>导入文件<input aria-label="导入文件" type="file" hidden onChange={e=>{const f=e.target.files?.[0];if(f)void run(()=>importFile(f));e.target.value=""}}/></label>
- </div>
- {results.length>0&&<div className={styles.results}>{results.map(e=><button key={e.id} onClick={()=>run(()=>open(e))}>
- <b>{e.name} · {e.id}</b> {e.species} {e.genome?.assembly} · {e.sequence.length} aa</button>)}</div>}
- </>
+export async function findEntries(query:string|null,signal:AbortSignal):Promise<Entry[]>{
+ const url=query===null?"/bio/samples.json":"https://rest.uniprot.org/uniprotkb/search?size=12&format=json&query="+encodeURIComponent(query)
+ const data=await (await resource(url,signal)).json()
+ return query===null?data:data.results.map(uniprot)
 }
 
-export function Structures({session,item}:{session:Session;item:Entry}){
+export async function openEntry(session:Session,e:Entry){
+ const {put}=session
+ if(e.structure){
+   const data=await (await resource("/bio/"+e.structure.data)).text()
+   if(await digest(data)!==e.structure.checksum)throw Error("结构文件校验失败")
+   e=withStructure(e,{...e.structure,data})
+ }
+ put(session.ref.current.items.find(i=>i.target===e.target)??e)
+}
+
+export async function importFile(session:Session,file:File,kind?:BioObject["kind"]){
+ const {item,put}=session
+ const text=await file.text(),name=file.name
+ if(/\.(gff3?|bed|json)$/i.test(name)){
+   if(!item)throw Error("请先选择注释的目标对象")
+   const track=/\.json$/i.test(name)?JSON.parse(text):intervals(text,name,item.target)
+   put(executeView(item,{action:"register_track",track},false).entry);return
+ }
+ if(/\.(pdb|cif|mmcif)$/i.test(name)){
+   const predicted=confidence(text).length>0
+   const target=crypto.randomUUID()
+   put({name,id:name,species:"本地",target,kind:"Protein",sequence:"",genes:[],pdb:[],tracks:[],
+     source:{label:name,retrieved:new Date().toISOString(),checksum:await digest(text)},
+     structure:{data:text,label:predicted?"AlphaFold 预测":"本地结构 · 来源待核对",format:/\.pdb$/i.test(name)?"pdb":"mmcif",predicted}})
+   return
+ }
+ const checksum=await digest(text)
+ put(...fasta(text,name,kind).map((x):Entry=>({...x,source:{...x.source,checksum},id:x.name,species:"本地",target:x.name.split(/\s/)[0],tracks:[],genes:[],pdb:[]})))
+}
+
+export function Structures({session,item,close}:{session:Session;item:Entry;close:()=>void}){
  const [code,select]=useState("")
  async function load(){
    if(!code){
@@ -102,5 +80,5 @@ export function Structures({session,item}:{session:Session;item:Entry}){
  if(item.source.label!=="UniProt")return null
  return <div className={styles.row}><select aria-label="关联结构" value={code} onChange={e=>select(e.target.value)}>
  <option value="">AlphaFold DB</option>{item.pdb.map(c=><option key={c}>{c}</option>)}</select>
- <button onClick={()=>session.run(load)}>加载结构</button><small>{item.structure?.label??"尚未加载关联结构"}</small></div>
+ <button onClick={()=>session.run(async()=>{await load();close()})}>加载结构</button><small>{item.structure?.label??"尚未加载关联结构"}</small></div>
 }

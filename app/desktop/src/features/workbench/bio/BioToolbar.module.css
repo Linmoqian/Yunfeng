@@ -1,0 +1,92 @@
+/* 科研对象工具栏以面板可用宽度切换搜索模式。
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
+.bar {
+  position: sticky;
+  top: -14px;
+  padding: 8px 0 2px;
+  margin: -8px 0 0;
+  z-index: 10;
+  color: var(--yf-text-primary);
+  background: var(--yf-bg-canvas);
+}
+.bar header, .heading { display:flex; align-items:center; gap:8px }
+.bar header { margin:0 0 4px; font-size:14px }
+.bar header strong {flex:none}
+.bar header .source {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--yf-text-secondary);font-size:12px}
+.bar header small { white-space:nowrap; margin-left:auto; font-size:11px; color:var(--yf-text-secondary) }
+.tools, .group, .search, .current, .compact { display:flex; align-items:center; min-width:0 }
+.tools {
+  padding:4px;
+  gap:6px;
+  background:var(--yf-bg-surface);
+  border:1px solid var(--yf-border-divider);
+  border-radius:var(--yf-radius-md);
+}
+.bar .tool, .bar .search button, .bar .result {
+  display:inline-flex;
+  gap:6px;
+  align-items:center;
+  justify-content:center;
+  padding:0;
+  width:32px;
+  height:32px;
+  border:0;
+  border-radius:7px;
+  color:var(--yf-text-secondary);
+  background:transparent;
+  flex:none;
+}
+.bar .tool:hover, .bar .result:hover, .bar .search button:hover { background:var(--yf-bg-secondary); color:var(--yf-text-primary) }
+.bar .tool[aria-expanded=true] { background:color-mix(in srgb,var(--yf-brand-primary) 11%,transparent);color:var(--yf-brand-primary) }
+.bar button:focus-visible, .search:focus-within { box-shadow:none; outline:2px solid var(--yf-brand-primary); outline-offset:1px }
+.group {flex:none}
+.tool svg, .search svg {flex-shrink:0}
+.group + .group { padding-left:6px; border-left:1px solid var(--yf-border-divider) }
+.current {max-width:30%}
+.current .tool {width:auto;padding:0 7px; max-width:100%; color:var(--yf-text-primary);font-weight:600}
+.current span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.current svg {flex:none}
+.current svg:first-child {color:var(--yf-brand-primary)}
+.compact {display:none}
+.search {flex:1; border-radius:7px; background:var(--yf-bg-secondary)}
+.bar .search input[aria-label] { min-width:0; flex:1; padding:0 5px 0 0; outline:none; box-shadow:none; background:transparent;border:0;font-size:12px }
+.popup {
+  position:absolute;
+  right:0;
+  top:calc(100% - 2px);
+  width:min(100%,340px);
+  max-height:min(42vh,330px);
+  overflow:auto;
+  box-sizing:border-box;
+  padding:8px;
+  border-radius:var(--yf-radius-md);
+  background:var(--yf-bg-surface);
+  box-shadow:var(--yf-shadow-md);
+  border:1px solid var(--yf-border-divider);
+}
+.popup[data-view=objects], .popup[data-view=results] {left:0;right:auto}
+.popup[data-view=results] {width:100%}
+.heading {justify-content:space-between;padding-left:8px}
+.bar .result {display:flex;width:100%;height:auto;justify-content:flex-start;flex-wrap:wrap;padding:9px;text-align:left}
+.result b {font-weight:500;color:var(--yf-text-primary)}
+.result svg {margin-left:auto;color:var(--yf-brand-primary)}
+.bar .import label {display:flex;justify-content:space-between;align-items:center;border:0;padding:0}
+.import {display:grid;gap:12px;padding:8px}
+.bar .import button {display:flex;align-items:center;justify-content:center;gap:6px;background:var(--yf-brand-primary);color:var(--yf-brand-on-primary)}
+@container (max-width:480px) {
+  .tools {gap:2px}
+  .compact {display:flex;flex:none}
+  .current {flex:1;max-width:none}
+  .tools:not(:has(.current)) .compact {margin-right:auto}
+  .search {display:none}
+  .tools[data-expanded=true] > :not(.search) {display:none}
+  .tools[data-expanded=true] .search {display:flex}
+}
+@container (max-width:335px) {
+  .bar .tool {width:29px}
+  .current .tool {width:auto; padding:0 4px}
+  .current svg:first-child {display:none}
+  .group + .group {padding-left:2px}
+}

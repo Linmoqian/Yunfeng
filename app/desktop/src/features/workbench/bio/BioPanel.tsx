@@ -2,9 +2,8 @@
  * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
-import {Catalog,Structures} from "./Catalog"
+import {BioToolbar} from "./BioToolbar"
 import {Ask} from "./Ask"
-import {Transcripts} from "./Transcripts"
 import {Layers} from "./Layers"
 import {Suspense,lazy,useState,useRef} from "react"
 import {executeView,type Range} from "./domain"
@@ -36,19 +35,14 @@ export function BioPanel(props:Props){
 }
 function Workspace({taskId,close,onGoal}:Props&{close:()=>void}){
  const session=useWorkspace(taskId)
- const {item,put,run,status,error,snapshot}=session
+ const {item,put,run}=session
  const [label,setLabel]=useState("")
  const [focus,hover]=useState<Range>()
  const until=useRef(0)
  const touch=()=>{until.current=Date.now()+800}
  return <aside onPointerDown={touch} onWheel={touch} aria-label="生物工作台" className={styles.panel}>
- <header><strong>生物工作台</strong><small>{status}</small><button onClick={close}>返回对话</button></header>
- <Catalog session={session}/>
- {error&&<p role="alert">{error}</p>}
- <div className={styles.row}>{snapshot.items.map(x=><button key={x.target} aria-pressed={x===item} onClick={()=>put(x)}>{x.name}</button>)}</div>
+ <BioToolbar session={session} close={close}/>
  {item&&<>
- <Transcripts key={"tx"+item.target} session={session} item={item}/>
- <Structures key={"s"+item.target} item={item} session={session}/>
  <Suspense fallback={<p>正在载入科学视图…</p>}>
  {item.structure&&<Molecule item={item} focus={focus} hover={hover} put={put}/>}
  {item.genome&&<GenomeView key={item.target} g={item.genome} selection={item.selection} pick={selection=>put({...item,selection})}/>}
