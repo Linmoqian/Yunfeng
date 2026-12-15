@@ -23,12 +23,12 @@ const missing = { status: 404, body: { error: "EVIDENCE_NOT_FOUND" } };
 const expired = { status: 409, body: { error: "SELECTION_UNAVAILABLE" } };
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 
-export async function requestFields(req: IncomingMessage) {
+export async function requestFields(req: IncomingMessage, limit = 4096) {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 4096) return;
+    if (size > limit) return;
     chunks.push(chunk);
   }
   const value: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));

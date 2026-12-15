@@ -271,3 +271,9 @@ payload 上限 16 KiB，包含问题、批次范围、解码版本、缺失批�
 TLS 信封 op 为 program，含 v、method、id、caller、target、team、program、generation 和 request 或 key。两端匹配证书、目标、团队、成员归属及启用状态。接收方按同一对端、调用者、目标和代次返回，仅保留内存队列 20 秒，每节点最多 64 项，每对端最多 24 项，定向请求和单次结果各限 128 KiB。旧版本不提供降级入口。
 
 设备站 CLI 将 take 结果交给本机管理接口 `POST /api/hardware/peer`，由设备站再次核对配对代次和委托。响应含 nodeId 与 result（status 和 body）。request.method 为 invoke 时参数与本机受托调用一致，operation 和 cancel 只接受 id、taskId、delegationId。拒绝时内部状态为 403，内容冲突为 409。发起站核实目标宿主、程序、任务和编号。服务中断或回执丢失时按原号查询设备站持久账本，不把临时队列当作完成记录。
+
+## 定向文件与缺块查询
+
+沿用直接配对及设备站委托。artifact.receive 委托额外指定 bytes 和 digest，限制为一次、1 至 16777216 字节，摘要为 64 位小写十六进制 SHA-256。程序信封 request 的 put 和 transfer-status 都需要 id、delegationId、taskId、project、resource。put 另带 bytes、digest、index、chunkDigest 和 content。每块原始长度为 49152 字节，尾块按剩余长度，编号从 0 起，逐块 SHA-256 和规范 Base64。禁止指定设备站文件路径。
+
+设备站核对直接信任代次、成员、程序和授权。首个合法块与扣次共同登记，返回含 missing 序号的 receiving 回执。同号同内容可补传，已写块冲突返回 409，非法内容、越权和撤权后写入返回 403。最后一块到达后按序重新核对长度与总摘要，回执为 succeeded 或 failed。站点私有 artifacts 目录以委托号和分块编号存储，不进入团队共享、广播或模型输入。保留到站点所有者清理，当前未自动回收。

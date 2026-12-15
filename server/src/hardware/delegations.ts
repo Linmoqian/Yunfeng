@@ -15,7 +15,8 @@ export type Program = Instance & { ownerId: string };
 export type Scope = {
   ownerId: string; callerNodeId: string; callerMemberId: string; project: string;
   resource: string; physical: string; trust: string; maxMs: number;
-  action: "uart.capture" | "resource.reserve" | "uart.send" | "can.send"; baud?: number; templateDigest?: string;
+  action: "uart.capture" | "resource.reserve" | "uart.send" | "can.send" | "artifact.receive";
+  baud?: number; templateDigest?: string; artifact?: {digest:string;bytes:number};
 };
 export type Delegation = {
   id: string; taskId: string; createdAt: number; revokedAt: number | null;
@@ -74,10 +75,15 @@ export function summary({scope,...rest}: Delegation) {
 async function issue(home: string, program: Program, data: Record<string,unknown>): Promise<Delegation | undefined> {
   const {callerNodeId,callerMemberId,project,taskId,resource,action,baud,ttlMs,maxMs,count} = data;
   if (!id(callerNodeId) || !id(callerMemberId) || !name(project) || !name(taskId) || !name(resource)
-    || (action !== "resource.reserve" && action !== "uart.capture" && action !== "uart.send" && action !== "can.send")
+    || (action !== "resource.reserve" && action !== "uart.capture" && action !== "uart.send" && action !== "can.send" && action !== "artifact.receive")
     || !integer(ttlMs,1,86400000) || !integer(maxMs,1,Math.min(ttlMs,300000)) || !integer(count,1,1000)) return;
   const digest = templateDigest(action,data.template);
-  if (Object.keys(data).length !== (action === "resource.reserve" ? 9 : 10)) return;
+  if (Object.keys(data).length !== (action === "artifact.receive" ? 11 : action === "resource.reserve" ? 9 : 10)) return;
+  let artifact;
+  if (action === "artifact.receive") {
+    if (count !== 1 || !integer(data.bytes,1,16777216) || typeof data.digest !== "string" || !/^[a-f0-9]{64}$/.test(data.digest)) return;
+    artifact={bytes:data.bytes,digest:data.digest};
+  }
   if (action === "uart.capture" && !integer(baud,300,4000000)) return;
   if ((action === "uart.send" || action === "can.send") && !digest) return;
   const trust = await verifyTrust(home,program,callerNodeId,callerMemberId);
@@ -87,7 +93,7 @@ async function issue(home: string, program: Program, data: Record<string,unknown
   const createdAt = Date.now();
   return {id:randomUUID(),taskId,createdAt,expiresAt:createdAt+ttlMs,remaining:count,revokedAt:null,
     scope:{ownerId:program.ownerId,callerNodeId,callerMemberId,project,resource,physical:binding.physical,trust,
-      maxMs,action,...(typeof baud === "number" ? {baud} : {}),...(digest ? {templateDigest:digest} : {})}};
+      maxMs,action,...(typeof baud === "number" ? {baud} : {}),...(digest ? {templateDigest:digest} : {}),...(artifact ? {artifact} : {})}};
 }
 
 export async function checkSend(home: string, program: Program, data: Record<string,unknown>, ledger: StationLedger) {

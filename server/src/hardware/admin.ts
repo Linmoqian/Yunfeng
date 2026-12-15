@@ -63,7 +63,7 @@ export class HardwareAdmin {
     if (route === "/hardware/peer" && req.method === "POST" && req.headers["content-type"] === "application/json") {
       try {
         const program = identify(this.home,true);
-        const data = await requestFields(req);
+        const data = await requestFields(req,131072);
         const result = await receive(data,program,this.home,this.ledger,this.hardware);
         return {status:200,body:{nodeId:program.nodeId,result}};
       } catch { return {status:503,body:{error:"STATION_UNAVAILABLE"}}; }

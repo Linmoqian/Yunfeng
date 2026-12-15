@@ -3,6 +3,9 @@
 // @author: https://github.com/Linmoqian
 import { test } from "node:test";
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -20,8 +23,9 @@ function confirm(device,session) {
 
 async function connect(a,b) {
   const {address}=await b.run("network");
-  const {pairings:[first]}=await a.run("pair","--address",address);
-  const {pairings:[second]}=await b.run("pairings");
+  const pending = await a.run("pair","--address",address);
+  const first = pending.pairings.find(item=>!item.confirmed);
+  const second = (await b.run("pairings")).pairings.find(item=>item.id===first.id);
   assert.ok(first.code && first.id===second.id && first.code===second.code);
   await confirm(a,first);
   await confirm(b,second);
@@ -69,7 +73,7 @@ async function pair(t) {
       await delay(250);
     }
   };
-  return {a,b,src,dest,grant};
+  return {a,b,src,dest,grant,running};
 }
 
 test("直接配对两节点由发起端委派、原号查询、取消并核对设备端结果",tls,async t=>{
@@ -116,4 +120,74 @@ test("程序错误、任务不同和重新配对后原授权不能用来取得�
   await assert.rejects(call("remote-operation"),/DELEGATION_DENIED/);
   await assert.rejects(call("remote",{id:"new"}),/DELEGATION_DENIED/);
   assert.equal((await b.run("delegations")).delegations[0].remaining,1);
+});
+
+async function team(device,body) {
+  const {node}=JSON.parse(await readFile(join(device.home,"runtime.json"),"utf8"));
+  const token=await readFile(join(device.home,"team","control.token"),"utf8");
+  const response=await fetch(node+"/v1/local",{method:"POST",redirect:"error",
+    headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(body)});
+  assert.equal(response.status,200);
+  return response.json();
+}
+
+test("三节点只向获批设备定向分块，缺块不完成，重复不扣次，第三方只能看到普通共享",tls,async t=>{
+  const {a,b,src,dest,running}=await pair(t);
+  const c=await station(t);
+  await c.run("install",...components);
+  running.push([c,await launch(c)]);
+  await connect(c,b);
+  for (let i=0;i<20;i++) {
+    if ((await c.run("callers")).callers.some(row=>row.memberId===dest.ownerId)) break;
+    if (i===19) assert.fail("第三个节点未收到团队根");
+    await delay(250);
+  }
+  await c.run("register","--owner-name","第三方","--name","旁站");
+  const bytes=Buffer.alloc(100000,0x53);
+  bytes.write("PRIVATE-FIRMWARE-FIXTURE");
+  const digest=createHash("sha256").update(bytes).digest("hex");
+  const file=join(a.home,"selected.bin");
+  await writeFile(file,bytes);
+  const {delegation}=await b.run("delegate","--caller-node",src.nodeId,"--caller-member",src.ownerId,
+    "--project","monitor","--task","dev","--resource","console","--action","artifact.receive",
+    "--digest",digest,"--bytes",String(bytes.length),"--ttl-ms","120000","--max-ms","90000","--count","1");
+  const target=["--peer",dest.nodeId,"--program",dest.memberId,"--delegation",delegation.id,
+    "--task","dev","--id","private-upload","--project","monitor","--resource","console"];
+  const put=index=>a.run("transfer",...target,"--file",file,"--part",String(index));
+  const route={action:"programTransport",peer:dest.nodeId,program:dest.memberId};
+  const {key}=await team(a,{...route,method:"send",request:{method:"put",id:"private-upload",taskId:"dev",
+    project:"monitor",resource:"console",delegationId:delegation.id,digest,bytes:bytes.length,index:0,
+    content:bytes.subarray(0,49152).toString("base64"),chunkDigest:"0".repeat(64)}});
+  for (let i=0;i<40;i++) {
+    const reply=await team(a,{...route,method:"poll",key});
+    if (!reply.pending) { assert.equal(reply.result.status,403); break; }
+    if (i===39) assert.fail("坏块没有收到拒绝回执");
+    await delay(100);
+  }
+  assert.equal((await b.run("delegations")).delegations[0].remaining,1);
+  const first=await put(2);
+  assert.equal(first.state,"receiving");
+  assert.deepEqual(first.missing,[0,1]);
+  assert.deepEqual(await put(2),first);
+  await writeFile(file,Buffer.alloc(bytes.length,0x54));
+  await assert.rejects(put(1),/DELEGATION_DENIED|OPERATION_CONFLICT/);
+  await writeFile(file,bytes);
+  assert.deepEqual((await put(0)).missing,[1]);
+  const done=await put(1);
+  assert.equal(done.state,"succeeded");
+  assert.equal(done.digest,digest);
+  assert.equal(done.bytes,bytes.length);
+  assert.deepEqual((await a.run("transfer-status",...target)),done);
+  assert.equal((await b.run("delegations")).delegations[0].remaining,0);
+  await assert.rejects(c.run("transfer-status",...target),/DELEGATION_DENIED/);
+  await team(b,{action:"share",name:"public.txt",data:Buffer.from("public").toString("base64")});
+  let snapshot;
+  for (let i=0;i<35;i++) {
+    snapshot=await team(c,{action:"snapshot"});
+    if (snapshot.files.some(f=>f.name==="public.txt")) break;
+    await delay(250);
+  }
+  assert.deepEqual(snapshot.files.map(f=>f.name),["public.txt"]);
+  assert.doesNotMatch(JSON.stringify(snapshot),/private-upload|selected\.bin|PRIVATE-FIRMWARE-FIXTURE/);
+  assert.ok(!JSON.stringify(snapshot).includes(digest));
 });

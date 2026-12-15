@@ -25,16 +25,21 @@ export function relay(home: string, runtime: Runtime) {
 }
 
 export async function remote(home: string, runtime: Runtime, command: string, options: Map<string,string>) {
-	const peer = options.get('--peer'), program = options.get('--program');
 	const taskId = options.get('--task'), id = options.get('--id'), delegationId = options.get('--delegation');
-	if (!peer || !program || !taskId || !id || !delegationId) throw new StationError('INVALID_ARGUMENT');
-	const call = (msg: object) => control(home,runtime,{action:'programTransport',peer,program,...msg})
-		.catch(()=>{throw new StationError('REMOTE_UNAVAILABLE');});
 	const request = command === 'remote' ? {
 		method:'invoke',id,taskId,delegationId,project:options.get('--project'),resource:options.get('--resource'),
 		action:options.get('--action'),ttlMs:Number(options.get('--ttl-ms')),
 		...(options.has('--baud') ? { baud:Number(options.get('--baud')) } : {}),
 	} : { method:command === 'remote-cancel' ? 'cancel' : 'operation', id,taskId,delegationId };
+	return deliver(home,runtime,options,request);
+}
+
+export async function deliver(home:string, runtime:Runtime, options:Map<string,string>, request:Record<string,unknown>) {
+	const peer = options.get('--peer'), program = options.get('--program');
+	const {taskId,id,delegationId} = request;
+	if (!peer || !program || !taskId || !id || !delegationId) throw new StationError('INVALID_ARGUMENT');
+	const call = (msg: object) => control(home,runtime,{action:'programTransport',peer,program,...msg})
+		.catch(()=>{throw new StationError('REMOTE_UNAVAILABLE');});
 	const { key } = await call({method:'send',request});
 	if (typeof key !== 'string') throw new StationError('REMOTE_UNAVAILABLE');
 	const until = Date.now()+9000;
@@ -48,7 +53,7 @@ export async function remote(home: string, runtime: Runtime, command: string, op
 		if (status === 403) throw new StationError('DELEGATION_DENIED');
 		if (status === 409) throw new StationError('OPERATION_CONFLICT');
 		if (status !== 200 || body.id !== id || body.nodeId !== peer || body.memberId !== program) break;
-		if (command !== 'remote-cancel' && (body.callerNodeId !== runtime.nodeId || body.taskId !== taskId
+		if (request.method !== 'cancel' && (body.callerNodeId !== runtime.nodeId || body.taskId !== taskId
 			|| body.delegationId !== delegationId)) break;
 		return body;
 	}

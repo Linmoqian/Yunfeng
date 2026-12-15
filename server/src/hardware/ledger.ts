@@ -16,9 +16,11 @@ export type Instance = { nodeId: string; memberId: string };
 export type Reservation = { id: string; taskId: string; resource: string; ttlMs: number } & (
   { action: "resource.reserve"; baud?: never } | { action: "uart.capture"; baud: number }
 );
-export type Receipt = Reservation & Instance & {
+export type Upload = {action:"artifact.receive";id:string;taskId:string;resource:string;ttlMs:number;baud?:never;
+  bytes:number;digest:string;missing:number[]};
+export type Receipt = (Reservation | Upload) & Instance & {
   delegationId?: string; callerNodeId?: string; callerMemberId?: string; project?: string;
-  state: "dispatching" | "running" | "unknown" | "interrupted" | "failed" | "succeeded" | "cancelled";
+  state: "dispatching" | "running" | "unknown" | "interrupted" | "failed" | "succeeded" | "cancelled" | "receiving";
   createdAt: number; expiresAt: number; reason?: string; session?: number;
   cancel?: "released" | "pending" | "unknown" | "finished";
 };
@@ -83,7 +85,7 @@ export class StationLedger {
   }
 
   /** 写入首次下发意图与扣次共用一个事务。禁止跨异步调用保留事务。 */
-  admit({nodeId,memberId}: Instance, request: Reservation, grant: Delegation): Receipt | undefined {
+  admit({nodeId,memberId}: Instance, request: Reservation | Upload, grant: Delegation): Receipt | undefined {
     const {project,callerNodeId,callerMemberId} = grant.scope;
     return this.use(db => {
       db.exec("BEGIN IMMEDIATE");
@@ -96,7 +98,7 @@ export class StationLedger {
           .run(nodeId,memberId,grant.id,request.taskId,createdAt,expiresAt,JSON.stringify(grant.scope));
         if (!changed.changes) { db.exec("ROLLBACK"); return; }
         const receipt: Receipt = {nodeId,memberId,...request,delegationId:grant.id,project,callerNodeId,callerMemberId,
-          createdAt,expiresAt,state:"dispatching"};
+          createdAt,expiresAt,state:request.action === "artifact.receive" ? "receiving" : "dispatching"};
         db.prepare("INSERT INTO operation(node,member,id,receipt) VALUES (?,?,?,?)")
           .run(nodeId,memberId,request.id,JSON.stringify(receipt));
         db.exec("COMMIT");

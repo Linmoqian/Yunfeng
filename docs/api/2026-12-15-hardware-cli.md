@@ -130,3 +130,7 @@ B 所有者用 delegate 指定 A 的 nodeId 与 ownerId。A 以本机已登记�
 | `remote-cancel` | 请求取消，返回独立的 cancel 字段。再用 remote-operation 核实原操作状态 |
 
 REMOTE_UNAVAILABLE 表示无法建立或保持定向通信，REMOTE_RESULT_UNKNOWN 表示未取得可核实的回执。两种情况均不能据此推断设备没有动作。应先按原号查询，禁止用新号自动重试。解除配对后重新配对仍需重签。旧节点缺少定向接口时拒绝委派。
+
+## 定向传输文件
+
+设备站沿用 delegate 的身份、任务、资源和时限，指定 `--action artifact.receive --count 1 --bytes <长度> --digest <小写SHA256>`。发起站使用上节的五个目标参数和 `--project monitor --resource console`，选择 `transfer --file <绝对路径>` 顺序发送，或加 `--part <从0开始的编号>` 只发一块。文件限 1 字节至 16 MiB。使用 `transfer-status` 查询原号的 missing，超时后先查再补。每次补块重新核验整件摘要。传输成功仅证明设备站收齐并验证文件。
