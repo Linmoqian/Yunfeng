@@ -1,8 +1,8 @@
 /* 所有团队成员的基础父类；公共协作方法通过成员凭据访问后端。
- * Created on 2026-10-17
+ * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
-import type { MemberActivity, MemberIdentity, MemberKind, MemberObservation, MemberService } from "./types.ts";
+import type { MemberActivity, MemberIdentity, MemberKind, MemberObservation, MemberService, ProgramInstance } from "./types.ts";
 
 export abstract class TeamMember {
   readonly id: string;
@@ -25,6 +25,11 @@ export abstract class TeamMember {
   observe<T = MemberObservation>(): Promise<T> { return this.#service.observe<T>(); }
   /** 仅返回直属下级，不含上级、同级或更深层成员。 */
   children(): Promise<MemberIdentity[]> { return this.#service.children(); }
+  /** 查询本人和直属下级的程序目录。旧服务没有该能力时明确拒绝。 */
+  async programs(): Promise<ProgramInstance[]> {
+    if (!this.#service.programs) throw new Error("PROGRAM_DISCOVERY_UNAVAILABLE");
+    return this.#service.programs();
+  }
   /** 上报自己的运行状态；每 20 秒续报，90 秒未续报显示离线，重启后恢复未知。 */
   reportStatus(status: MemberActivity): Promise<MemberObservation> { return this.#service.reportStatus(status); }
   /** UUID 可由调用方保留以安全重试；服务拒绝同 ID 不同正文。 */

@@ -1,5 +1,5 @@
 /* 团队成员公共契约；类型与执行权限独立，实体机器人具有设备专属信息。
- * Created on 2026-10-17
+ * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
 export type MemberKind = "human" | "agent" | "program" | "robot";
@@ -21,6 +21,19 @@ export interface MemberProfile {
 }
 export interface MemberCard { id: string; nodeId: string; profile: MemberProfile }
 export type MemberIdentity = Omit<MemberCard, "nodeId">;
+/** 程序声明的可发现能力及其资源，写权限由执行宿主另行校验。 */
+export interface ProgramCatalog {
+  version: string;
+  capabilities: { id: string; effect: "read" | "write"; cancellable: boolean }[];
+  resources: { id: string; kind: string; capabilities: string[] }[];
+}
+export interface ProgramInstance {
+  nodeId: string;
+  memberId: string;
+  presence: MemberPresence;
+  available: boolean;
+  catalog: ProgramCatalog | null;
+}
 export interface MemberObservation {
   presence: MemberPresence[];
   identity: MemberIdentity;
@@ -35,6 +48,8 @@ export interface MemberTransport {
 }
 /** 成员直接依赖的业务边界；实现方只返回结果，不持有或回调上层成员。 */
 export interface MemberService {
+  programs?(): Promise<ProgramInstance[]>;
+  publishProgram?(catalog: ProgramCatalog): Promise<{memberId: string}>;
   reportStatus(status: MemberActivity): Promise<MemberObservation>;
   identity(): Promise<MemberIdentity>;
   observe<T = MemberObservation>(): Promise<T>;

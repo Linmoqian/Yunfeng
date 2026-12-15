@@ -1,5 +1,5 @@
 //! 每成员独立凭据；读取当前数据库权限，不允许成员管理身份或调用节点控制动作。
-//! Created on 2026-10-17
+//! Created on 2026-12-15
 //! @author: https://github.com/Linmoqian
 use super::{types::*, Node};
 use crate::{
@@ -13,6 +13,10 @@ use serde_json::{json, Value};
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase", deny_unknown_fields)]
 enum MemberAction {
+    Programs {},
+    PublishProgram {
+        catalog: super::programs::Catalog,
+    },
     Identity {},
     Snapshot {},
     Presence {
@@ -62,6 +66,9 @@ impl Node {
             saved.unwrap_or_else(token)
         };
         self.store.db.execute("INSERT INTO node_member_auth(team,member,token) VALUES (?1,?2,?3) ON CONFLICT(team,member) DO UPDATE SET token=excluded.token", params![team,id,credential]).map_err(Error::storage)?;
+        if rotate {
+            self.programs.remove(id);
+        }
         Ok(json!({"memberId":id,"token":credential}))
     }
     fn authenticate_member(&self, credential: &str) -> Result<Member> {
@@ -88,11 +95,18 @@ impl Node {
         let member = self.authenticate_member(token)?;
         let action: MemberAction = serde_json::from_value(value).map_err(|_| input())?;
         let (permission, command) = match action {
+            MemberAction::Programs {} => return self.list_programs(&member),
+            MemberAction::PublishProgram { catalog } => {
+                return self.publish_program(&member, catalog)
+            }
             MemberAction::Identity {} => return Ok(super::member_view::identity(&member)),
             MemberAction::Snapshot {} => return self.member_snapshot(&member),
             MemberAction::Presence { status } => {
                 let team = self.team()?;
                 super::presence::report(&mut self.store, &team, &member, status)?;
+                if status == crate::presence::Activity::Offline {
+                    self.programs.remove(&member.id);
+                }
                 return self.member_snapshot(&member);
             }
             MemberAction::Children {} => {

@@ -1,5 +1,5 @@
 //! 可单独启动的本机节点；每个实例拥有自己的数据库和对等连接，无中心服务。
-//! Created on 2026-10-17
+//! Created on 2026-12-15
 //! @author: https://github.com/Linmoqian
 pub mod client;
 mod commands;
@@ -10,6 +10,7 @@ mod member_view;
 mod organization;
 mod peers;
 mod presence;
+mod programs;
 mod runtime;
 mod transactions;
 pub mod types;
@@ -23,6 +24,7 @@ use std::{net::SocketAddr, path::Path};
 use types::*;
 /// 持有单个节点的存储与连接能力；由串行 HTTP 入口驱动。
 pub struct Node {
+    programs: std::collections::HashMap<String, programs::Registration>,
     store: Store,
     identity: Identity,
     control: String,
@@ -56,6 +58,7 @@ impl Node {
         }
         Ok(Self {
             store,
+            programs: Default::default(),
             identity: Identity { id, name, address },
             control,
             stopped: false,

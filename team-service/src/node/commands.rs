@@ -1,5 +1,5 @@
 //! 节点控制动作与协作发布；成员入口复用相同执行路径并固定真实消息作者。
-//! Created on 2026-10-17
+//! Created on 2026-12-15
 //! @author: https://github.com/Linmoqian
 use super::{log, peers, types::*, Node};
 use crate::{
@@ -50,6 +50,7 @@ impl Node {
             }
             Command::Member { member } => {
                 let team = self.team()?;
+                let id = member.id.clone();
                 let member = Member {
                     id: member.id,
                     node_id: self.identity.id.clone(),
@@ -62,6 +63,7 @@ impl Node {
                     uuid::Uuid::new_v4().to_string(),
                     Mutation::Member { member },
                 )?;
+                self.programs.remove(&id);
             }
             Command::Grant { id, rotate } => return self.grant(&id, rotate),
             Command::Create { name } => {
