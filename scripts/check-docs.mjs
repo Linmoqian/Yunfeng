@@ -1,5 +1,5 @@
-// 检查项目文档与模块 README 的本地链接，汇总错误而不改写历史原话。
-// Created on 2026-10-19
+// 检查项目规则、文档与模块 README 的本地链接，汇总错误而不改写历史原话。
+// Created on 2026-12-15
 // @author: https://github.com/Linmoqian
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -15,13 +15,16 @@ function markdownFiles(directory, readmesOnly = false) {
   });
 }
 
-/** 收集当前说明与模块 README；第三方技能和构建目录不属于维护范围。 */
+/** 收集项目规则、当前说明与模块 README，跳过第三方技能和构建目录。 */
 export function collectDocuments(root) {
   const modules = ['app', 'packages', 'server', 'gateway', 'team-service', 'server-rpc', 'pi-assets'];
+  const rules = join(root, '.agents/rules');
   return [...new Set([
     ...markdownFiles(join(root, 'docs')),
+    join(rules, 'README.md'),
+    ...(existsSync(rules) ? markdownFiles(rules) : []),
     ...modules.filter((name) => existsSync(join(root, name))).flatMap((name) => markdownFiles(join(root, name), true)),
-    ...['README.md', 'AGENTS.md', 'CLAUDE.md', 'RULES.md', 'MEMORY.md', '.agents/README.md'].map((path) => join(root, path)),
+    ...['README.md', 'AGENTS.md', 'CLAUDE.md', 'MEMORY.md', '.agents/README.md'].map((path) => join(root, path)),
   ])];
 }
 

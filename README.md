@@ -83,6 +83,6 @@ TUI 在独立 workspace 内运行：`cd app/cli` 后执行 `pnpm install`、`pnp
 ## 文档入口
 
 - [文档索引](docs/README.md)：当前说明、契约、规范和历史设计。
-- [AGENTS.md](AGENTS.md)：项目协作规则与技术约束。
+- [项目规则索引](.agents/rules/README.md)汇总协作约定和各模块技术约束。
 - [桌面外壳](docs/development/desktop-shell.md)：环境变量、托盘和编排。
 - [后端打包](scripts/package-backends.mjs)：`pnpm package:backends` 产出后端目录，不包含桌面 App 二进制。

@@ -1,5 +1,5 @@
-// 文档检查核心回归：模块覆盖、错误汇总与历史链接边界。
-// Created on 2026-10-19
+// 文档检查核心回归：项目规则、模块覆盖、错误汇总与历史链接边界。
+// Created on 2026-12-15
 // @author: https://github.com/Linmoqian
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -25,6 +25,21 @@ test('检查模块 README 并避开依赖与构建产物', (t) => {
   assert.ok(files.includes(join(root, 'server/src/research/README.md')));
   assert.ok(!files.some((file) => file.includes('node_modules') || file.includes('target')));
   assert.deepEqual(checkDocuments(root, files.filter((file) => file === join(root, 'server/src/research/README.md'))), ['server/src/research/README.md: missing.md']);
+});
+
+test('检查规则索引和专题文件，不要求根目录 RULES.md 或扫描技能包', (t) => {
+  const root = fixture(t, {
+    'docs/index.md': '',
+    '.agents/README.md': '',
+    '.agents/rules/README.md': '[移动端](mobile.md)',
+    '.agents/rules/mobile.md': '[契约](missing.md)',
+    '.agents/skills/example/SKILL.md': '[忽略](missing.md)',
+  });
+  const files = collectDocuments(root);
+  assert.ok(files.includes(join(root, '.agents/rules/README.md')));
+  assert.ok(!files.includes(join(root, 'RULES.md')));
+  assert.deepEqual(checkDocuments(root, files.filter((file) => file.startsWith(join(root, '.agents')))),
+    ['.agents/rules/mobile.md: missing.md']);
 });
 
 test('汇总坏编码、缺失文档和失效目标，保留合法带空格及标题的链接', (t) => {
