@@ -1,6 +1,6 @@
 // 任务聚焦面板的事件流 Hook：聚合会话输出、工具调用、审批与任务状态变更。
 // 按服务端消息身份合并快照和增量；Server TaskStore 是任务事实来源。
-// Created on 2026-10-19
+// Created on 2026-12-15
 // @author: https://github.com/Linmoqian
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -60,6 +60,17 @@ export interface StreamResult {
   /** 追加乐观用户消息并返回其 id（发送流程封装）。 */
   beginOptimisticSend: (text: string) => string;
 }
+
+const subscribeWorkspace: typeof subscribeTaskEvents = (taskId, receive, connection, after) => {
+  const notify = (revision?: number) => window.dispatchEvent(new CustomEvent("yunfeng:bio", { detail: { taskId, revision } }));
+  return subscribeTaskEvents(taskId, event => {
+    if (event.type === "bio_updated") notify((event.data as { revision?: number } | undefined)?.revision);
+    receive(event);
+  }, connected => {
+    if (connected) notify();
+    connection?.(connected);
+  }, after);
+};
 
 export function useTaskStream({ task, isDraft, isLegacy, initialMessage, sessionId, onTaskUpdated }: StreamHandlerOptions): StreamResult {
   const [conversation, setConversation] = useState<ConversationItem[]>([]);
@@ -258,7 +269,7 @@ export function useTaskStream({ task, isDraft, isLegacy, initialMessage, session
       }
     };
     const initialSeq = activeTask.lastEventSeq;
-    const unsubscribe = subscribeTaskEvents(taskId, (event) => {
+    const unsubscribe = subscribeWorkspace(taskId, (event) => {
       if (event.seq !== undefined && event.seq <= initialSeq) {
         if (["tool_started", "tool_updated", "tool_finished"].includes(event.type)) setToolCalls((current) => {
           const calls = reduceToolFeedback(current, event), latest = activeTaskRef.current;

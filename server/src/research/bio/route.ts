@@ -13,14 +13,20 @@ export async function handleBio(id:string,body:Record<string,unknown>){
  const ws=new BioWorkspace(store.bioDirectory(id),summary=>hub.emit(id,"bio_updated",summary))
  const provider=task.model?.provider??""
  try{
+   if(body.action==="put_chunk"||body.action==="read_chunk")return json(ws.chunk(body))
+   if(body.action==="get_workspace"&&body.compact)return json(ws.manifest())
+   if(body.action==="save"&&body.compact){
+     const {revision}=await ws.call(body)
+     return json({revision})
+   }
+   if(body.action==="history")return json({history:ws.history()})
+   if(body.action==="receipt"){await ws.call(body);return json({ok:true})}
    if(body.action==="inspect_selection"||body.action==="ask"){
      const {preview,allowed,target}=ws.inspect(body,provider)
      if(body.action==="inspect_selection")return json({preview,allowed,target,provider})
      if(!allowed)return json({error:"需要当前任务的数据外发授权"},403)
-     if(typeof body.question!=="string"||!body.question.trim()||body.question.length>2000)throw Error("问题应为 1 至 2000 个字符")
-     const reply=await piReasoner(task.cwd,task.model)("bio",{question:body.question,selection:preview},AbortSignal.timeout(60000))
-       .catch(()=>{throw Error("选区模型不可用，请检查模型配置、登录及网络")})
-     return json({reply,target,revision:body.revision})
+     return json(await ws.ask(body,provider,context=>piReasoner(task.cwd,task.model)("bio",context,AbortSignal.timeout(60000))
+       .catch(()=>{throw Error("选区模型不可用，请检查模型配置、登录及网络")})))
    }
    return json(await ws.call(body,provider))
  }catch(error){

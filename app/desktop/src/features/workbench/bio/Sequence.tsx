@@ -2,15 +2,20 @@
  * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
-import {useState} from "react"
+import {useState,useEffect} from "react"
 import type {Entry,Range} from "./domain"
 import styles from "./Bio.module.css"
-export function Sequence({item,pick,hover,focus,scores}:{item:Entry;pick:(r:Range)=>void;hover:(r?:Range)=>void;focus?:Range;scores:number[]}){
+export function Sequence({item,pick,hover,focus,scores,confirm}:{confirm:import("./receipts").Confirm;item:Entry;pick:(r:Range)=>void;hover:(r?:Range)=>void;focus?:Range;scores:number[]}){
  const [pos,setPos]=useState("")
  const [size,resize]=useState(80)
  const [at,setAt]=useState(0)
  const seq=item.sequence,r=item.selection
  const start=Math.min(Math.max(0,seq.length-size),Math.max(0,at))
+ useEffect(()=>{
+   const target=focus??r
+   if(target&&(target[0]<start||target[0]>=start+size))setAt(Math.max(0,target[0]-8))
+   if(focus)confirm("sequence",focus)
+ },[focus,r])
  function goto(a:number,b:number){
    if(Number.isInteger(a)&&Number.isInteger(b)&&a>=0&&b<=seq.length&&b>a){pick([a,b]);setAt(Math.max(0,a-8))}
  }

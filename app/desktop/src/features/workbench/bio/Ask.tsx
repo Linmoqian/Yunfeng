@@ -2,16 +2,28 @@
  * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
-import {useState} from "react"
+import {useState,useEffect} from "react"
+import type {Answer,Receipt} from "../../../../../../server/src/research/bio/answers"
+import {digest} from "./transfer"
 import {executeView,type Entry,type Range} from "./domain"
 import type {Session} from "./useWorkspace"
 import styles from "./Bio.module.css"
-export function Ask({session,item,onGoal,focus,busy}:{session:Session;item:Entry;onGoal:(s:string)=>void;focus:(r?:Range)=>void;busy:()=>boolean}){
+export function Ask({session,item,onGoal,focus,interaction,waitForViews}:{waitForViews:(row:Answer,key:object)=>Promise<Receipt>;session:Session;item:Entry;onGoal:(s:string)=>void;focus:(r?:Range)=>void;interaction:()=>number}){
  const [q,type]=useState(""),[seq,sendSeq]=useState(false),[ann,sendAnn]=useState(false)
- const [answer,show]=useState<{text:string;r:Range;question:string;receipt:string}>()
+ const [history,update]=useState<Answer[]>([])
+ useEffect(()=>{
+   let live=true
+   session.request("history").then(s=>{if(live)update(s.history??[])}).catch(()=>{})
+   return ()=>{live=false}
+ },[item.target])
+ async function jump(row:Answer){
+   if(await digest(item.sequence)!==row.digest||session.ref.current!==session.snapshot)throw Error("对象或版本已变化")
+   session.put({...item,selection:row.range})
+ }
  const [waiting,wait]=useState(false)
  async function ask(){
    if(!item.selection||!q.trim())throw Error("请先选择位置并输入问题")
+   const intent=interaction()
    wait(true)
    try{
     const fields=[...(seq?["sequence"]:[]),...(ann?["annotations"]:[])]
@@ -22,17 +34,24 @@ export function Ask({session,item,onGoal,focus,busy}:{session:Session;item:Entry
       await session.request("grant",{fields})
     }
     if(session.ref.current!==session.snapshot)throw Error("选区已变化")
-    const {reply}=await session.request("ask",{fields,question:q})
-    let receipt=""
+    const {reply,record}=await session.request("ask",{fields,question:q})
+    let receipt:Receipt={status:"yielded",views:[]}
     if(reply.command){
       try{
-       const result=executeView(item,reply.command,busy()||session.ref.current!==session.snapshot)
-       if(result.focus)focus(result.focus)
-       else session.put(result.entry)
-       receipt="视图已接收操作"
-      }catch(e){receipt=(e as Error).message}
+       if(!document.hidden&&interaction()===intent&&session.ref.current===session.snapshot){
+         const result=executeView(item,reply.command,false)
+         const pending=waitForViews(record,result.focus??result.entry)
+         if(result.focus)focus(result.focus)
+         else session.put(result.entry)
+         receipt=await pending
+         const revision=await session.flushed()
+         if(revision!==record.revision+(result.focus?0:1))receipt.status="failed"
+       }
+      }catch{receipt.status="failed"}
+      record.receipt=receipt
+      await session.request("receipt",{id:record.id,target:record.target,...receipt})
     }
-    show({text:reply.answer,r:item.selection,question:q,receipt})
+    update(rows=>[...rows,record])
    }finally{wait(false)}
  }
  return <section>
@@ -45,6 +64,11 @@ export function Ask({session,item,onGoal,focus,busy}:{session:Session;item:Entry
  <label><input type="checkbox" checked={seq} onChange={e=>sendSeq(e.target.checked)}/>发送选区序列</label>
  <label><input type="checkbox" checked={ann} onChange={e=>sendAnn(e.target.checked)}/>发送相关注释</label>
  <button onClick={()=>session.run(()=>session.request("revoke"))}>撤销任务授权</button></div>
- {answer&&<article><b>{answer.question}</b><p>{answer.text}</p><button onClick={()=>session.put({...item,selection:answer.r})}>{item.source.label} · {answer.r[0]+1}–{answer.r[1]}</button> {answer.receipt}</article>}
+ {history.filter(row=>row.target===item.target).reverse().map(row=><article key={row.id}>
+ <b>{row.question}</b><p>{row.answer}</p>
+ <button onClick={()=>session.run(()=>jump(row))}>{row.source.label} · {row.range[0]+1}–{row.range[1]}</button>
+ <small> {row.provider} · {{none:"模型解释",pending:"操作未确认",applied:"已确认",failed:"操作未完成",yielded:"已让权"}[row.receipt.status]} {row.receipt.views.join(" / ")}</small>
+ <details><summary>提问时的依据</summary>{row.target} · {row.source.retrieved} · {row.time}<p>{JSON.stringify(row.evidence)}</p></details>
+ </article>)}
  </section>
 }

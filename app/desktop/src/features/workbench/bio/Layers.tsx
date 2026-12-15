@@ -2,9 +2,11 @@
  * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
+import {useEffect} from "react"
 import type {Entry} from "./domain"
 import styles from "./Bio.module.css"
-export function Layers({item,put}:{item:Entry;put:(e:Entry)=>void}){
+export function Layers({item,put,confirm}:{confirm:import("./receipts").Confirm;item:Entry;put:(e:Entry)=>void}){
+ useEffect(()=>confirm("layers",item),[item])
  return <details open><summary>图层 · {item.tracks.length}</summary>
  {item.tracks.map((t,i)=>{
    const tracks=[...item.tracks]

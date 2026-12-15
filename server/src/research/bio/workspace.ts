@@ -6,6 +6,8 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { join } from "node:path"
 import { createHash } from "node:crypto"
 import {executeView} from "./commands.js"
+import {Journal} from "./journal.js"
+import {chunk} from "./chunks.js"
 import type { Entry } from "./records.js"
 import { AnnotationTrackProvider } from "./tracks.js"
 type State={last?:string;grants?:string[];revision:number;active:string;items:Entry[]}
@@ -15,9 +17,13 @@ export class BioWorkspace {
  constructor(private dir:string,private notify:(summary:{revision:number})=>Promise<unknown>){
    this.file=join(dir,"workspace.json")
  }
+ chunk(input:Record<string,unknown>){return chunk(this.dir,input)}
+ manifest(){return existsSync(this.file)?JSON.parse(readFileSync(this.file,"utf8")):{revision:0,active:"",items:[]}}
  private read():State{
-   if(!existsSync(this.file))return {revision:0,active:"",items:[]}
-   return JSON.parse(readFileSync(this.file,"utf8"),(_,v)=>{
+   return this.expand(existsSync(this.file)?readFileSync(this.file,"utf8"):'{"revision":0,"active":"","items":[]}')
+ }
+ private expand(text:string){
+   return JSON.parse(text,(_,v)=>{
      if(typeof v?.bioBlob!=="string"||!/^[a-f0-9]{64}$/.test(v.bioBlob))return v
      const data=readFileSync(join(this.dir,v.bioBlob),"utf8")
      if(hash(data)!==v.bioBlob)throw Error("缓存失效，请重新导入")
@@ -52,8 +58,22 @@ export class BioWorkspace {
        .map(r=>({label:r.label,value:r.value,source:t.source}))).slice(0,40):undefined}
    return {allowed,keys,preview,provider,target:item.target}
  }
+ history(){return new Journal(this.dir).read()}
+ async ask(input:Record<string,unknown>,provider:string,model:(context:unknown)=>Promise<unknown>){
+   const {preview,allowed,target}=this.inspect(input,provider)
+   if(!allowed)throw Error("需要当前任务的数据外发授权")
+   const question=input.question
+   if(typeof question!=="string"||!question.trim()||question.length>2000)throw Error("问题应为 1 至 2000 个字符")
+   const state=this.read(),item=state.items.find(i=>i.target===target)!
+   const reply=await model({question,selection:preview})
+   return new Journal(this.dir).append(item,reply,{provider,question,revision:state.revision,evidence:preview})
+ }
  async call(input:Record<string,unknown>,provider=""):Promise<State>{
    const state=this.read()
+   if(input.action==="receipt"){
+     new Journal(this.dir).confirm(input,state.revision,state.active)
+     return state
+   }
    if(input.action==="get_workspace")return state
    const op=typeof input.operationId==="string"&&input.operationId?hash(JSON.stringify(input)):undefined
    if(op&&op===state.last)return state
@@ -70,7 +90,7 @@ export class BioWorkspace {
      return this.save({...state,last:op,items,revision:state.revision+1})
    }
    if(input.action!=="save"||!Array.isArray(input.items)||typeof input.active!=="string")throw Error("组件命令无效")
-   const items=input.items as Entry[]
+   const items:Entry[]=input.compact?this.expand(JSON.stringify(input.items)):input.items
    if(!items.some(i=>i.target===input.active)||new Set(items.map(i=>i.target)).size!==items.length)throw Error("对象无效")
    for(const item of items){
      if(typeof item.sequence!=="string"||typeof item.target!=="string"||!item.source?.label||!Array.isArray(item.tracks))throw Error("缺少对象来源")

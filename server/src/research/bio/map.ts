@@ -39,3 +39,18 @@ export function residuePosition(rows:import("./records.js").Mapping[],chain:stri
    .map(m=>m.unp_start-1+label-m.start.residue_number))
  return hits.size===1?[...hits][0]:null
 }
+
+/** 按转录方向访问窗口，与染色体长度无关。 */
+export function nucleotides(g:Transcript & {start:number;dna:string},kind:string,start:number,size:number){
+ const reverse=g.strand<0&&kind!=="DNA"
+ const blocks=kind==="DNA"?[{lo:g.start,hi:g.start+g.dna.length,offset:0}]:spans(g,kind==="CDS")
+ const out:{pos:number;letter:string}[]=[]
+ for(const b of blocks){
+   for(let k=Math.max(0,start-b.offset);k<Math.min(b.hi-b.lo,start+size-b.offset);k++){
+     const pos=reverse?b.hi-k-1:b.lo+k,nt=g.dna[pos-g.start]??"N"
+     const base=reverse?("TGCA"["ACGT".indexOf(nt)]??"N"):nt
+     out.push({pos,letter:kind==="RNA"&&base==="T"?"U":base})
+   }
+ }
+ return out
+}

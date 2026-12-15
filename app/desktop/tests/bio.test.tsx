@@ -85,3 +85,74 @@ it("统一工具栏按需展示导入选项，Esc 返回触发按钮",async()=>{
  expect(document.activeElement).toBe(trigger)
  cleanup()
 })
+
+it("重开显示历史证据，跳回原区间且不重放操作",async()=>{
+ const {cleanup}=await import("@testing-library/react")
+ const {vi}=await import("vitest")
+ cleanup()
+ const u=userEvent.setup(),calls:string[]=[]
+ const item={target:"x",name:"x",id:"x",kind:"DNA",sequence:"ACGT",source:{label:"local"},tracks:[],genes:[],pdb:[]}
+ const row={id:"q",target:"x",source:item.source,question:"之前的问题",answer:"证据说明",range:[1,3],receipt:{status:"applied",views:["sequence"]},digest:"1dff3e84fe7877e0673b69bbddcf40124e396e3f9943dd890c91b6a09adb9af0"}
+ vi.stubGlobal("fetch",async (_path:string,o:RequestInit)=>{
+   const {action}=JSON.parse(String(o.body));calls.push(action)
+   return Response.json({history:[row],revision:1,active:"x",items:[item]})
+ })
+ try{
+   render(<BioPanel taskId="restore" onGoal={()=>{}}/>)
+   await u.click(screen.getByText("生物工作台"))
+   await u.click(await screen.findByText("local · 2–3"))
+   expect(await screen.findByText("复制 2–3")).toBeTruthy()
+   expect(calls).not.toContain("ask")
+   expect(calls).not.toContain("receipt")
+ }finally{cleanup();vi.unstubAllGlobals()}
+})
+
+it("任务事件只更新本任务且丢弃旧版本",async()=>{
+ const {cleanup}=await import("@testing-library/react")
+ const {vi}=await import("vitest")
+ cleanup()
+ let revision=1
+ const fetcher=vi.fn(async()=>Response.json({revision,active:"x",items:[{target:"x",name:"x",id:"x",kind:"DNA",sequence:revision===1?"A":"G",tracks:[],genes:[],pdb:[],source:{label:"local"}}]}))
+ vi.stubGlobal("fetch",fetcher)
+ try{
+   render(<BioPanel taskId="sync" onGoal={()=>{}}/>)
+   await userEvent.click(screen.getByText("生物工作台"))
+   await screen.findByLabelText("1 A")
+   const notify=(taskId:string,n:number)=>window.dispatchEvent(new CustomEvent("yunfeng:bio",{detail:{taskId,revision:n}}))
+   revision=2
+   notify("sync",2)
+   await screen.findByLabelText("1 G")
+   const n=fetcher.mock.calls.length
+   notify("other",3);notify("sync",1)
+   await new Promise(resolve=>setTimeout(resolve,30))
+   expect(fetcher.mock.calls.length).toBe(n)
+ }finally{cleanup();vi.unstubAllGlobals()}
+})
+
+it("等待可见序列完成定位再提交回执，保留用户选区",async()=>{
+ const {cleanup,waitFor}=await import("@testing-library/react")
+ const {vi}=await import("vitest")
+ cleanup()
+ const item={target:"x",name:"x",id:"x",kind:"DNA",selection:[0,1],sequence:"A".repeat(140),source:{label:"local"},tracks:[],genes:[],pdb:[]}
+ const record={id:"q",target:"x",revision:1,source:item.source,question:"定位",answer:"解释",range:[0,1],expected:["sequence"]}
+ const acks:unknown[]=[]
+ vi.stubGlobal("fetch",async (_path:string,o:RequestInit)=>{
+   const body=JSON.parse(String(o.body))
+   if(body.action==="receipt")acks.push(body)
+   return Response.json({allowed:true,record,reply:{command:{action:"focus_location",start:110,end:111}},revision:1,active:"x",items:[item]})
+ })
+ try{
+   const user=userEvent.setup()
+   render(<BioPanel taskId="ack" onGoal={()=>{}}/>)
+   await user.click(screen.getByText("生物工作台"))
+   await user.type(await screen.findByLabelText("选区问题"),"定位")
+   await user.click(screen.getByText("提问"))
+   await waitFor(()=>expect(acks).toEqual([expect.objectContaining({status:"applied",views:["sequence"],id:"q"})]))
+   expect(screen.getByLabelText("110 A").getAttribute("data-focus")).toBe("true")
+   expect(screen.getByText("复制 1–1")).toBeTruthy()
+   await user.type(screen.getByLabelText("区间"),"2-3")
+   await user.click(screen.getByRole("button",{name:"定位"}))
+   expect(screen.getByLabelText("2 A")).toBeTruthy()
+   expect(screen.queryByLabelText("110 A")).toBeNull()
+ }finally{cleanup();vi.unstubAllGlobals()}
+})

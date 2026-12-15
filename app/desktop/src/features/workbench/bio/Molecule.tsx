@@ -11,7 +11,7 @@ import {PLDDTConfidenceColorThemeProvider} from "molstar/lib/extensions/model-ar
 import {residuePosition,type Entry,type Range} from "./domain"
 import styles from "./Bio.module.css"
 
-type Props={item:Entry;focus?:Range;hover:(r?:Range)=>void;put:(item:Entry)=>void}
+type Props={confirm:import("./receipts").Confirm;item:Entry;focus?:Range;hover:(r?:Range)=>void;put:(item:Entry)=>void}
 export default function Molecule(props:Props){
  const root=useRef<HTMLDivElement>(null),latest=useRef(props)
  latest.current=props
@@ -60,9 +60,10 @@ export default function Molecule(props:Props){
        }
        plugin.managers.interactivity.lociHighlights.clearHighlights()
        if(parts.length)plugin.managers.interactivity.lociHighlights.highlightOnly({loci:StructureElement.Loci(s,parts)})
+       if(r)latest.current.confirm("structure",r,parts.length>0)
        set(r&&covered.size&&!parts.length?"该选区没有已解析的对应残基":status)
      }
-     brush.current(latest.current.item.selection)
+     brush.current(latest.current.focus??latest.current.item.selection)
      function hit(loci:unknown,click=false){
        if(!loci||typeof loci!=="object"||!("kind" in loci)||loci.kind!=="element-loci"){
          if(!click)latest.current.hover()

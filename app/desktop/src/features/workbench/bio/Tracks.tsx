@@ -5,7 +5,7 @@
 import {useEffect,useRef} from "react"
 import {RcsbFv,type RcsbFvDisplayTypes as Display} from "@rcsb/rcsb-saguaro/lib/RcsbFv"
 import type {Entry,Range} from "./domain"
-type Props={item:Entry;pick:(r:Range)=>void;hover:(r?:Range)=>void;focus?:Range}
+type Props={confirm:import("./receipts").Confirm;item:Entry;pick:(r:Range)=>void;hover:(r?:Range)=>void;focus?:Range}
 export default function Tracks(props:Props){
  const host=useRef<HTMLDivElement>(null),board=useRef<RcsbFv|null>(null),latest=useRef(props)
  latest.current=props
@@ -29,7 +29,14 @@ export default function Tracks(props:Props){
  },[item.tracks,item.sequence.length])
  useEffect(()=>{
    const r=props.focus??item.selection
-   board.current?.then(()=>board.current?.setSelection({elements:r?{begin:r[0]+1,end:r[1]}:null,mode:"select"}))
+   const fv=board.current
+   let live=true
+   fv?.then(async()=>{
+     if(!live||fv!==board.current)return
+     await fv.setSelection({elements:r?{begin:r[0]+1,end:r[1]}:null,mode:"select"})
+     if(live&&r)props.confirm("tracks",r)
+   })
+   return ()=>{live=false}
  },[item.selection,props.focus,item.tracks])
  return <div ref={host} style={{overflow:"auto"}}/>
 }
