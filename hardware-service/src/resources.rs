@@ -1,0 +1,125 @@
+//! 本机通道按物理标识互斥，多个资源别名共用一个占用者。
+//! Created on 2026-12-15
+//! @author: https://github.com/Linmoqian
+use serde::Deserialize;
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::collections::HashMap;
+use std::fs::{self, File, TryLockError};
+use std::time::{Duration, Instant};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Binding {
+    resource: String,
+    physical: String,
+}
+
+struct Lease {
+    _lock: File,
+    owner: String,
+    expires: Instant,
+}
+
+fn lock_channel(key: &str) -> Result<File, TryLockError> {
+    let dir = std::env::temp_dir().join("yunfeng-hardware-locks");
+    fs::create_dir_all(&dir).map_err(TryLockError::Error)?;
+    let name = format!("{:x}.lock", Sha256::digest(key.as_bytes()));
+    // 不删除锁文件，防止两个进程在同一路径锁住不同文件。
+    let file = File::options()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(dir.join(name))
+        .map_err(TryLockError::Error)?;
+    file.try_lock()?;
+    Ok(file)
+}
+
+#[derive(Default)]
+pub(crate) struct Resources {
+    aliases: HashMap<String, String>,
+    leases: HashMap<String, Lease>,
+}
+
+impl Resources {
+    pub(crate) fn expire(&mut self) -> Option<Duration> {
+        let now = Instant::now();
+        self.leases.retain(|_, lease| now < lease.expires);
+        self.leases.values().map(|lease| lease.expires - now).min()
+    }
+
+    fn bind(&mut self, value: &Value) -> Result<usize, ()> {
+        if !self.aliases.is_empty() {
+            return Err(());
+        }
+        let bindings: Vec<Binding> = serde_json::from_value(value.clone()).map_err(|_| ())?;
+        if !(1..=128).contains(&bindings.len()) {
+            return Err(());
+        }
+        let mut aliases = HashMap::new();
+        for binding in bindings {
+            if !crate::valid_id(&binding.resource)
+                || !crate::valid_id(&binding.physical)
+                || aliases.insert(binding.resource, binding.physical).is_some()
+            {
+                return Err(());
+            }
+        }
+        self.aliases = aliases;
+        Ok(self.aliases.len())
+    }
+
+    pub(crate) fn handle(&mut self, id: &str, input: &Value) -> Value {
+        if input["action"] == "bind" {
+            return match self.bind(&input["bindings"]) {
+                Ok(count) => json!({"id":id,"result":{"bound":count}}),
+                Err(()) => json!({"id":id,"error":"INVALID_BINDINGS"}),
+            };
+        }
+        if input["action"] != "reserve" && input["action"] != "release" {
+            return json!({"id":id,"error":"UNSUPPORTED"});
+        }
+        let Some(key) = input["resource"]
+            .as_str()
+            .and_then(|name| self.aliases.get(name))
+        else {
+            return json!({"id":id,"error":"RESOURCE_UNKNOWN"});
+        };
+        let now = Instant::now();
+        if input["action"] == "release" {
+            if self.leases.get(key).is_none_or(|lease| lease.owner != id) {
+                return json!({"id":id,"error":"NOT_OWNER"});
+            }
+            self.leases.remove(key);
+            return json!({"id":id,"result":{"state":"released"}});
+        }
+        let Some(ttl) = input["ttlMs"]
+            .as_u64()
+            .filter(|ttl| (1..=300_000).contains(ttl))
+        else {
+            return json!({"id":id,"error":"INVALID_REQUEST"});
+        };
+        if let Some(lease) = self.leases.get(key) {
+            return json!({"id":id,"error":"RESOURCE_BUSY","owner":lease.owner,"next":"wait_for_release"});
+        }
+        let lock = match lock_channel(key) {
+            Ok(file) => file,
+            Err(TryLockError::WouldBlock) => {
+                return json!({"id":id,"error":"RESOURCE_BUSY",
+                "owner":null,"next":"wait_for_release"})
+            }
+            Err(TryLockError::Error(_)) => return json!({"id":id,"error":"LOCK_UNAVAILABLE"}),
+        };
+        self.leases.insert(
+            key.clone(),
+            Lease {
+                _lock: lock,
+                owner: id.to_owned(),
+                expires: now + Duration::from_millis(ttl),
+            },
+        );
+        json!({"id":id,"result":{"state":"reserved"}})
+    }
+}

@@ -28,6 +28,18 @@ Server 启动参数 `--hardware-bin` 接受受信安装位置的绝对可执行�
 | error | 失败回复 | string | 是 | 稳定错误码，HTTP 失败只返回此字段 |
 | supported | 标准流版本不符回复 | integer | 版本不符时 | 支持的协议版本 |
 
+### 资源占用命令
+
+仅在成功握手后的私有标准流使用。HTTP 状态接口不接受这些命令。调用方为每次新操作分配唯一 id，释放沿用原号。
+
+| action | 请求字段 | 成功 result | 副作用 |
+| --- | --- | --- | --- |
+| bind | bindings 数组，每项为 resource 别名和 physical 物理通道键，均沿用 id 字符集 | bound 为绑定数 | 每个进程接受一份完整绑定，1–128 项，别名唯一。失败不留下部分绑定 |
+| reserve | resource、整数 ttlMs，1–300000 毫秒 | state 为 reserved | 按绑定的物理键独占，多个别名同锁。争用时不续期、不抢占 |
+| release | resource | state 为 released | 仅占用者可释放。到期、释放或进程退出后可重新申请 |
+
+物理键由设备端本机绑定提供，区分大小写。不同进程必须使用相同规范键和临时目录。锁文件位于系统临时目录的 yunfeng-hardware-locks，文件名取键的 SHA-256。文件保持为空，操作系统持有的锁决定占用状态。超时使用单调时钟，输入空闲也能释放。此处只仲裁预留，设备适配器仍须校验实机身份并独占打开通道。后续长操作必须等到底层句柄安全释放。
+
 ## 权限与行为约束
 
 本机 GET 检查 Host 和浏览器 Origin，允许本机开发页面、Tauri 本地页面及无 Origin 的本机调用。状态只返回版本与能力名，不发布设备身份。来源检查不能授予任何硬件操作权。HTTP 查询会按需启动一个进程，并发查询共用握手。未配置时不从 PATH 搜索。
@@ -45,6 +57,9 @@ Server 启动参数 `--hardware-bin` 接受受信安装位置的绝对可执行�
 | 标准流或 HTTP 503 | PROTOCOL_MISMATCH | 升级到相同协议，重新握手 |
 | 标准流 | HELLO_REQUIRED、UNSUPPORTED | 先握手再调用支持的命令 |
 | 标准流 | INVALID_REQUEST、FRAME_TOO_LARGE | 修正字段、编码或长度。丢弃至当前行尾后可继续 |
+| 标准流 | INVALID_BINDINGS、RESOURCE_UNKNOWN | 检查重复、未知或已经登记的绑定，禁止自动换目标 |
+| 标准流 | RESOURCE_BUSY | next 为 wait_for_release。owner 为本进程占用操作号，其他进程占用时为 null |
+| 标准流 | NOT_OWNER、LOCK_UNAVAILABLE | 非当前占用者或无法建立进程锁。核对原号或临时目录状态，不继续设备动作 |
 
 ## 调用示例
 
@@ -53,9 +68,16 @@ Server 启动参数 `--hardware-bin` 接受受信安装位置的绝对可执行�
 ```
 
 ```json
-{"id":"op1","result":{"protocol":1,"version":"0.1.0","capabilities":[]}}
+{"id":"op1","result":{"protocol":1,"version":"0.1.0","capabilities":["resource.reserve","resource.release"]}}
+```
+
+```jsonl
+{"id":"setup","action":"bind","bindings":[{"resource":"console","physical":"usb:fixture:1"},{"resource":"loader","physical":"usb:fixture:1"}]}
+{"id":"capture","action":"reserve","resource":"console","ttlMs":5000}
+{"id":"flash","action":"reserve","resource":"loader","ttlMs":5000}
+{"id":"capture","action":"release","resource":"console"}
 ```
 
 ## 兼容性与变更记录
 
-2026-12-15 新增本机状态与标准流握手。未配置硬件进程时既有 Server 功能继续可用。回归见[跨栈测试](../../tests/README.md)。
+2026-12-15 新增本机状态与标准流握手，随后兼容追加资源绑定与占用动作。未配置硬件进程时既有 Server 功能继续可用。回归见[跨栈测试](../../tests/README.md)。

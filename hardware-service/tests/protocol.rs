@@ -60,3 +60,154 @@ fn rejected_frames_are_bounded_and_do_not_corrupt_the_next_request() {
     assert_eq!(replies[2]["error"], "INVALID_REQUEST");
     assert_eq!(replies[3]["result"]["protocol"], 1);
 }
+
+const BINDINGS: &str = r#"{"id":"bind1","action":"bind","bindings":[{"resource":"serial-a","physical":"usb:fixture:1"},{"resource":"loader","physical":"usb:fixture:1"},{"resource":"serial-b","physical":"usb:fixture:2"}]}
+"#;
+
+fn reserve(id: &str, resource: &str, ttl: u64) -> String {
+    format!(
+        "{}\n",
+        serde_json::json!({"action":"reserve","id":id,"resource":resource,"ttlMs":ttl})
+    )
+}
+
+#[test]
+fn aliases_of_one_channel_contend_but_another_channel_stays_free() {
+    let input = HELLO.to_owned()
+        + &BINDINGS.replace("fixture", "aliases")
+        + &reserve("capture", "serial-a", 5000)
+        + &reserve("flash", "loader", 5000)
+        + &reserve("other", "serial-b", 5000);
+    let replies = exchange(&input);
+    assert_eq!(replies[2]["result"]["state"], "reserved");
+    assert_eq!(replies[3]["error"], "RESOURCE_BUSY");
+    assert_eq!(replies[3]["owner"], "capture");
+    assert_eq!(replies[3]["next"], "wait_for_release");
+    assert_eq!(replies[4]["result"]["state"], "reserved");
+}
+
+fn release(id: &str, resource: &str) -> String {
+    format!(
+        "{}\n",
+        serde_json::json!({"action":"release","id":id,"resource":resource})
+    )
+}
+
+#[test]
+fn only_the_owner_can_release_and_a_late_release_cannot_evict_the_next_operation() {
+    let input = HELLO.to_owned()
+        + &BINDINGS.replace("fixture", "release")
+        + &reserve("capture", "serial-a", 5000)
+        + &release("other", "loader")
+        + &release("capture", "serial-a")
+        + &reserve("flash", "loader", 5000)
+        + &release("capture", "serial-a")
+        + &reserve("third", "serial-a", 5000);
+    let replies = exchange(&input);
+    assert_eq!(replies[3]["error"], "NOT_OWNER");
+    assert_eq!(replies[4]["result"]["state"], "released");
+    assert_eq!(replies[5]["result"]["state"], "reserved");
+    assert_eq!(replies[6]["error"], "NOT_OWNER");
+    assert_eq!(replies[7]["owner"], "flash");
+}
+
+struct Session {
+    child: std::process::Child,
+    output: std::io::BufReader<std::process::ChildStdout>,
+}
+
+impl Session {
+    fn new(scope: &str) -> Self {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_yunfeng-hardware"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let output = std::io::BufReader::new(child.stdout.take().unwrap());
+        let mut session = Self { child, output };
+        assert_eq!(session.send(HELLO)["result"]["protocol"], 1);
+        let key = format!("fixture-{}-{scope}", std::process::id());
+        assert_eq!(
+            session.send(&BINDINGS.replace("fixture", &key))["result"]["bound"],
+            3
+        );
+        session
+    }
+
+    fn send(&mut self, input: &str) -> Value {
+        use std::io::BufRead;
+        self.child
+            .stdin
+            .as_mut()
+            .unwrap()
+            .write_all(input.as_bytes())
+            .unwrap();
+        let mut response = String::new();
+        self.output.read_line(&mut response).unwrap();
+        serde_json::from_str(&response).unwrap()
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        self.child.stdin.take();
+        self.child.wait().unwrap();
+    }
+}
+
+#[test]
+fn another_service_waits_for_process_exit_before_reserving_the_same_channel() {
+    let mut first = Session::new("exit");
+    let mut second = Session::new("exit");
+    assert_eq!(
+        first.send(&reserve("a", "serial-a", 10000))["result"]["state"],
+        "reserved"
+    );
+    assert_eq!(
+        second.send(&reserve("b", "loader", 10000))["error"],
+        "RESOURCE_BUSY"
+    );
+    first.child.kill().unwrap();
+    drop(first);
+    assert_eq!(
+        second.send(&reserve("c", "loader", 10000))["result"]["state"],
+        "reserved"
+    );
+}
+
+#[test]
+fn lease_timeout_frees_an_idle_service_without_a_followup_request() {
+    let mut first = Session::new("timeout");
+    let mut second = Session::new("timeout");
+    assert_eq!(
+        first.send(&reserve("a", "serial-a", 100))["result"]["state"],
+        "reserved"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(350));
+    assert_eq!(
+        second.send(&reserve("b", "loader", 5000))["result"]["state"],
+        "reserved"
+    );
+    assert_eq!(first.send(&release("a", "serial-a"))["error"], "NOT_OWNER");
+}
+
+#[test]
+fn ambiguous_binding_and_wrong_resource_cannot_bypass_a_reservation() {
+    let registry = BINDINGS.replace("fixture", "validation");
+    let input = HELLO.to_owned()
+        + &registry.replace("loader", "serial-a")
+        + &registry
+        + &reserve("unbound", "missing", 100)
+        + &reserve("invalid", "serial-b", 0)
+        + &reserve("capture", "serial-b", 5000)
+        + &registry.replace("validation", "different")
+        + &reserve("flash", "serial-b", 5000);
+    let replies = exchange(&input);
+    assert_eq!(replies[1]["error"], "INVALID_BINDINGS");
+    assert_eq!(replies[2]["result"]["bound"], 3);
+    assert_eq!(replies[3]["error"], "RESOURCE_UNKNOWN");
+    assert_eq!(replies[4]["error"], "INVALID_REQUEST");
+    assert_eq!(replies[5]["result"]["state"], "reserved");
+    assert_eq!(replies[6]["error"], "INVALID_BINDINGS");
+    assert_eq!(replies[7]["owner"], "capture");
+}
