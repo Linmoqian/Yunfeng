@@ -63,7 +63,7 @@ HTTP 200 返回当前实例摘要，403 STATION_AUTH_REQUIRED 表示来源或凭
 
 ### 本机通道预留与操作回执
 
-下列入口沿用设备站管理凭据。当前唯一可提交动作是预留本机通道，用于验证资源冲突与恢复。它只获取操作系统锁，不连接设备、写入数据或消费远端委托。taskId 在此阶段是由本机管理者指定的关联号，正式委派还须验证任务归属。
+下列入口沿用设备站管理凭据。预留只获取系统锁。串口采集还会独占打开核验后的端口，读取原始字节。两种动作都不消费远端委托。taskId 由本机管理者指定，正式委派还须验证任务归属。
 
 | 方法与路径 | 调用效果 |
 | --- | --- |
@@ -71,12 +71,13 @@ HTTP 200 返回当前实例摘要，403 STATION_AUTH_REQUIRED 表示来源或凭
 | GET /api/hardware/operations/{id} | 查询本站当前程序的原始操作，运行中向原生进程核对是否仍持有锁 |
 | POST /api/hardware/operations/{id}/cancel | 以原操作号释放。返回独立的取消响应，重复取消不会重新释放 |
 
-提交必须给出全部五个字段，额外字段被拒绝。
+提交必须给出五个公共字段。串口采集还必须明确指定波特率，额外字段被拒绝。
 
 | 字段 | 类型 | 约束 |
 | --- | --- | --- |
 | id、taskId | string | 1–96 字符，首字符为 ASCII 字母、数字、短横线或下划线，其余还允许点和冒号 |
-| action | string | resource.reserve |
+| action | string | resource.reserve 或 uart.capture |
+| baud | integer | 仅 uart.capture 需要，300 至 4000000 |
 | resource | string | 本机已登记别名，遵循[设备站 CLI](2026-12-15-hardware-cli.md) |
 | ttlMs | integer | 1 至 300000 毫秒，计时由原生服务负责 |
 
@@ -181,3 +182,18 @@ HW-10 在 Windows 声明只读 `uart.read`。限已握手的私有标准流。�
 | disconnected | 底层读取出错时为 true。仍可读取缓存，禁止原地重连，须释放后按新操作重新核验 |
 
 重复读取相同游标不会重复消费或解码缓存。无权读取返回 NOT_OWNER，只有预留而未连接返回 NOT_CONNECTED。缺少有效非负整数游标返回 INVALID_REQUEST，超前游标返回 INVALID_CURSOR。断线后直接再次打开返回 UART_DISCONNECTED。释放、过期和进程退出清除本通道缓存。
+
+## 本机串口采集与桌面读取
+
+设备站管理者显式启动 `uart.capture`，必须指定 uart 类型资源。回执还包含 baud。采集失败会尝试释放预留，结果不确定时记录 unknown。取消、超时或进程重启后原操作不可继续读取，不会自动重开。任务只保留操作回执。采集到期表示占用结束，不能证明已收到有效数据。
+
+| 调用方与 GET 路径 | 成功响应 |
+| --- | --- |
+| 设备站管理端 `/api/hardware/operations/uart/{taskId}` | 当前程序、任务和进程代次下运行中的 channels，最多 128 项，每项含 id、resource、baud |
+| 设备站管理端 `/api/hardware/operations/{id}/uart/{taskId}/{after}` | 按原号、任务和游标读取，返回 id、resource 以及串口快照的 rows、gap、cursor、disconnected |
+| 桌面 `/api/hardware/workspaces/{taskId}/{nodeId}/{memberId}/uart` | 同上方通道列表。只读已关联的本机实例 |
+| 桌面 `/api/hardware/workspaces/{taskId}/{nodeId}/{memberId}/uart/{id}/{after}` | 同上方采集快照。调用前后核对关联仍在，访问失效时停止读取 |
+
+响应均附 nodeId、memberId、taskId，禁止缓存。游标为最多 15 位十进制非负整数。桌面使用现有任务标识，任务程序关联规则同前。无匹配或已失效返回 404，越权来源或未提供管理凭据返回 403，站点不可用返回 503。
+
+普通任务 Server 以 `--read-station <可信本机设备站绝对目录>` 显式开启只读连接。只使用本机运行记录中的回环端口，校验宿主、程序和任务，不转发重定向，不向页面提供管理凭据。该选项仅用于同一操作者控制的本机两个进程。关闭视图只解除订阅，暂停滚动保留当前画面并继续接收。

@@ -15,8 +15,11 @@ node --test tests/hardware.test.mjs
 pnpm --dir app/cli build
 pnpm --dir server build
 cargo build --locked --manifest-path hardware-service/Cargo.toml
+cargo build --locked --manifest-path hardware-service/Cargo.toml --example uart_fixture
 cargo build --locked --manifest-path team-service/Cargo.toml --features node --bin yunfeng-team-node
 node --test tests/station.test.mjs
 ```
 
 使用带可信电脑扩展的团队节点时，在当前测试进程设置 `YUNFENG_TEST_STATION_TLS=1` 可追加双节点回环配对测试。该测试只连接本机临时站点，不能替代双机实验。可通过 `YUNFENG_TEST_TEAM_BIN` 指定隔离构建的团队节点绝对路径，检查旧节点兼容性。
+
+Windows 串口任务测试用 `uart_fixture` 替换真实外设，经过独立 CLI、设备站 Server、Rust 进程和普通任务 Server 读取。`hardware-server.mjs` 为测试提供临时任务目录。验证的是协议和任务隔离。

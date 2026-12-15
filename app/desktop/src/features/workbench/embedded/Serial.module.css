@@ -1,0 +1,18 @@
+/* 串口观测的多通道布局与滚动区域。
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
+.console { font-size: 12px; padding: 12px; }
+.console p { color: var(--yf-text-secondary); margin: 8px 0; }
+.tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tools button, .tools input { padding: 5px 8px; border-radius: var(--yf-radius-sm); border: 1px solid var(--yf-border-divider);
+  color: var(--yf-text-primary); font: inherit; background: var(--yf-bg-surface); }
+.tools button { cursor: pointer; }
+.tools button[aria-pressed=true], .tools button:hover { color: var(--yf-brand-primary); border-color: currentColor; }
+.tools input { flex: 1; width: 100%; min-width: 90px; }
+.channel { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--yf-border-divider); }
+.rows { padding: 8px; margin-top: 8px; height: clamp(160px, 34vh, 480px); overflow: auto; scrollbar-width: none;
+  background: var(--yf-bg-secondary); border-radius: var(--yf-radius-sm); }
+.line { display: flex; gap: 10px; line-height: 1.6; }
+.line time { color: var(--yf-text-secondary); font-family: monospace; }
+.line code { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }

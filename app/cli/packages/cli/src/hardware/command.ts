@@ -12,6 +12,7 @@ import { bind, ports } from './bindings.js';
 const optionsByAction: Record<string, string[]> = {
 	install: ['--server', '--node-bin', '--hardware-bin'],
 	register: ['--owner-name', '--name'],
+	capture: ['--id', '--task', '--resource', '--ttl-ms', '--baud'], read: ['--id', '--task', '--after'],
 	bind: ['--resource', '--kind', '--port'],
 	submit: ['--id','--task','--resource','--ttl-ms'], operation: ['--id'], cancel: ['--id'],
 	pair: ['--address'], confirm: ['--session'], unpair: ['--peer'],
@@ -23,6 +24,7 @@ async function execute([action, ...args]: string[]) {
 		install: '--server <index.js> --node-bin <yunfeng-team-node> --hardware-bin <yunfeng-hardware>',
 		network: 'network | pair --address <https-endpoint> | pairings | confirm --session <id> (stdin) | unpair --peer <id>',
 		program: 'register --owner-name <owner> --name <program> | enable | disable | delegations',
+		uart: 'capture --id <id> --task <task> --resource <alias> --ttl-ms <milliseconds> --baud <rate> | read --id <id> --task <task> --after <cursor>',
 		bind: 'ports | bind --resource <alias> --kind <board|uart|probe|pcan> (stdin JSON or --port COMn for uart)',
 		operations: 'submit --id <id> --task <task> --resource <alias> --ttl-ms <milliseconds> | operation --id <id> | cancel --id <id>',
 	};
@@ -48,13 +50,22 @@ async function execute([action, ...args]: string[]) {
 	if (action === 'status') return runtime ? { ...await manage(home, action), program: await program(home, runtime) } : { running: false };
 	if (!runtime) throw new StationError('NOT_RUNNING');
 	if (action === 'delegations') return stationRequest(home, runtime, 'delegations');
-	if (action === 'submit' || action === 'operation' || action === 'cancel') {
+	if (['submit', 'operation', 'cancel', 'capture', 'read'].includes(action)) {
 		const id = options.get('--id');
 		if (!id || !/^[a-zA-Z0-9_-][a-zA-Z0-9_.:-]{0,95}$/.test(id)) throw new StationError('INVALID_ARGUMENT');
 		if (action === 'operation') return stationRequest(home, runtime, 'operations/' + id);
 		if (action === 'cancel') return stationRequest(home, runtime, 'operations/' + id + '/cancel', {});
 		if (!(await program(home, runtime))?.available) throw new StationError('PROGRAM_UNAVAILABLE');
-		return stationRequest(home, runtime, 'operations', { id, action: 'resource.reserve', taskId: options.get('--task'),
+		if (action === 'read') {
+			const task = options.get('--task'), after = options.get('--after') ?? '0';
+			if (!task || !/^[a-zA-Z0-9_-][a-zA-Z0-9_.:-]{0,95}$/.test(task) || !/^\d{1,15}$/.test(after)) {
+				throw new StationError('INVALID_ARGUMENT');
+			}
+			return stationRequest(home, runtime, 'operations/' + id + '/uart/' + task + '/' + after);
+		}
+		const operation = action === 'capture' ? { action: 'uart.capture', baud: Number(options.get('--baud')) }
+			: { action: 'resource.reserve' };
+		return stationRequest(home, runtime, 'operations', { id, ...operation, taskId: options.get('--task'),
 			resource: options.get('--resource'), ttlMs: Number(options.get('--ttl-ms')) });
 	}
 	if (['network','pair','pairings','confirm','unpair'].includes(action)) return network(home, runtime, action, options);

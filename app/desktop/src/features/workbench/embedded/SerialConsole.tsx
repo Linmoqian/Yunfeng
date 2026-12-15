@@ -1,0 +1,129 @@
+/* 按任务、宿主、实例和操作号订阅串口，暂停显示时继续接收。
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
+import { useEffect, useRef, useState } from "react";
+import styles from "./Serial.module.css";
+
+export type Source = { taskId: string; nodeId: string; memberId: string };
+type Channel = { id: string; resource: string; baud: number };
+type Row = { seq: number; timeUs: number; text: string; hex: string; gap: number };
+
+function endpoint({ taskId, nodeId, memberId }: Source) {
+  return "/api/hardware/workspaces/" + [taskId, nodeId, memberId].map(encodeURIComponent).join("/") + "/uart";
+}
+
+async function load(source: Source, suffix: string, signal: AbortSignal) {
+  const response = await fetch(endpoint(source) + suffix, { cache: "no-store", signal });
+  if (!response.ok) throw Error("读取失败");
+  const data = await response.json();
+  if (data.taskId !== source.taskId || data.nodeId !== source.nodeId || data.memberId !== source.memberId) {
+    throw Error("来源不匹配");
+  }
+  return data;
+}
+
+export function SerialConsole({ source, hidden }: { source: Source; hidden: boolean }) {
+  const [channels, setChannels] = useState<Channel[]>([]);
+  const [opened, setOpened] = useState<string[]>([]);
+  const [message, show] = useState("正在查询串口采集");
+  const [attempt, refresh] = useState(0);
+  const { taskId, nodeId, memberId } = source;
+  useEffect(() => {
+    const request = new AbortController();
+    load({ taskId, nodeId, memberId }, "", request.signal).then(data => {
+      if (request.signal.aborted) return;
+      if (!Array.isArray(data.channels)) throw Error("无效通道");
+      setChannels(data.channels);
+      setOpened(ids => ids.filter(id => data.channels.some((c: Channel) => c.id === id)));
+      show(data.channels.length ? "" : "当前任务没有运行中的串口采集");
+    }).catch(() => {
+      if (!request.signal.aborted) { setChannels([]); show("无法读取设备站，请检查本机连接和任务关联。"); }
+    });
+    return () => request.abort();
+  }, [taskId, nodeId, memberId, attempt]);
+  function toggle(id: string) {
+    setOpened(ids => ids.includes(id) ? ids.filter(value => value !== id) : ids.concat(id));
+  }
+  return <section hidden={hidden} className={styles.console} aria-label="串口观测">
+    <div className={styles.tools}>
+      {channels.map(channel => <button type="button" key={channel.id} aria-pressed={opened.includes(channel.id)}
+        title={channel.id} onClick={() => toggle(channel.id)}>{channel.resource} · {channel.baud}</button>)}
+      <button type="button" onClick={() => refresh(n => n + 1)}>刷新通道</button>
+    </div>
+    {message && <p role="status">{message}</p>}
+    {channels.filter(channel => opened.includes(channel.id)).map(channel =>
+      <Stream key={channel.id} source={source} channel={channel} attempt={attempt} />)}
+  </section>;
+}
+
+function useStream({ taskId, nodeId, memberId }: Source, { id, resource }: Channel, attempt: number) {
+  const last = useRef(0);
+  const [rows, update] = useState<Row[]>([]);
+  const [stopped, stop] = useState(false);
+  const [lost, clear] = useState(false);
+  useEffect(() => {
+    const request = new AbortController();
+    let cursor = last.current;
+    let timer: number;
+    async function receive() {
+      try {
+        const data = await load({ taskId, nodeId, memberId }, "/" + encodeURIComponent(id) + "/" + cursor, request.signal);
+        if (request.signal.aborted) return;
+        if (data.id !== id || data.resource !== resource || !Array.isArray(data.rows)
+          || data.cursor !== cursor + data.gap + data.rows.length) throw Error("通道已变更");
+        clear(false);
+        if (data.rows.length) {
+          const next = data.rows.map((row: Row, i: number) => ({ ...row, gap: i ? 0 : data.gap }));
+          update(prev => prev.concat(next).slice(-256));
+          last.current = cursor = data.cursor;
+        }
+        if (data.disconnected) { stop(true); return; }
+        timer = window.setTimeout(receive, data.rows.length === 4 ? 10 : 120);
+      } catch {
+        if (!request.signal.aborted) { last.current = 0; update([]); clear(true); }
+      }
+    }
+    void receive();
+    return () => { request.abort(); window.clearTimeout(timer); };
+  }, [taskId, nodeId, memberId, id, resource, attempt]);
+  return { rows, stopped, lost };
+}
+
+function Stream({ source, channel, attempt }: { source: Source; channel: Channel; attempt: number }) {
+  const { rows, stopped, lost } = useStream(source, channel, attempt);
+  if (lost) return <p role="status">采集已中断或不可访问，请刷新通道。</p>;
+  return <StreamView channel={channel} rows={rows} stopped={stopped} />;
+}
+
+function StreamView({ channel, rows, stopped }: { channel: Channel; rows: Row[]; stopped: boolean }) {
+  const [frozen, freeze] = useState<Row[]>();
+  const [filter, search] = useState("");
+  const [hex, format] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  const visible = frozen ?? rows;
+  useEffect(() => {
+    if (!frozen && list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [visible, frozen]);
+  return <section className={styles.channel} aria-label={channel.resource}>
+    <div className={styles.tools}>
+      <strong>{channel.resource}</strong>
+      <button type="button" onClick={() => freeze(frozen ? undefined : rows)}>{frozen ? "继续滚动" : "暂停滚动"}</button>
+      <button type="button" aria-pressed={hex} onClick={() => format(!hex)}>十六进制</button>
+      <input type="search" aria-label="过滤串口记录" placeholder="过滤记录" value={filter} onChange={e => search(e.target.value)} />
+    </div>
+    {stopped && <p role="status">串口已断开，显示最后收到的记录。</p>}
+    {frozen && <p>已新增 {rows.filter(row => row.seq > (frozen.at(-1)?.seq ?? 0)).length} 批</p>}
+    <div className={styles.rows} ref={list} tabIndex={0}>
+      {visible.map((row, i) => {
+        const value = hex ? row.hex.match(/../g)?.join(" ").toUpperCase() ?? "" : row.text;
+        const match = value.toLowerCase().includes(filter.toLowerCase());
+        const gap = i ? row.gap : row.seq - 1;
+        return <div key={row.seq}>
+          {gap > 0 && <p>缺失 {gap} 批</p>}
+          {match && <div className={styles.line}><time title={"批次 " + row.seq}>{(row.timeUs / 1e6).toFixed(3)}</time><code>{value}</code></div>}
+        </div>;
+      })}
+    </div>
+  </section>;
+}

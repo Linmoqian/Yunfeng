@@ -38,7 +38,7 @@ function usePrograms(taskId: string) {
   return { items, retry: () => refresh(n => n + 1) };
 }
 
-export function ProgramTree({ taskId }: { taskId: string }) {
+export function useProgramTree(taskId: string) {
   const navigation = useContext(ProgramContext);
   const [selected, select] = useState(() => target(taskId));
   const [snapshot, setSnapshot] = useState<MemberCard[]>([]);
@@ -69,7 +69,8 @@ export function ProgramTree({ taskId }: { taskId: string }) {
     window.history.replaceState(window.history.state, "", url);
     select(target(taskId));
   }
-  return <div className={styles.links}>
+  const source = active && { taskId, nodeId: active.nodeId, memberId: active.id };
+  const tree = <div className={styles.links}>
     <strong>任务程序</strong>
     {items === null && <button type="button" onClick={retry}>关联暂不可用，重试</button>}
     {items && selected && !active && <p role="status">目标程序已失效或未关联，未切换设备。</p>}
@@ -79,6 +80,7 @@ export function ProgramTree({ taskId }: { taskId: string }) {
       title={m.nodeId + " / " + m.id} onClick={() => choose(m)}>
       {m.profile.name} · {m.nodeId.slice(0,8)}
     </button>)}
-    {active && <p>已定位成员，设备状态和授权尚未核验。</p>}
+    {active && <p>已定位成员，操作权限由设备站核验。</p>}
   </div>;
+  return { source, tree };
 }

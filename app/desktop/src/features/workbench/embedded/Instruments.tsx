@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { Cable, ChartNoAxesCombined, Cpu, Monitor, Radio, RefreshCw } from "lucide-react";
 import styles from "./Instruments.module.css";
+import { SerialConsole, type Source } from "./SerialConsole";
 
 async function readStatus(signal: AbortSignal) {
   const response = await fetch("/api/hardware/status", { signal, cache: "no-store" });
@@ -56,17 +57,18 @@ const views = [
   { label: "时间轴", icon: ChartNoAxesCombined, title: "当前任务还没有事件", hint: "采集后可对照串口、CAN 和固件事件。" },
 ];
 
-export function Instruments() {
+export function Instruments({ source }: { source?: Source }) {
   const [current, select] = useState(views[0]);
   return <div className={styles.instruments}>
     <div className={styles.tabs} role="group" aria-label="选择视图">
       {views.map(view => <button key={view.label} type="button" aria-pressed={current === view}
         onClick={() => select(view)}><view.icon size={15} aria-hidden />{view.label}</button>)}
     </div>
-    <div className={styles.empty}>
+    {source && <SerialConsole source={source} hidden={current !== views[0]} />}
+    {(!source || current !== views[0]) && <div className={styles.empty}>
       <current.icon size={36} strokeWidth={1.4} aria-hidden />
       <strong>{current.title}</strong>
       <p>{current.hint}</p>
-    </div>
+    </div>}
   </div>;
 }

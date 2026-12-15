@@ -117,6 +117,29 @@ export class HardwareHost {
     return "reserved";
   }
 
+  async openUart(id: string, resource: string, baud: number) {
+    const reply = await this.send(id, { action: "uart.open", resource, baud });
+    if (typeof reply.error === "string" && /^[A-Z_]{1,40}$/.test(reply.error)) return reply.error;
+    if (!record(reply.result) || reply.result.state !== "connected" || reply.result.baud !== baud) throw Error("INVALID_RESPONSE");
+    return "connected";
+  }
+
+  async uart(id: string, resource: string, after: number) {
+    const reply = await this.send(id, { action: "uart.read", resource, after });
+    const value = reply.result;
+    if (!record(value) || !Array.isArray(value.rows) || value.rows.length > 4 || typeof value.disconnected !== "boolean"
+      || typeof value.gap !== "number" || !Number.isSafeInteger(value.gap) || value.gap < 0
+      || value.cursor !== after + value.gap + value.rows.length) throw Error("INVALID_RESPONSE");
+    let seq = after + value.gap;
+    const rows = value.rows.map((item: unknown) => {
+      if (!record(item) || item.seq !== ++seq || typeof item.timeUs !== "number" || !Number.isSafeInteger(item.timeUs)
+        || typeof item.hex !== "string" || !/^(?:[a-f0-9]{2}){1,1024}$/.test(item.hex)
+        || typeof item.text !== "string" || item.text.length > 1026) throw Error("INVALID_RESPONSE");
+      return { seq, timeUs: item.timeUs, text: item.text, hex: item.hex };
+    });
+    return { rows, gap: value.gap, cursor: value.cursor, disconnected: value.disconnected };
+  }
+
   /** 仅供设备站管理者登记时枚举，歧义或缺少稳定身份时不允许绑定。 */
   async ports() {
     if (!this.handshake || !(await this.handshake).capabilities.includes("uart.list")) throw new Error("NOT_READY");

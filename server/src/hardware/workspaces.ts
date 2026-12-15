@@ -9,6 +9,7 @@ import type { RouteResult } from "../routes.js";
 import { getTaskContext } from "../task/task-context.js";
 import { getTasksDir } from "../task/task-store.js";
 import type { Instance } from "./ledger.js";
+import { readStation } from "./station-reader.js";
 
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const taskId = /^[a-zA-Z0-9_-]{1,128}$/;
@@ -39,7 +40,7 @@ function save(id: string, programs: Instance[]) {
 }
 
 /** 仅本机普通任务 Server 提供，路径中不接受设备定位、命令或脚本。 */
-export function workspaceRoute(req: IncomingMessage, route: string): RouteResult {
+export async function workspaceRoute(req: IncomingMessage, route: string, station?: string): Promise<RouteResult> {
   const { origin, host } = req.headers;
   if (!host || !/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(host)
     || (origin && !/^(?:https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?|(?:tauri|https?):\/\/tauri\.localhost)$/.test(origin))
@@ -49,7 +50,7 @@ export function workspaceRoute(req: IncomingMessage, route: string): RouteResult
   const { store } = getTaskContext();
   const parts = route.split("/").slice(2);
   const [kind, id] = parts;
-  const [nodeId, memberId] = parts.slice(-2);
+  const [nodeId, memberId] = parts.slice(kind === "related" ? 1 : 2);
   const target = { nodeId, memberId };
   const valid = uuid.test(nodeId) && uuid.test(memberId);
   const missing = { status: 404, body: { error: "WORKSPACE_NOT_FOUND" } };
@@ -68,6 +69,12 @@ export function workspaceRoute(req: IncomingMessage, route: string): RouteResult
     const task = taskId.test(id) && store.get(id);
     if (kind !== "workspaces" || !task || task.status === "archived") return missing;
     const programs = load(id);
+    if (req.method === "GET" && parts[4] === "uart" && valid) {
+      if (!programs.some(item => matches(item, target))) return missing;
+      const result = await readStation(station, target, id, parts.slice(5));
+      const active = store.get(id);
+      return active && active.status !== "archived" && load(id).some(item => matches(item, target)) ? result : missing;
+    }
     if (req.method === "GET" && parts.length === 2) return { status: 200, body: { version: 1, programs } };
     if (!valid || parts.length !== 4 || !["POST", "DELETE"].includes(req.method ?? "")) return missing;
     const index = programs.findIndex(item => matches(item, target));

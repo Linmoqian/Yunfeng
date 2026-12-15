@@ -16,7 +16,7 @@ function bindings(home: string, memberId: string) {
     if (!row || typeof row !== "object" || !("id" in row) || typeof row.id !== "string"
       || name !== "resource-" + row.id + ".json" || !("fingerprint" in row)
       || typeof row.fingerprint !== "string" || !/^[a-f0-9]{64}$/.test(row.fingerprint)) throw new Error("INVALID_BINDING");
-    return { resource: row.id, physical: row.fingerprint };
+    return { resource: row.id, physical: row.fingerprint, uart: "kind" in row && row.kind === "uart" };
   });
 }
 
@@ -34,13 +34,18 @@ async function body(req: IncomingMessage): Promise<Reservation | undefined> {
     chunks.push(chunk);
   }
   const data: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  if (!data || typeof data !== "object" || Object.keys(data).length !== 5
+  if (!data || typeof data !== "object"
     || !("id" in data) || !valid(data.id) || !("taskId" in data) || !valid(data.taskId)
-    || !("action" in data) || data.action !== "resource.reserve"
+    || !("action" in data)
     || !("resource" in data) || typeof data.resource !== "string" || !/^[a-z][a-z0-9_-]{0,63}$/.test(data.resource)
     || !("ttlMs" in data) || typeof data.ttlMs !== "number" || !Number.isInteger(data.ttlMs)
     || data.ttlMs < 1 || data.ttlMs > 300000) return;
-  return { id: data.id, taskId: data.taskId, action: data.action, resource: data.resource, ttlMs: data.ttlMs };
+  const args = { id: data.id, taskId: data.taskId, resource: data.resource, ttlMs: data.ttlMs };
+  if (data.action === "resource.reserve" && Object.keys(data).length === 5) return { ...args, action: data.action };
+  if (data.action === "uart.capture" && Object.keys(data).length === 6 && "baud" in data
+    && typeof data.baud === "number" && Number.isInteger(data.baud) && data.baud >= 300 && data.baud <= 4000000) {
+    return { ...args, action: data.action, baud: data.baud };
+  }
 }
 
 async function refresh(receipt: Receipt, ledger: StationLedger, hardware: HardwareHost): Promise<Receipt> {
@@ -76,6 +81,28 @@ async function cancel(receipt: Receipt, ledger: StationLedger, hardware: Hardwar
 
 export async function operations(req: IncomingMessage, route: string, ids: Instance, home: string,
   ledger: StationLedger, hardware: HardwareHost) {
+  const list = route.match(/^\/hardware\/operations\/uart\/([a-zA-Z0-9_-]{1,96})$/);
+  if (req.method === "GET" && list) {
+    return { status: 200, body: { ...ids, taskId: list[1], channels: ledger.channels(ids, list[1], hardware.session) } };
+  }
+  const read = route.match(/^\/hardware\/operations\/([a-zA-Z0-9_.:-]{1,96})\/uart\/([a-zA-Z0-9_.:-]{1,96})\/(\d{1,15})$/);
+  if (req.method === "GET" && read) {
+    const receipt = ledger.get(ids, read[1]);
+    if (receipt?.action !== "uart.capture" || receipt.taskId !== read[2] || receipt.state !== "running"
+      || receipt.cancel || receipt.session !== hardware.session || receipt.expiresAt <= Date.now()) {
+      return { status: 404, body: { error: "NOT_FOUND" } };
+    }
+    const batch = await hardware.uart(receipt.id, receipt.resource, Number(read[3]));
+    const current = ledger.get(ids, receipt.id);
+    if (current?.state !== "running" || current.cancel || current.expiresAt <= Date.now()) {
+      return { status: 404, body: { error: "NOT_FOUND" } };
+    }
+    if (batch.disconnected) {
+      ledger.save({ ...current, state: "interrupted", reason: "UART_DISCONNECTED" });
+      await hardware.release(receipt.id, receipt.resource).catch(() => false);
+    }
+    return { status: 200, body: { ...ids, id: receipt.id, taskId: receipt.taskId, resource: receipt.resource, ...batch } };
+  }
   const cancellation = route.match(/^\/hardware\/operations\/([a-zA-Z0-9_.:-]{1,96})\/cancel$/);
   if (req.method === "POST" && cancellation) {
     const current = ledger.get(ids, cancellation[1]);
@@ -92,17 +119,27 @@ export async function operations(req: IncomingMessage, route: string, ids: Insta
   if (!request) return { status: 400, body: { error: "INVALID_OPERATION" } };
   const old = ledger.get(ids, request.id);
   if (old) {
-    if (old.taskId !== request.taskId || old.resource !== request.resource || old.ttlMs !== request.ttlMs || old.action !== request.action) {
+    if (old.taskId !== request.taskId || old.resource !== request.resource || old.ttlMs !== request.ttlMs || old.action !== request.action || old.baud !== request.baud) {
       return { status: 409, body: { error: "OPERATION_CONFLICT" } };
     }
     return { status: 200, body: await refresh(old, ledger, hardware) };
   }
   const resources = bindings(home, ids.memberId);
-  if (!resources.some(row => row.resource === request.resource)) return { status: 404, body: { error: "RESOURCE_UNKNOWN" } };
+  if (!resources.some(row => row.resource === request.resource && (request.action !== "uart.capture" || row.uart))) {
+    return { status: 404, body: { error: "RESOURCE_UNKNOWN" } };
+  }
   const receipt = ledger.begin(ids, request);
   try {
-    const result = await hardware.reserve(request.id, request.resource, request.ttlMs, resources);
+    const result = await hardware.reserve(request.id, request.resource, request.ttlMs,
+      resources.map(({ resource, physical }) => ({ resource, physical })));
     if (result === "reserved") {
+      if (request.action === "uart.capture") {
+        const state = await hardware.openUart(request.id, request.resource, request.baud);
+        if (state !== "connected") {
+          const released = await hardware.release(request.id, request.resource).catch(() => false);
+          return { status: 200, body: ledger.save({ ...receipt, state: released ? "failed" : "unknown", reason: state }) };
+        }
+      }
       receipt.state = "running";
       receipt.session = hardware.session;
       receipt.expiresAt = Date.now() + request.ttlMs;

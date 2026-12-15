@@ -25,7 +25,7 @@ export class HardwareAdmin {
   private readonly token?: Buffer;
   private readonly ledger?: StationLedger;
 
-  constructor(private readonly hardware: HardwareHost, private readonly home?: string) {
+  constructor(private readonly hardware: HardwareHost, private readonly home?: string, private readonly readStation?: string) {
     if (!home) return;
     if (!isAbsolute(home)) throw new Error("INVALID_STATION_HOME");
     const secret = randomBytes(32).toString("hex");
@@ -38,7 +38,7 @@ export class HardwareAdmin {
   async route(req: IncomingMessage, route: string): Promise<RouteResult> {
     const { origin, host, authorization } = req.headers;
     if (route === "/hardware/status" && req.method === "GET") return this.hardware.status(host, origin);
-    if (!this.home && /^\/hardware\/(workspaces|related)\//.test(route)) return workspaceRoute(req, route);
+    if (!this.home && /^\/hardware\/(workspaces|related)\//.test(route)) return workspaceRoute(req, route, this.readStation);
     const auth = Buffer.from(authorization ?? "");
     if (!this.token || !this.home || !this.ledger || origin !== undefined
       || host !== "127.0.0.1:" + req.socket.localPort

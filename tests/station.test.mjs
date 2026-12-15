@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
+import { start, seedTasks } from "./hardware-server.mjs";
 
 const cli = resolve("app/cli/packages/cli/dist/index.js");
 const ext = process.platform === "win32" ? ".exe" : "";
@@ -209,6 +210,68 @@ test("绑定需稳定硬件标识和位置，状态只展示别名且不冒充�
     assert.equal(status.program.resources.length, 4);
     assert.ok(status.program.resources.every(row => row.verified === false));
     assert.doesNotMatch(JSON.stringify(status), /usb-fixture|slot-/);
+  } finally {
+    await device.run("stop");
+    await exit;
+  }
+});
+
+test("串口工作台只读关联任务获准的采集，解除关联立即失效", { skip: process.platform !== "win32", timeout: 100000 }, async t => {
+  const device = await station(t);
+  await device.run("install", ...components.slice(0,-1), resolve("hardware-service/target/debug/examples/uart_fixture" + ext));
+  const { exit } = await launch(device);
+  try {
+    const ids = await device.run("register", "--owner-name", "设备所有者", "--name", "测试站");
+    await device.run("bind", "--kind", "uart", "--resource", "console", "--port", "COM9");
+    const result = await device.run("capture", "--id", "trace-1", "--task", "dev", "--resource", "console",
+      "--ttl-ms", "60000", "--baud", "115200");
+    assert.equal(result.state, "running");
+    const get = await start(t, undefined, false, seedTasks, device.home);
+    const url = task => "/hardware/workspaces/" + task + "/" + ids.nodeId + "/" + ids.memberId;
+    const change = (task, method) => get({ method, headers: { "Content-Type": "application/json" } }, url(task));
+    const read = task => get({}, url(task) + "/uart/trace-1/0");
+    assert.equal((await read("dev")).status, 404);
+    for (const task of ["dev", "other"]) assert.equal((await change(task,"POST")).status, 200);
+    const list = await (await get({},url("dev") + "/uart")).json();
+    assert.deepEqual(list.channels, [{ id: "trace-1", resource: "console", baud: 115200 }]);
+    const batch = await (await read("dev")).json();
+    assert.equal(batch.taskId, "dev");
+    assert.equal(batch.rows[0].text, "模拟启动\nFAULT 07\n");
+    assert.equal((await read("other")).status, 404);
+    assert.equal((await get({headers:{Origin:"https://example.org"}},url("dev") + "/uart")).status,403);
+    await change("dev","DELETE");
+    assert.equal((await read("dev")).status, 404);
+  } finally {
+    await device.run("stop");
+    await exit;
+  }
+});
+
+test("串口任务通过原操作号读取字节，错任务、改参和取消后均不得读取", {skip: process.platform !== "win32", timeout: 100000}, async t => {
+  const device = await station(t);
+  const fixture = resolve("hardware-service/target/debug/examples/uart_fixture" + ext);
+  await device.run("install", ...components.slice(0,-1), fixture);
+  const { exit } = await launch(device);
+  try {
+    await device.run("register", "--owner-name", "设备所有者", "--name", "测试站");
+    await device.run("bind", "--kind", "uart", "--resource", "console", "--port", "COM9");
+    const capture = baud => device.run("capture", "--id", "read-1", "--task", "task-a",
+      "--resource", "console", "--ttl-ms", "60000", "--baud", baud);
+    const read = task => device.run("read", "--id", "read-1", "--task", task, "--after", "0");
+    const receipt = await capture("115200");
+    assert.equal(receipt.state, "running");
+    assert.equal(receipt.action, "uart.capture");
+    await assert.rejects(read("task-b"), /STATION_UNAVAILABLE/);
+    const first = await read("task-a");
+    assert.equal(first.rows[0].text, "模拟启动\nFAULT 07\n");
+    assert.equal(first.cursor, 1);
+    assert.equal(first.gap, 0);
+    assert.equal(first.resource, "console");
+    assert.equal((await capture("115200")).createdAt, receipt.createdAt);
+    await assert.rejects(capture("9600"), /OPERATION_CONFLICT/);
+    assert.deepEqual(await read("task-a"), first);
+    await device.run("cancel", "--id", "read-1");
+    await assert.rejects(read("task-a"), /STATION_UNAVAILABLE/);
   } finally {
     await device.run("stop");
     await exit;

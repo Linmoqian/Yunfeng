@@ -8,7 +8,7 @@ import { CircuitBoard } from "lucide-react";
 import styles from "./Embedded.module.css";
 import { Columns, useColumns } from "./Columns";
 import { Devices, Instruments } from "./Instruments";
-import { ProgramTree } from "./ProgramTree";
+import { useProgramTree } from "./ProgramTree";
 
 type Props = { taskId?: string; research: boolean; onGoal: (text: string) => void; children: ReactNode };
 
@@ -43,15 +43,22 @@ export function TaskSurface({ taskId, research, onGoal, children }: Props) {
     <div className={open ? styles.workbench : styles.normal} role={open ? "region" : undefined}
       aria-label={open ? "嵌入式工作台" : undefined}>
       {open && <Columns layout={layout} close={() => change(false)} />}
-      {open && <section className={styles.devices} hidden={!layout.visible("devices")} aria-label="程序与设备">
-        <Devices key={taskId} />
-        {taskId && <ProgramTree key={"program-" + taskId} taskId={taskId} />}
-      </section>}
-      {open && <section className={styles.content} hidden={!layout.visible("content")} aria-label="通道与操作">
-        <Instruments key={taskId} />
-      </section>}
+      {open && taskId && <Panes key={taskId} taskId={taskId} layout={layout} />}
       <div key="conversation" hidden={open && !layout.visible("chat")} className="focus-panel__body"
         role={open ? "region" : undefined} aria-label={open ? "任务对话" : undefined}>{children}</div>
     </div>
+  </>;
+}
+
+function Panes({ taskId, layout }: { taskId: string; layout: ReturnType<typeof useColumns> }) {
+  const { source, tree } = useProgramTree(taskId);
+  return <>
+    <section className={styles.devices} hidden={!layout.visible("devices")} aria-label="程序与设备">
+      <Devices />
+      {tree}
+    </section>
+    <section className={styles.content} hidden={!layout.visible("content")} aria-label="通道与操作">
+      <Instruments key={source ? source.nodeId + source.memberId : "none"} source={source} />
+    </section>
   </>;
 }

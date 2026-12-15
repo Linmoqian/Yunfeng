@@ -93,3 +93,82 @@ it("过期任务链接明确提示，不能自动转向其他任务", async () =
   expect(await screen.findByRole("alert")).toHaveProperty("textContent", "目标任务不可用，请核对任务链接或访问权限。");
   expect(open).not.toHaveBeenCalled();
 });
+
+const source = "/api/hardware/workspaces/dev/" + member.nodeId + "/" + member.id + "/uart";
+function openConsole() {
+  window.history.replaceState(null, "", "/?task=dev&view=embedded&node=" + member.nodeId + "&program=" + member.id);
+  return render(<ProgramNavigation tasks={tasks} members={team} current="dev" onOpen={vi.fn()}>
+    <TaskSurface taskId="dev" research={false} onGoal={() => {}}>对话</TaskSurface>
+  </ProgramNavigation>);
+}
+
+function serveConsole(batch: (after: number) => Promise<Response>) {
+  const ids = { taskId: "dev", nodeId: member.nodeId, memberId: member.id };
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url === "/api/hardware/workspaces/dev") return Response.json({ version: 1, programs: [ids] });
+    if (url === source) return Response.json({ ...ids, channels: [{ id: "read-1", resource: "console", baud: 115200 }] });
+    if (url.startsWith(source + "/read-1/")) return batch(Number(url.split("/").at(-1)));
+    return Response.json({}, { status:503 });
+  });
+  return { ...ids, id: "read-1", resource: "console" };
+}
+
+it("串口暂停期间仍接收，恢复后可按文本和原始十六进制过滤并看到缺口", async () => {
+  const user = userEvent.setup();
+  let more = false;
+  const ids = serveConsole(async after => {
+    const cursor = more ? 4 : 1;
+    const row = more ? { text:"FAULT 07", hex:"4641554c54203037" } : { text:"BOOT", hex:"424f4f54" };
+    return Response.json({ ...ids, rows: after < cursor ? [{ seq:cursor,timeUs:cursor*1000,...row }] : [],
+      gap: Math.max(0,cursor-after-1), cursor, disconnected:false });
+  });
+  openConsole();
+  await user.click(await screen.findByRole("button", { name: "console · 115200" }));
+  expect(await screen.findByText("BOOT")).toBeTruthy();
+  await user.click(screen.getByRole("button",{name:"暂停滚动"}));
+  more=true;
+  expect(await screen.findByText("已新增 1 批")).toBeTruthy();
+  expect(screen.queryByText("FAULT 07")).toBeNull();
+  await user.click(screen.getByRole("button",{name:"继续滚动"}));
+  expect(screen.getByText("缺失 2 批")).toBeTruthy();
+  const search=screen.getByRole("searchbox",{name:"过滤串口记录"});
+  await user.type(search,"fault");
+  expect(screen.queryByText("BOOT")).toBeNull();
+  expect(screen.getByText("FAULT 07")).toBeTruthy();
+  await user.clear(search);
+  await user.click(screen.getByRole("button",{name:"十六进制"}));
+  await user.type(search,"46 41");
+  expect(screen.getByText("46 41 55 4C 54 20 30 37")).toBeTruthy();
+  expect(screen.queryByText("42 4F 4F 54")).toBeNull();
+});
+
+it("设备站撤回任务的读取权限后清除屏幕上暂停的原始流", async () => {
+  const user = userEvent.setup();
+  let revoked = false;
+  const ids = serveConsole(async after => revoked ? Response.json({}, { status:404 })
+    : Response.json({ ...ids, cursor:1, gap:0, disconnected:false,
+      rows:after ? [] : [{ seq:1, timeUs:5000, text:"A-ONLY", hex:"412d4f4e4c59" }] }));
+  openConsole();
+  await user.click(await screen.findByRole("button", { name: "console · 115200" }));
+  expect(await screen.findByText("A-ONLY")).toBeTruthy();
+  await user.click(screen.getByRole("button",{name:"暂停滚动"}));
+  revoked=true;
+  expect(await screen.findByText("采集已中断或不可访问，请刷新通道。")).toBeTruthy();
+  expect(screen.queryByText("A-ONLY")).toBeNull();
+});
+
+it("刷新后可恢复仍在运行的同号通道，切换任务清空原始流", async () => {
+  const user = userEvent.setup();
+  let failed = true;
+  const ids = serveConsole(async after => failed ? Response.json({}, {status:503})
+    : Response.json({ ...ids, cursor:1, gap:0, disconnected:false,
+      rows:after ? [] : [{ seq:1, timeUs:5000, text:"BACK", hex:"4241434b" }] }));
+  const view = openConsole();
+  await user.click(await screen.findByRole("button", { name: "console · 115200" }));
+  expect(await screen.findByText("采集已中断或不可访问，请刷新通道。")).toBeTruthy();
+  failed=false;
+  await user.click(screen.getByRole("button", { name: "刷新通道" }));
+  expect(await screen.findByText("BACK")).toBeTruthy();
+  view.rerender(<TaskSurface taskId="other" research={false} onGoal={() => {}}>另一任务</TaskSurface>);
+  expect(screen.queryByText("BACK")).toBeNull();
+});

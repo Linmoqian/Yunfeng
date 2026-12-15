@@ -85,3 +85,15 @@ node $cli hardware stop --home $station
 设备站启动、登记且启用程序后，`yunfeng hardware ports --home <绝对目录>` 返回 ports 数组。每项只有 port 和 bindable，枚举不连接设备。空列表表示当前没有可列出的串口。命令不向团队发布设备身份。
 
 `yunfeng hardware bind --home <绝对目录> --resource console --kind uart --port COM9` 以本次枚举选择端口，示例中的 COM9 应替换为本机已核对的端口。保存稳定身份和位置摘要，不保存 COM 号作为连接依据。不存在、身份不可靠或匹配歧义时返回 PORT_UNVERIFIED。其他资源仍通过标准输入提交描述。登记成功不表示已连接、已获授权或已验证板卡。
+
+## 本机串口采集
+
+以下命令均须追加 `--home <绝对目录>`。仅在已核对设备、项目与任务后主动发起采集。打开串口可能改变控制线状态。采集不会向串口下发数据。
+
+| 命令 | 含义 |
+| --- | --- |
+| `capture --id read-1 --task task-a --resource console --ttl-ms 60000 --baud 115200` | 以已启用程序启动最多 60 秒的 8N1 采集，返回操作回执。相同操作号绑定任务、资源、时长和波特率 |
+| `read --id read-1 --task task-a --after 0` | 从首批开始读取当前可用快照。继续时使用返回的 cursor。采集结束后无法追读 |
+| `cancel --id read-1` | 停止采集并释放通道，查询操作可核对结果 |
+
+同一台电脑的任务 Server 可指定 `--read-station` 读取对应程序和任务的活动通道。参见[本机串口采集与桌面读取](2026-12-15-hardware-service.md#本机串口采集与桌面读取)。

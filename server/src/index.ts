@@ -68,6 +68,7 @@ interface CliArgs {
   port: number;
   hardwareBin?: string;
   stationHome?: string;
+  readStation?: string;
 }
 
 function parseArgs(argv: string[]): CliArgs {
@@ -77,6 +78,7 @@ function parseArgs(argv: string[]): CliArgs {
     if (a === "--port") args.port = Number(argv[++i] ?? 8000);
     if (a === "--hardware-bin") args.hardwareBin = argv[++i];
     if (a === "--station-home") args.stationHome = argv[++i];
+    if (a === "--read-station") args.readStation = argv[++i];
   }
   return args;
 }
@@ -353,7 +355,7 @@ const server = createServer(async (req, res) => {
 
 const args = parseArgs(process.argv.slice(2));
 const hardware = new HardwareHost(args.hardwareBin);
-const station = new HardwareAdmin(hardware, args.stationHome);
+const station = new HardwareAdmin(hardware, args.stationHome, args.readStation);
 
 // 插件异步初始化完成后才开始监听（插件 init 失败只记录日志，不阻断启动）
 const initialize = args.stationHome ? Promise.resolve() : getPluginRegistry().initAll().then(recoverWorkflows);

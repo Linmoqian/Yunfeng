@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 export type Instance = { nodeId: string; memberId: string };
-export type Reservation = { id: string; taskId: string; resource: string; ttlMs: number; action: "resource.reserve" };
+export type Reservation = { id: string; taskId: string; resource: string; ttlMs: number } & (
+  { action: "resource.reserve"; baud?: never } | { action: "uart.capture"; baud: number }
+);
 export type Receipt = Reservation & Instance & {
   state: "dispatching" | "running" | "unknown" | "interrupted" | "failed" | "succeeded" | "cancelled";
   createdAt: number; expiresAt: number; reason?: string; session?: number;
@@ -55,6 +57,16 @@ export class StationLedger {
     return this.use(db => db.prepare(`SELECT id, task AS taskId, expires AS expiresAt,
       remaining, revoked AS revokedAt FROM delegation WHERE node=? AND member=? ORDER BY created DESC, id LIMIT 100`)
       .all(nodeId, memberId));
+  }
+
+  /** 仅列指定任务的运行中采集，忽略过期和历史进程的操作。 */
+  channels(ids: Instance, taskId: string, session: number) {
+    return this.use(db => db.prepare(`SELECT id, json_extract(receipt,'$.resource') AS resource,
+      json_extract(receipt,'$.baud') AS baud FROM operation WHERE node=? AND member=?
+      AND json_extract(receipt,'$.taskId')=? AND json_extract(receipt,'$.session')=?
+      AND json_extract(receipt,'$.state')='running' AND json_extract(receipt,'$.action')='uart.capture'
+      AND json_extract(receipt,'$.cancel') IS NULL AND json_extract(receipt,'$.expiresAt')>?
+      ORDER BY resource LIMIT 128`).all(ids.nodeId, ids.memberId, taskId, session, Date.now()));
   }
 
   begin(instance: Instance, request: Reservation): Receipt {
