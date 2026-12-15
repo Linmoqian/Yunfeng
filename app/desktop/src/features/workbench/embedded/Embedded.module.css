@@ -1,0 +1,46 @@
+/* 任务内嵌入式工作台的入口和分栏布局。
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
+.entry { position: absolute; z-index: 3; inset: 8px 20px auto auto; display: inline-flex; align-items: center;
+  gap: 6px; font-size: 13px; color: var(--yf-text-primary); background: var(--yf-bg-surface);
+  border: 1px solid var(--yf-border-divider); padding: 6px 12px; border-radius: var(--yf-radius-md); cursor: pointer; }
+.entry[data-research="true"] { right: 130px; }
+.entry:has(+ aside) { display: none; }
+.entry:hover { color: var(--yf-brand-primary); }
+
+.normal {display:contents}
+.normal > :global(.focus-panel__body) {min-width:0}
+.workbench {display:flex;flex:1;flex-wrap:wrap;min-width:0;height:100%;overflow:hidden;container: embedded / inline-size}
+.workbench > [hidden] {display:none!important}
+.workbench > :global(.focus-panel__body), .content, .devices {min-width:0;height:calc(100% - 46px)!important;overflow:auto;}
+.workbench > :global(.focus-panel__body) {flex:1 1 300px!important;}
+.devices {flex:0 0 190px;background:var(--yf-bg-surface);border-right:1px solid var(--yf-border-divider)}
+.content {flex:2 1 300px;border-right:1px solid var(--yf-border-divider)}
+.devices:has(+ [hidden]+ [hidden]) {flex:1 1 100%;border-right:0}
+.bar {display:flex;align-items:center;gap:8px;flex:0 0 100%;height:46px;padding:0 10px;border-bottom:1px solid var(--yf-border-divider);background:var(--yf-bg-surface)}
+.bar strong,.bar button,.bar div {display:flex;align-items:center;gap:6px}
+.bar strong {font-size:14px;font-weight:600;white-space:nowrap}
+.bar strong svg {color:var(--yf-brand-primary)}
+.bar div {margin-left:auto;gap:4px}
+.bar button {background:transparent;border:0;border-radius:var(--yf-radius-sm);font-size:12px;height:30px;color:var(--yf-text-secondary);padding:0 8px;cursor:pointer}
+.bar button[aria-pressed="true"] {background:var(--yf-bg-secondary);color:var(--yf-text-primary)}
+.bar button:hover {color:var(--yf-brand-primary)}
+.workbench button:focus-visible,.entry:focus-visible {outline:2px solid var(--yf-brand-primary);outline-offset:-2px}
+@container embedded (width < 800px) {
+  .devices,.content {flex:1 1 100%; border-right:0}
+}
+@container embedded (max-width:520px) {
+  .bar {padding:0 4px;gap:3px}
+  .bar button span {display:none}
+  .bar button {padding:0 6px}
+}
+
+@container research (max-width:740px) {
+  aside + .normal > :global(.focus-panel__body) {height:38%!important;min-width:100%}
+}
+.workbench :global(.conversation-log) {padding:16px!important}
+.workbench :global(.focus-panel__composer) {width:calc(100% - 20px)!important}
+@container embedded (min-width:800px) {
+  .devices:not(:has(+ [hidden] + [hidden])) {flex:0 0 auto; width:190px; min-width:158px; max-width:min(32%, calc(100% - 610px)); resize:horizontal}
+}

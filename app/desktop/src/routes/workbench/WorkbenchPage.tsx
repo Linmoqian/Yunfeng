@@ -43,6 +43,12 @@ function actionableConnectionError(error: string | null): string | null {
   return error;
 }
 
+function preserveTaskView(previous: URLSearchParams, params: URLSearchParams) {
+  const view = previous.get("view");
+  if (!params.has("task") || previous.get("task") !== params.get("task")) return;
+  if (view === "bio" || view === "embedded") params.set("view", view);
+}
+
 export function WorkbenchPage() {
   const dispatch = useAppDispatch();
   const { setMode, mode: themeMode } = useThemeMode();
@@ -184,7 +190,7 @@ export function WorkbenchPage() {
     const params = new URLSearchParams();
     if (currentTaskId) params.set("task", currentTaskId);
     if (currentSessionId) params.set("session", currentSessionId);
-    if (currentTaskId && previous.get("task") === currentTaskId && previous.get("view") === "bio") params.set("view", "bio");
+    preserveTaskView(previous, params);
     const next = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ""}`;
     if (window.location.pathname + window.location.search !== next) {
       window.history.replaceState(null, "", next);

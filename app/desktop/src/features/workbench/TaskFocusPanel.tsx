@@ -1,7 +1,7 @@
 // 会话聚焦编排，科研展示由独立 Runtime 卡片承载。
-// Created on 2026-10-18
+// Created on 2026-12-15
 // @author: https://github.com/Linmoqian
-import { BioPanel } from "./bio/BioPanel";
+import { TaskSurface } from "./embedded/TaskSurface";
 import { App } from "antd";
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
@@ -219,9 +219,8 @@ export function TaskFocusPanel({ draft = false, task, legacySession, sessions, o
       animate={{ opacity: 1 }}
       transition={SESSION_ENTER}
     >
-      {activeTask?.mode === "research" && graphTaskId !== activeTask.id &&
-        <BioPanel key={activeTask.id} taskId={activeTask.id} onGoal={text => void handleSubmit(text, "followUp")} />}
-      <div className="focus-panel__body">
+      <TaskSurface taskId={activeTask && graphTaskId !== activeTask.id ? activeTask.id : undefined}
+        research={activeTask?.mode === "research"} onGoal={text => void handleSubmit(text, "followUp")}>
         <section className="conversation-section" aria-label={activeTask?.mode === "research" && graphTaskId === activeTask.id ? "研究分支" : "对话"}>
           {activeTask?.mode === "research" && graphTaskId === activeTask.id ? <ResearchGraph key={activeTask.id} task={activeTask} onClose={() => { setGraphTaskId(null); document.getElementById(`research-graph-${activeTask.id}`)?.focus(); }} />
           : draft && !conversation.length ? <ConversationWelcome mode={workMode} onModeChange={setWorkMode} /> : <ConversationLog
@@ -260,7 +259,7 @@ export function TaskFocusPanel({ draft = false, task, legacySession, sessions, o
           onSubmit={(text, mode) => handleSubmit(text, mode)}
           onStop={() => handleStop()}
         />
-      </div>
+      </TaskSurface>
       {!draft && activeTask?.mode !== "research" && showInfo && infoContainer ? createPortal(
         <ConversationInfoCard
           sessionId={sessionId}
