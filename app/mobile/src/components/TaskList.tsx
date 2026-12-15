@@ -3,10 +3,10 @@
  * @author: https://github.com/Linmoqian
  */
 import { useState } from "react";
-import { ChevronDown, FolderClosed, FolderOpen, MoreHorizontal, Plus } from "lucide-react";
+import { FolderClosed, FolderOpen, SquarePen } from "lucide-react";
 import { motion } from "motion/react";
 import type { TaskState } from "@/lib/types";
-import { TaskStatusCapsule } from "./TaskStatusCapsule";
+import { statusLabel } from "@/lib/taskLabels";
 
 export type TaskActions = {
   onPick: (task: TaskState) => void;
@@ -16,14 +16,6 @@ export type TaskActions = {
 
 export function folderTitle(cwd: string) {
   return cwd.split(/[\\/]/).filter(Boolean).pop() || cwd || "默认目录";
-}
-
-function timeLabel(value: string) {
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return "";
-  return date.toDateString() === new Date().toDateString()
-    ? date.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })
-    : date.toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" });
 }
 
 type Props = TaskActions & { tasks: TaskState[]; activeId?: string };
@@ -47,24 +39,24 @@ export function TaskList({ tasks, activeId, onPick, onMore, onNew }: Props) {
       <div className="project-heading">
         <button className="project-label" title={cwd} aria-expanded={!folded}
           onClick={() => setClosed({ ...closed, [cwd]: !folded })}>
-          <ChevronDown size={15} /><Folder size={17} />
+          <Folder size={17} />
           <span title={cwd}>{counts.get(name) === 1 ? name : cwd}</span>
-          <small>{rows.length}</small>
         </button>
         <button className="icon-button" title={"在 " + name + " 新建任务"} onClick={() => onNew(cwd)}>
-          <Plus size={18} />
+          <SquarePen size={16} />
         </button>
       </div>
       {!folded && <motion.div initial={{ opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }}>
         {rows.map(task => <div key={task.id}
           className={"session-item-wrap" + (task.id === activeId ? " is-active" : "")}>
-          <button className="task-item-main" onClick={() => onPick(task)}>
+          <button className="task-item-main" aria-current={task.id === activeId ? "page" : undefined} onClick={() => onPick(task)}>
             <span className="row-title">{task.title || "未命名任务"}</span>
-            <small>{timeLabel(task.updatedAt)}</small>
-            <TaskStatusCapsule task={task} />
           </button>
-          <button className="task-more-button" title="任务操作" onClick={() => onMore(task)}>
-            <MoreHorizontal size={16} />
+          <button className="task-more-button" title="任务操作"
+            aria-label={task.title + "，" + statusLabel(task) + "，任务操作"} onClick={() => onMore(task)}>
+            {task.status === "waiting_approval" || task.status === "waiting_input"
+              ? <span className="pending-tag">{statusLabel(task)}</span>
+              : <i className={"task-dot " + task.status} />}
           </button>
         </div>)}
       </motion.div>}

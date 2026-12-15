@@ -2,9 +2,10 @@
  * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
-import { ChevronLeft, Monitor, Folder } from "lucide-react";
+import { Monitor, Folder } from "lucide-react";
 import type { ModelOption } from "@/lib/types";
 import type { UseModelsResult } from "@/hooks/useModels";
+import { SessionBar } from "./SessionBar";
 import { Composer } from "./Composer";
 import { ModelMenu } from "./ModelMenu";
 import { MapleMark } from "./MapleMark";
@@ -22,18 +23,18 @@ interface Props {
   draft: Draft;
   change: (draft: Draft) => void;
   busy: boolean;
-  back: () => void;
+  open: () => void;
+  demo: boolean;
+  files: () => void;
+  terminal: () => void;
   computers: () => void;
   send: (message: string) => Promise<void>;
 }
 
-export function NewTask({ computer, folders, models, draft, change, busy, back, computers, send }: Props) {
+export function NewTask({ computer, folders, models, draft, change, busy, open, demo, files, terminal, computers, send }: Props) {
   const defaultModel = models.models?.defaultModel;
   return <>
-    <div className="chat-header"><div className="chat-header-inner">
-      <button title="返回" className="icon-button" onClick={back}><ChevronLeft size={21} /></button>
-      <strong>新建任务</strong><span className="icon-button" />
-    </div></div>
+    <SessionBar title="新会话" computer={computer} demo={demo} open={open} files={files} />
     <div className="task-setup">
       <MapleMark size={44} />
       <h2>从哪里开始？</h2>
@@ -48,7 +49,7 @@ export function NewTask({ computer, folders, models, draft, change, busy, back, 
       </label>
       <p>{busy ? "正在创建任务…" : "发送第一条消息后创建任务"}</p>
     </div>
-    <Composer disabled={busy} value={draft.message} onSend={send}
+    <Composer terminal={terminal} disabled={busy} value={draft.message} onSend={send}
       onChange={message => change({ ...draft, message })}>
       <ModelMenu disabled={busy} options={models.options}
         currentModel={draft.model ?? models.findModel(defaultModel?.provider, defaultModel?.modelId)}

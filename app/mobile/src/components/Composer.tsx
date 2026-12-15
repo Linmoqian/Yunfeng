@@ -2,8 +2,8 @@
  * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
-import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { ArrowUp, Square } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowUp, Plus, Square, SquareTerminal } from "lucide-react";
 
 interface Props {
   value: string;
@@ -12,11 +12,13 @@ interface Props {
   isStreaming?: boolean;
   onSend: (text: string) => Promise<void>;
   onAbort?: () => Promise<void>;
+  terminal: () => void;
   children: ReactNode;
 }
 
-export function Composer({ value, onChange, disabled, isStreaming, onSend, onAbort, children }: Props) {
+export function Composer({ value, onChange, disabled, isStreaming, onSend, onAbort, terminal, children }: Props) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  const [more, setMore] = useState(false);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -28,7 +30,13 @@ export function Composer({ value, onChange, disabled, isStreaming, onSend, onAbo
   };
   return <div className="composer">
     <div className="composer-inner">
-      <textarea ref={ref} rows={1} placeholder="向 Agent 发送指令…" aria-label="消息"
+      <button className="composer-plus" title="更多输入选项" aria-expanded={more}
+        onClick={() => setMore(!more)}><Plus size={21} /></button>
+      {more && <div className="compose-actions">
+        {children}
+        <button onClick={() => { setMore(false); terminal(); }}><SquareTerminal size={16} />终端</button>
+      </div>}
+      <textarea ref={ref} rows={1} placeholder="描述任务…" aria-label="消息"
         value={value} onChange={e => onChange(e.target.value)} disabled={disabled}
         onKeyDown={e => {
           if (e.key === "Enter" && !e.nativeEvent.isComposing && !e.shiftKey) {
@@ -36,13 +44,10 @@ export function Composer({ value, onChange, disabled, isStreaming, onSend, onAbo
             submit();
           }
         }} />
-      <div className="compose-actions">
-        {children}
-        {isStreaming ? <button className="composer-button is-danger" title="停止生成"
+      {isStreaming ? <button className="composer-button is-danger" title="停止生成"
           onClick={() => void onAbort?.()}><Square size={15} /></button> :
           <button className="composer-button" title="发送" disabled={disabled || !value.trim()}
             onClick={submit}><ArrowUp size={19} /></button>}
-      </div>
     </div>
   </div>;
 }

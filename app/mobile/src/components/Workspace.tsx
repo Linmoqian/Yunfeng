@@ -11,6 +11,8 @@ import type { WorkspaceClient } from "@/lib/gateway";
 import type { TaskState } from "@/lib/types";
 import { Sidebar, type Panel } from "./Sidebar";
 import { NewTask, type Draft } from "./NewTask";
+import { ChevronLeft } from "lucide-react";
+import { TaskBoard } from "./TaskBoard";
 import { AppShell } from "./AppShell";
 import { TaskActionSheet } from "./TaskActionSheet";
 import { Toast } from "./Toast";
@@ -19,6 +21,7 @@ const ChatPanel = lazy(async () => ({ default: (await import("./ChatPanel")).Cha
 
 interface Props {
   computer: string;
+  demo: boolean;
   client: WorkspaceClient;
   online: boolean | null;
   notify: boolean;
@@ -33,6 +36,17 @@ function useWorkspace(props: Props) {
   const [term, setTerm] = useState("");
   const [board, setBoard] = useState(false);
   const [creating, start] = useState(props.initialNew);
+  const initial = useRef(!props.initialNew);
+  const [drawer, show] = useState(false);
+  const [narrow, setNarrow] = useState(() => window.innerWidth <= 760);
+  useEffect(() => {
+    const resize = () => {
+      setNarrow(window.innerWidth <= 760);
+      if (window.innerWidth > 760) show(false);
+    };
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
   const [action, setAction] = useState<TaskState | null>(null);
   const [toast, say] = useState<string | null>(null);
   const task = useTask(props.client);
@@ -40,11 +54,23 @@ function useWorkspace(props: Props) {
   const models = useModels(props.client);
   const wasOnline = useRef(props.online);
   const closeTask = task.closeTask;
-  const back = useCallback(() => { start(false); closeTask(); }, [closeTask]);
-  const pick = (t: TaskState) => { start(false); void task.openTask(t); };
+  const pick = (t: TaskState) => {
+    initial.current = false;
+    start(false);
+    show(false);
+    setBoard(false);
+    void task.openTask(t);
+  };
+  useEffect(() => {
+    if (!initial.current || tasks.loading) return;
+    if (tasks.tasks.length) pick(tasks.tasks[0]);
+    else if (tasks.error) show(narrow);
+    else { initial.current = false; start(true); }
+  }, [tasks.loading, tasks.tasks, tasks.error]);
+  const closeDrawer = useCallback(() => show(false), []);
   const closeAction = useCallback(() => setAction(null), []);
   const hideBoard = useCallback(() => setBoard(false), []);
-  const previous = action ? closeAction : creating || task.task ? back : board ? hideBoard : undefined;
+  const previous = action ? closeAction : board ? hideBoard : drawer ? closeDrawer : undefined;
   const { setBack } = props;
   useLayoutEffect(() => {
     setBack(() => previous);
@@ -90,14 +116,14 @@ function useWorkspace(props: Props) {
     })}
     onArchive={() => apply(async () => {
       await props.client.sendTaskCommand(action.id, { type: "archive" });
-      if (task.task?.id === action.id) back();
+      if (task.task?.id === action.id) { closeTask(); start(true); show(narrow); }
     })}
     onReopen={() => apply(() => props.client.sendTaskCommand(action.id, { type: "reopen" }))}
     onRetry={() => apply(async () => {
       await props.client.sendTaskCommand(action.id, { type: "retry" });
       pick({ ...action, status: "running" });
     })} />;
-  return { query, setQuery, board, setBoard, creating, start, setAction, toast, say, task, tasks, models, back, pick, sheet };
+  return { query, setQuery, board, setBoard, creating, start, setAction, toast, say, task, tasks, models, drawer, show, narrow, initial, pick, sheet };
 }
 
 export function Workspace(props: Props) {
@@ -131,29 +157,45 @@ export function Workspace(props: Props) {
     }
   };
 
+  const chooseTask = (row: TaskState) => {
+    cancelPending();
+    if (row.id === id) { w.show(false); w.setBoard(false); }
+    else w.pick(row);
+  };
   const home = <Sidebar computer={props.computer} onPanel={props.onPanel}
-    board={w.board} onBoard={value => { cancelPending(); w.back(); w.setBoard(value); }}
+    demo={props.demo} online={props.online} onBoard={() => w.setBoard(true)}
     tasks={w.tasks} activeId={id} query={w.query} onQuery={w.setQuery}
-    onPick={task => { cancelPending(); w.pick(task); }} onMore={w.setAction}
+    onPick={chooseTask} onMore={w.setAction}
     onNew={cwd => {
       if (busy) return;
+      w.initial.current = false;
+      w.show(false);
+      w.setBoard(false);
       w.task.closeTask();
       change({ ...draft, cwd: cwd ?? draft.cwd });
       w.start(true);
     }} />;
 
   return <div className="workspace-body" hidden={props.hidden}>
-    <AppShell board={w.board} home={home} page={w.creating ? "new" : id ?? ""}>
-      {w.creating ? <NewTask computer={props.computer} draft={draft} change={change}
+    <AppShell home={home} narrow={w.narrow} open={w.drawer} change={w.show}>
+      {!current && !w.creating && !w.tasks.error ? <p className="empty-hint">加载会话…</p> :
+        !current ? <NewTask computer={props.computer} draft={draft} change={change}
         folders={w.tasks.folders} models={w.models} busy={busy} send={create}
-        back={() => { cancelPending(); w.back(); }} computers={() => props.onPanel("computers", true)} /> :
-        current && <Suspense fallback={<p className="empty-hint">加载对话…</p>}>
-          <ChatPanel task={w.task} models={w.models} online={props.online}
-            onOpenTasks={w.back} onOpenTaskActions={() => w.setAction(current)}
+        open={() => w.show(true)} demo={props.demo} files={() => props.onPanel("files")} terminal={() => props.onPanel("terminal")} computers={() => props.onPanel("computers", true)} /> :
+        <Suspense fallback={<p className="empty-hint">加载对话…</p>}>
+          <ChatPanel key={id} computer={props.computer} demo={props.demo} files={() => props.onPanel("files")} terminal={() => props.onPanel("terminal")} task={w.task} models={w.models} online={props.online}
+            onOpenTasks={() => w.show(true)} onOpenTaskActions={() => w.setAction(current)}
             draft={messages[current.id] ?? ""}
             onDraft={text => setMessages(previous => ({ ...previous, [current.id]: text }))} />
         </Suspense>}
     </AppShell>
+    {w.board && <div className="board-page">
+      <header><button className="icon-button" title="返回侧栏" onClick={() => w.setBoard(false)}>
+        <ChevronLeft size={20} /></button>看板 · {props.computer}{props.demo && " · 演示数据"}
+        {w.tasks.more && <button onClick={w.tasks.loadMore}>加载更多</button>}
+      </header>
+      <TaskBoard tasks={w.tasks.tasks} onPick={chooseTask} onMore={w.setAction} />
+    </div>}
     {w.sheet}
     <Toast message={w.toast} />
   </div>;

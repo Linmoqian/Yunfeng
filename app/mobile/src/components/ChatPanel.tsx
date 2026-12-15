@@ -2,12 +2,13 @@
  * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { ChevronLeft, MoreHorizontal, RotateCcw, Wrench } from "lucide-react";
+import { ArrowDown, RotateCcw, Wrench } from "lucide-react";
 import type { UseTaskResult } from "@/hooks/useTask";
 import type { UseModelsResult } from "@/hooks/useModels";
 import { statusLabel } from "@/lib/taskLabels";
+import { SessionBar } from "./SessionBar";
 import { MapleMark } from "./MapleMark";
 import { MessageRow } from "./MessageRow";
 import { Composer } from "./Composer";
@@ -19,6 +20,10 @@ interface ChatPanelProps {
   task: UseTaskResult;
   models: UseModelsResult;
   online: boolean | null;
+  demo: boolean;
+  computer: string;
+  files: () => void;
+  terminal: () => void;
   draft: string;
   onDraft: (text: string) => void;
   onOpenTasks: () => void;
@@ -44,40 +49,11 @@ function streamLabel(task: UseTaskResult, online: boolean | null): string {
   return "";
 }
 
-function ChatHeader({ task, online, onOpenTasks, onOpenTaskActions }:
-  Pick<ChatPanelProps, "task" | "online" | "onOpenTasks" | "onOpenTaskActions">) {
-  const hasTask = task.task !== null;
-  const isBusy = task.task?.status === "running" || task.isStreaming || task.runningTools.length > 0;
-  const connecting = streamLabel(task, online);
-
-  return (
-    <>
-      <div className="chat-header" data-tauri-drag-region>
-        <div className="chat-header-inner">
-          <button type="button" className="icon-button" title="返回" onClick={onOpenTasks}>
-            <ChevronLeft size={21} />
-          </button>
-          <div className="chat-title">
-            <strong>{task.task?.title || (hasTask ? "当前任务" : "Yunfeng")}</strong>
-            <span>
-              {hasTask && <span className={`chat-status-dot${isBusy ? " is-busy" : ""}`} />}
-              {isBusy
-                ? task.runningTools.map((t) => t.name).join(", ") || (task.task?.currentAction || "运行中")
-                : connecting || statusText(task.task)}
-            </span>
-          </div>
-          <button
-            type="button"
-            className="icon-button chat-more-button"
-            title="任务操作"
-            disabled={hasTask === false}
-            onClick={onOpenTaskActions}
-          >
-            <MoreHorizontal size={16} />
-          </button>
-        </div>
-      </div>
-
+function ChatHeader({ task, online, computer, demo, files, onOpenTasks, onOpenTaskActions }: ChatPanelProps) {
+  return (<>
+      <SessionBar title={task.task?.title || "当前任务"} computer={computer} demo={demo}
+        status={streamLabel(task, online) || statusText(task.task)}
+        open={onOpenTasks} files={files} actions={onOpenTaskActions} />
       {task.error && (
         <div className="task-error-banner">
           <span>{task.error}</span>
@@ -105,12 +81,14 @@ function ChatHeader({ task, online, onOpenTasks, onOpenTaskActions }:
 }
 
 /** 主区：任务标题 + 工具/审批卡 + 对话流 + 输入条。 */
-export function ChatPanel({ task, models, online, draft, onDraft, onOpenTasks, onOpenTaskActions }: ChatPanelProps) {
+export function ChatPanel(props: ChatPanelProps) {
+  const { task, models, draft, onDraft, terminal } = props;
+  const [away, setAway] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo?.({ top: scrollRef.current.scrollHeight });
-  }, [task.messages, task.streamingMessage]);
+    if (!away) scrollRef.current?.scrollTo?.({ top: scrollRef.current.scrollHeight });
+  }, [task.messages, task.streamingMessage, away]);
 
   const currentModel = models.findModel(task.task?.model?.provider, task.task?.model?.modelId);
   const allMessages = task.streamingMessage
@@ -119,9 +97,12 @@ export function ChatPanel({ task, models, online, draft, onDraft, onOpenTasks, o
   const hasTask = task.task !== null;
   return (
     <>
-      <ChatHeader task={task} online={online} onOpenTasks={onOpenTasks} onOpenTaskActions={onOpenTaskActions} />
+      <ChatHeader {...props} />
 
-      <div ref={scrollRef} className="message-stream">
+      <div ref={scrollRef} className="message-stream" onScroll={e => {
+        const el = e.currentTarget;
+        setAway(el.scrollHeight - el.scrollTop - el.clientHeight > 84);
+      }}>
         {allMessages.length === 0 ? (
           <div className="empty-state">
             <MapleMark size={38} className="empty-maple" />
@@ -152,6 +133,7 @@ export function ChatPanel({ task, models, online, draft, onDraft, onOpenTasks, o
         )}
       </div>
 
+      {away && <button className="jump-bottom" onClick={() => setAway(false)}><ArrowDown size={14} />到底部</button>}
       {task.approvals.length > 0 && (
         <motion.div className="approval-stack" initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }}>
           {task.approvals.map((approval) => (
@@ -166,7 +148,7 @@ export function ChatPanel({ task, models, online, draft, onDraft, onOpenTasks, o
         </motion.div>
       )}
 
-      <Composer
+      <Composer terminal={terminal}
         value={draft} onChange={onDraft}
         disabled={hasTask === false}
         isStreaming={task.isStreaming || task.task?.status === "running"}

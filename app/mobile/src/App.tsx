@@ -58,17 +58,21 @@ function App() {
   };
   const openPanel = (name: Panel, creating = false) => {
     setFromEditor(creating && name === "computers");
-    show(name);
+    if (name === "pair") {
+      setNewOnSwitch(false);
+      choose(null);
+      show("settings");
+    } else show(name);
   };
 
   return <MotionConfig reducedMotion="user">
     <div className="mobile-root">
-      {pc && <div className="demo-label"><span>演示数据 · {pc.name}</span>
+      {pc && tool && <div className="demo-label"><span>演示数据 · {pc.name}</span>
         <button onClick={() => switchComputer(null)}>{gateway.configured ? "返回我的电脑" : "连接电脑"}</button>
       </div>}
       {!pc && <ConnectionBanner online={gateway.online} onRetry={() => void gateway.checkOnline()} />}
       {client ? <Workspace key={selected ?? gateway.connectionId}
-        client={client} computer={pc?.name ?? "我的电脑"} online={pc ? true : gateway.online}
+        client={client} demo={!!pc} computer={pc?.name ?? "我的电脑"} online={pc ? true : gateway.online}
         notify={!pc && notify} initialNew={newOnSwitch} onPanel={openPanel}
         setBack={setBack} hidden={!!pc && !!tool} /> :
         <Welcome connect={() => show("settings")} demo={() => switchComputer("office")} />}

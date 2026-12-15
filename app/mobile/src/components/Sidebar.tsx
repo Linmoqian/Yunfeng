@@ -1,83 +1,81 @@
-/* 手机首页与平板项目栏，共用设备入口、搜索和看板切换
+/* 设备、项目和会话导航，底部固定新会话与设置
  * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
 import { useState } from "react";
-import { Monitor, Folder, SquareTerminal, Settings, Search, X, ListTodo, KanbanSquare, Plus } from "lucide-react";
+import { ChevronDown, Ellipsis, KanbanSquare, Plus, Search, SquarePen, Terminal, UserRound, X } from "lucide-react";
 import type { UseTasksResult } from "@/hooks/useTasks";
 import { MapleMark } from "./MapleMark";
 import { TaskList, type TaskActions } from "./TaskList";
-import { TaskBoard } from "./TaskBoard";
 import { WindowControls } from "./WindowControls";
 
 export type Tool = "files" | "terminal";
-export type Panel = "computers" | Tool | "settings";
+export type Panel = "computers" | Tool | "settings" | "pair";
 interface Props extends TaskActions {
   tasks: UseTasksResult;
   activeId?: string;
   computer: string;
-  board: boolean;
-  onBoard: (open: boolean) => void;
+  online: boolean | null;
+  demo: boolean;
+  onBoard: () => void;
   query: string;
   onQuery: (value: string) => void;
   onPanel: (panel: Panel) => void;
 }
 
-function HomeHeader({ computer, query, onQuery, onPanel }: Props) {
-  const [searching, show] = useState(false);
-  return <>
-    <div className="home-header" data-tauri-drag-region>
-      <WindowControls />
-      {searching ? <>
-        <Search size={18} />
-        <input autoFocus aria-label="搜索任务" placeholder="搜索任务、项目或当前动作" value={query}
-          onChange={e => onQuery(e.target.value)}
-          onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); onQuery(""); show(false); } }} />
-        <button className="icon-button" title="关闭搜索" onClick={() => { onQuery(""); show(false); }}><X size={19} /></button>
-      </> : <>
-        <button className="icon-button" title="设置" onClick={() => onPanel("settings")}><Settings size={20} /></button>
-        <strong><MapleMark size={24} />云枫</strong>
-        <button className="icon-button" title="搜索" onClick={() => show(true)}><Search size={20} /></button>
-      </>}
-    </div>
-    <div className="workspace-tools">
-      <button onClick={() => onPanel("computers")} title="选择电脑">
-        <Monitor size={22} />{computer}</button>
-      <button onClick={() => onPanel("terminal")}><SquareTerminal size={22} />终端</button>
-      <button onClick={() => onPanel("files")}><Folder size={22} />文件</button>
-    </div>
-  </>;
-}
-
 export function Sidebar(props: Props) {
-  const { tasks, board, onBoard, onNew, query } = props;
-  return <aside className="workspace-home">
-    <HomeHeader {...props} />
-    <div className="sidebar-view-switch" role="group" aria-label="任务视图">
-      <button className={"view-switch-item" + (board ? "" : " is-active")}
-        aria-pressed={!board} onClick={() => onBoard(false)}><ListTodo size={16} />项目列表</button>
-      <button className={"view-switch-item" + (board ? " is-active" : "")}
-        aria-pressed={board} onClick={() => onBoard(true)}><KanbanSquare size={16} />看板</button>
-    </div>
-    {tasks.error && <button className="empty-hint is-error" onClick={() => void tasks.refresh()}>
-      {tasks.error} · 点击重试</button>}
-    <div className="project-scroll" hidden={board}>
-      {!tasks.tasks.length && !tasks.error && <div className="empty-hint">
-        {tasks.loading ? "加载中…" : query ? "未找到相关任务" : "还没有任务，点击右下角新建"}
+  const { tasks, computer, online, onBoard, onNew, query, onQuery, onPanel } = props;
+  const [menu, setMenu] = useState(false);
+  const [search, setSearch] = useState(false);
+  const [projects, expand] = useState(true);
+  return <aside className="workspace-home" aria-label="设备与项目">
+    <header className="drawer-brand" data-tauri-drag-region>
+      <WindowControls /><MapleMark size={23} />云枫
+      {props.demo && <small>演示数据</small>}
+    </header>
+    <div className="project-scroll">
+      <section className="drawer-devices">
+        <h2>设备</h2>
+        <button onClick={() => onPanel("computers")} title="选择电脑">
+          <i className="device-dot" data-online={String(online)}
+            aria-label={online === null ? "连接中" : online ? "在线" : "离线"} />
+          <span>{computer}</span>
+        </button>
+        <button onClick={() => onPanel("pair")}><Plus size={17} />配对设备</button>
+      </section>
+      <div className="group-toolbar">
+        <button onClick={() => expand(!projects)} aria-expanded={projects}>项目<ChevronDown size={14} /></button>
+        <button className="icon-button" title="项目选项" aria-expanded={menu}
+          onClick={() => setMenu(!menu)}><Ellipsis size={18} /></button>
+        <button className="icon-button" title="新建任务" onClick={() => onNew()}><Plus size={19} /></button>
+      </div>
+      {menu && <div className="drawer-tools">
+        <button onClick={() => { setSearch(true); expand(true); setMenu(false); }}><Search size={15} />搜索</button>
+        <button onClick={() => { onBoard(); setMenu(false); }}><KanbanSquare size={15} />看板</button>
+        <button onClick={() => { onPanel("terminal"); setMenu(false); }}><Terminal size={15} />终端</button>
       </div>}
-      <TaskList {...props} tasks={tasks.tasks} />
-      {!board && tasks.more && <More data={tasks} />}
+      {search && <div className="drawer-search">
+        <Search size={16} />
+        <input autoFocus aria-label="搜索任务" placeholder="搜索任务或项目" value={query}
+          onChange={e => onQuery(e.target.value)}
+          onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); onQuery(""); setSearch(false); } }} />
+        <button className="icon-button" title="关闭搜索" onClick={() => { onQuery(""); setSearch(false); }}><X size={16} /></button>
+      </div>}
+      <div hidden={!projects}>
+        {tasks.error && <button className="empty-hint is-error" onClick={() => void tasks.refresh()}>
+          {tasks.error} · 点击重试</button>}
+        {!tasks.tasks.length && !tasks.error && <div className="empty-hint">
+          {tasks.loading ? "加载中…" : query ? "未找到相关任务" : "还没有任务，点击下方新会话"}
+        </div>}
+        <TaskList {...props} tasks={tasks.tasks} />
+        {tasks.more && <button className="load-more" onClick={tasks.loadMore} disabled={tasks.loading}>
+          {tasks.loading ? "加载中…" : "加载更多"}
+        </button>}
+      </div>
     </div>
-    {board && <>
-      {tasks.more && <More data={tasks} />}
-      <TaskBoard tasks={tasks.tasks} onPick={props.onPick} onMore={props.onMore} />
-    </>}
-    <button className="new-task" title="新建任务" onClick={() => onNew()}><Plus size={21} />新建</button>
+    <footer className="drawer-footer">
+      <button className="new-task" onClick={() => onNew()}><SquarePen size={17} />新会话</button>
+      <button className="profile" title="设置" onClick={() => onPanel("settings")}><UserRound size={19} /></button>
+    </footer>
   </aside>;
-}
-
-function More({ data }: { data: UseTasksResult }) {
-  return <button className="load-more" onClick={data.loadMore} disabled={data.loading}>
-    {data.loading ? "加载中…" : "加载更多"}
-  </button>;
 }

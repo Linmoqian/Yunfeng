@@ -9,7 +9,7 @@ import type { TaskState } from "../lib/types";
 export function useTasks(client: WorkspaceClient, query: string) {
   const [tasks, setTasks] = useState<TaskState[]>([]);
   const [folders, setFolders] = useState<string[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [more, setMore] = useState(false);
   const pages = useRef(1);
