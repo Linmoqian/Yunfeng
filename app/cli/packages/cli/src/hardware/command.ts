@@ -15,6 +15,7 @@ const target = ['--peer','--program','--id','--task','--delegation'];
 const optionsByAction: Record<string, string[]> = {
 	remote: [...target,'--project','--resource','--action','--baud','--ttl-ms'],
 	'remote-operation': target, 'remote-cancel': target,
+	'remote-revoke': ['--peer','--program','--task','--delegation'],
 	install: ['--server', '--node-bin', '--hardware-bin'],
 	register: ['--owner-name', '--name'],
 	delegate: ['--caller-node','--caller-member','--project','--task','--resource','--action','--baud','--ttl-ms','--max-ms','--count','--digest','--bytes'],
@@ -46,6 +47,7 @@ async function execute([action, ...args]: string[]) {
 		install: '--server <index.js> --node-bin <yunfeng-team-node> --hardware-bin <yunfeng-hardware>',
 		network: 'network | pair --address <https-endpoint> | pairings | confirm --session <id> (stdin) | unpair --peer <id> | callers',
 		program: 'register --owner-name <owner> --name <program> | enable | disable | delegations',
+		withdraw: 'remote-revoke --peer <node> --program <member> --task <task> --delegation <grant>',
 		file: 'delegate --action artifact.receive --digest <sha256> --bytes <size> | transfer --file <absolute-file> [--part <index>] | transfer-status (remote target plus --resource and --project)',
 		remote: 'remote (invoke options) | remote-operation | remote-cancel --peer <node> --program <member> --id <id> --task <task> --delegation <grant>',
 		template: 'delegate --action <uart.send|can.send> (stdin JSON) | check-send --delegation <id> --action <uart.send|can.send> --resource <name> --task <task> --project <project> (stdin JSON, never writes)',
@@ -77,7 +79,7 @@ async function execute([action, ...args]: string[]) {
 	if (action === 'status') return runtime ? { ...await manage(home, action), program: await program(home, runtime) } : { running: false };
 	if (!runtime) throw new StationError('NOT_RUNNING');
 	if (action === 'transfer' || action === 'transfer-status') return transfer(home,runtime,action,options);
-	if (['remote','remote-operation','remote-cancel'].includes(action)) return remote(home,runtime,action,options);
+	if (['remote','remote-operation','remote-cancel','remote-revoke'].includes(action)) return remote(home,runtime,action,options);
 	if (action === 'delegations') return stationRequest(home, runtime, 'delegations');
 	if (action === 'check-send') return stationRequest(home,runtime,'check-send',{
 		delegationId: options.get('--delegation'), taskId: options.get('--task'), project: options.get('--project'),

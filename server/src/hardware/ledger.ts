@@ -120,6 +120,13 @@ export class StationLedger {
       ORDER BY resource LIMIT 128`).all(ids.nodeId, ids.memberId, taskId, session, Date.now()));
   }
 
+  active({nodeId,memberId}:Instance, grantId:string) {
+    return this.use(db=>db.prepare(`SELECT receipt FROM operation WHERE node=? AND member=?
+      AND json_extract(receipt,'$.delegationId')=? AND json_extract(receipt,'$.state')='running'
+      AND json_extract(receipt,'$.cancel') IS NULL LIMIT 128`).all(nodeId,memberId,grantId)
+      .map(row=>JSON.parse(String(row.receipt)) as Receipt));
+  }
+
   begin(instance: Instance, request: Reservation): Receipt {
     const createdAt = Date.now();
     const receipt: Receipt = { ...instance, ...request, createdAt, expiresAt: createdAt + request.ttlMs, state: "dispatching" };

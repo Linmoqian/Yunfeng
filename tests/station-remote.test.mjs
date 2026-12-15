@@ -220,4 +220,34 @@ test("任务经发起站只读远端已授权串口，按游标去重，撤销�
   await b.run("revoke","--id",permission.id);
   assert.equal((await read(0)).status,404);
   assert.deepEqual((await (await get({},path)).json()).channels,[]);
+  assert.equal((await b.run("operation","--id","uart-remote")).state,"cancelled");
+});
+
+test("离线撤权先阻止本机提交，设备站恢复后自动送达并在两端确认",tls,async t=>{
+  const {a,b,dest,grant,running}=await pair(t);
+  const permission=await grant();
+  const target=["--peer",dest.nodeId,"--program",dest.memberId,"--delegation",permission.id,"--task","dev"];
+  const bind=new URL((await b.run("network")).address).host;
+  assert.match(bind,/^127\.0\.0\.1:\d+$/);
+  const [,live]=running.pop();
+  await b.run("stop");
+  await live.exit;
+  const pending=await a.run("remote-revoke",...target);
+  assert.equal(pending.state,"pending");
+  assert.equal(pending.delegationId,permission.id);
+  const submit=()=>a.run("remote",...target,"--id","after-revoke","--project","monitor","--resource","console",
+    "--action","uart.capture","--baud","115200","--ttl-ms","1000");
+  await assert.rejects(submit(),/REVOCATION_PENDING/);
+  running.push([b,await launch(b,bind)]);
+  let revoked;
+  for(let i=0;i<20;i++){
+    revoked=(await b.run("delegations")).delegations[0].revokedAt;
+    if(revoked) break;
+    await delay(400);
+  }
+  assert.ok(revoked,"设备站没有收到挂起的撤权");
+  const result=await a.run("remote-revoke",...target);
+  assert.equal(result.state,"revoked");
+  assert.equal(result.revokedAt,revoked);
+  await assert.rejects(submit(),/DELEGATION_DENIED/);
 });

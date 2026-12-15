@@ -4,6 +4,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { record, StationError } from './installation.js';
 import { control, stationRequest, type Runtime } from './runtime.js';
+import { checkRevocation, retryRevocations, revoke } from './revocations.js';
 
 export function relay(home: string, runtime: Runtime) {
 	let stopped = false;
@@ -21,10 +22,12 @@ export function relay(home: string, runtime: Runtime) {
 		if (!stopped) timer=setTimeout(tick,interval);
 	}
 	void tick();
-	return () => { stopped=true; clearTimeout(timer); };
+	const stopRetry=retryRevocations(home,runtime,deliver);
+	return () => { stopped=true; clearTimeout(timer); stopRetry(); };
 }
 
 export async function remote(home: string, runtime: Runtime, command: string, options: Map<string,string>) {
+	if (command === 'remote-revoke') return revoke(home,runtime,options,deliver);
 	const taskId = options.get('--task'), id = options.get('--id'), delegationId = options.get('--delegation');
 	const request = command === 'remote' ? {
 		method:'invoke',id,taskId,delegationId,project:options.get('--project'),resource:options.get('--resource'),
@@ -38,6 +41,9 @@ export async function deliver(home:string, runtime:Runtime, options:Map<string,s
 	const peer = options.get('--peer'), program = options.get('--program');
 	const {taskId,id,delegationId} = request;
 	if (!peer || !program || !taskId || !id || !delegationId) throw new StationError('INVALID_ARGUMENT');
+	if (request.method === 'invoke' || request.method === 'put' || request.method === 'sequence') {
+		checkRevocation(home,String(delegationId));
+	}
 	const call = (msg: object) => control(home,runtime,{action:'programTransport',peer,program,...msg})
 		.catch(()=>{throw new StationError('REMOTE_UNAVAILABLE');});
 	const { key } = await call({method:'send',request});

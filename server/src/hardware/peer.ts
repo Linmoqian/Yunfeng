@@ -4,7 +4,7 @@
 import type { HardwareHost } from "./host.js";
 import type { StationLedger } from "./ledger.js";
 import { invoke, verifyTrust, type Program } from "./delegations.js";
-import { cancel, readUart, refresh } from "./operations.js";
+import { cancel, readUart, refresh, revokeGrant } from "./operations.js";
 import { transfer } from "./transfer.js";
 
 const denied = { status:403,body:{error:"DELEGATION_DENIED"} };
@@ -48,6 +48,12 @@ export async function receive(envelope: Record<string,unknown> | undefined, prog
   const grant = ledger.delegation(program,data.delegationId);
   if (grant?.scope.trust !== trust || grant.scope.ownerId !== program.ownerId
     || grant.scope.callerMemberId !== memberId || grant.scope.callerNodeId !== nodeId) return denied;
+  if (method === "revoke" && Object.keys(data).length === 3 && data.id === grant.id && data.taskId === grant.taskId) {
+    const revoked = await revokeGrant(program,grant.id,ledger,hardware);
+    if (!revoked?.revokedAt) return denied;
+    return {status:200,body:{nodeId:program.nodeId,memberId:program.memberId,taskId:grant.taskId,id:grant.id,
+      delegationId:grant.id,callerNodeId:nodeId,state:"revoked",revokedAt:revoked.revokedAt}};
+  }
   const receipt = ledger.get(program,data.id);
   if (method === "put" || method === "transfer-status") {
     return transfer(home,program,ledger,grant,receipt,method,data);

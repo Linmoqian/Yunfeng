@@ -134,3 +134,7 @@ REMOTE_UNAVAILABLE 表示无法建立或保持定向通信，REMOTE_RESULT_UNKNO
 ## 定向传输文件
 
 设备站沿用 delegate 的身份、任务、资源和时限，指定 `--action artifact.receive --count 1 --bytes <长度> --digest <小写SHA256>`。发起站使用上节的五个目标参数和 `--project monitor --resource console`，选择 `transfer --file <绝对路径>` 顺序发送，或加 `--part <从0开始的编号>` 只发一块。文件限 1 字节至 16 MiB。使用 `transfer-status` 查询原号的 missing，超时后先查再补。每次补块重新核验整件摘要。传输成功仅证明设备站收齐并验证文件。
+
+## 远端撤权
+
+发起站运行 `yunfeng hardware remote-revoke --home <发起站目录> --peer <节点ID> --program <程序ID> --task dev --delegation <委托ID>`。本机先把撤权意图写入 revocations.sqlite，立即阻止该授权用于新的委派或分块。返回 pending 表示待送达，设备站尚可能按原授权执行。发起站运行期间依次重试，重启保留请求。同一命令再次运行可核对 revoked 和设备站的 revokedAt。旧信任代次失效时不能确认，设备站所有者仍可在当地运行 revoke。

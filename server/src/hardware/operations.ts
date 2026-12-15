@@ -84,6 +84,15 @@ export async function cancel(receipt: Receipt, ledger: StationLedger, hardware: 
   return { status: 200, body: { nodeId, memberId, id, cancel: result } };
 }
 
+/** 先持久化撤权，再逐一释放仍占用的可中断资源。确认撤权与确认释放分别记录。 */
+export async function revokeGrant(ids:Instance,id:string,ledger:StationLedger,hardware:HardwareHost) {
+  const row = ledger.revoke(ids,id);
+  if (row) {
+    for (const receipt of ledger.active(ids,id)) await cancel(receipt,ledger,hardware);
+  }
+  return row;
+}
+
 export async function operations(req: IncomingMessage, route: string, ids: Instance, home: string,
   ledger: StationLedger, hardware: HardwareHost) {
   const list = route.match(/^\/hardware\/operations\/uart\/([a-zA-Z0-9_-]{1,96})$/);
@@ -140,6 +149,14 @@ export async function dispatch(receipt: Receipt, resources: ReturnType<typeof bi
       receipt.state = "running";
       receipt.session = hardware.session;
       receipt.expiresAt = Date.now() + request.ttlMs;
+      if (receipt.delegationId) {
+        const grant = ledger.delegation(receipt,receipt.delegationId);
+        if (!grant || grant.revokedAt !== null || grant.expiresAt <= Date.now()) {
+          ledger.save(receipt);
+          await cancel(receipt,ledger,hardware);
+          return {status:200,body:ledger.get(receipt,receipt.id) ?? receipt};
+        }
+      }
       setTimeout(() => {
         void refresh(receipt, ledger, hardware).catch(() => undefined);
       }, request.ttlMs + 10).unref();

@@ -18,8 +18,11 @@ export const components = [
   "--hardware-bin", resolve("hardware-service/target/debug/yunfeng-hardware" + ext),
 ];
 
+// 同一用例的多站共享原生锁目录，不同用例的模拟硬件互不争用。
+const locks = new WeakMap();
 export async function station(t) {
   const home = await mkdtemp(join(tmpdir(), "station-"));
+  if (!locks.has(t)) locks.set(t,home);
   t.after(() => rm(home, { recursive: true, force: true, maxRetries: 5 }));
   const args = action => [cli, "hardware", action, "--home", home];
   async function run(action, ...options) {
@@ -28,12 +31,13 @@ export async function station(t) {
     assert.ok(stdout.trim(), "设备管理命令应返回 JSON");
     return JSON.parse(stdout);
   }
-  return { home, run, args };
+  return { home, run, args, temp:locks.get(t) };
 }
 
-export async function launch(device) {
+export async function launch(device,bind="127.0.0.1:0") {
+  assert.match(bind,/^127\.0\.0\.1:\d+$/);
   const proc = spawn(process.execPath, device.args("start"), { windowsHide: true,
-    env: { ...process.env, YUNFENG_TEAM_TLS_BIND: "127.0.0.1:0" } });
+    env: { ...process.env, TMP:device.temp, TEMP:device.temp, YUNFENG_TEAM_TLS_BIND: bind } });
   const exited = once(proc, "close");
   const errors = [];
   proc.stderr.on("data", chunk => {

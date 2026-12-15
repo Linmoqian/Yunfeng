@@ -93,7 +93,7 @@ export class HardwareAdmin {
       }
     }
     if (route.startsWith("/hardware/delegations")) {
-      try { return await manage(req,route,this.home,identify(this.home,true),this.ledger); }
+      try { return await manage(req,route,this.home,identify(this.home,true),this.ledger,this.hardware); }
       catch { return { status: 503, body: { error: "STATION_UNAVAILABLE" } }; }
     }
     return { status: 404, body: { error: "UNKNOWN_HARDWARE_ROUTE" } };

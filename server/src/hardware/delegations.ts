@@ -7,7 +7,7 @@ import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
 import type { Instance, StationLedger } from "./ledger.js";
 import { requestFields } from "./evidence.js";
-import { bindings, dispatch, parseOperation, refresh } from "./operations.js";
+import { bindings, dispatch, parseOperation, refresh, revokeGrant } from "./operations.js";
 import type { HardwareHost } from "./host.js";
 import { templateDigest } from "./templates.js";
 
@@ -143,7 +143,7 @@ export async function invoke(data: Record<string,unknown>, caller: Instance & {g
 }
 
 /** 只接受经过管理凭据校验的本机调用。程序停用后所有者仍可撤销。 */
-export async function manage(req: IncomingMessage, route: string, home: string, program: Program, ledger: StationLedger) {
+export async function manage(req: IncomingMessage, route: string, home: string, program: Program, ledger: StationLedger, hardware:HardwareHost) {
   const { nodeId, memberId } = program;
   if (req.method !== "POST" || req.headers["content-type"] !== "application/json") return denied;
   const body = await requestFields(req).catch(()=>undefined);
@@ -156,6 +156,6 @@ export async function manage(req: IncomingMessage, route: string, home: string, 
   }
   const revoke = route.match(/^\/hardware\/delegations\/([^/]+)\/revoke$/);
   if (!revoke || !id(revoke[1]) || Object.keys(body).length || !await snapshot(home,program).catch(()=>null)) return denied;
-  const row = ledger.revoke(program,revoke[1]);
+  const row = await revokeGrant(program,revoke[1],ledger,hardware);
   return row ? {status:200,body:{nodeId,memberId,delegation:summary(row)}} : denied;
 }
