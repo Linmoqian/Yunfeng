@@ -44,6 +44,7 @@
 
 ## 设计（design/）
 
+- [个人 Agent 开发需求](./design/2026-12-15-personal-agent-requirements.md)涵盖个性化、记忆、工作流、权限和评测，按 PA-01 至 PA-10 列出术语与验收条件。
 - [yunfeng-mobile-backend.md](./design/yunfeng-mobile-backend.md)：移动后端（配对 / RustDesk sidecar）设计
 - [yunfeng-mobile-roadmap.md](./design/yunfeng-mobile-roadmap.md)：移动端功能补齐计划
 - [yunfeng-mobile-taskboard-mobile.md](./design/yunfeng-mobile-taskboard-mobile.md)：任务看板移动端适配计划
