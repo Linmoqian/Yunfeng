@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { request } from "node:http";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,7 +16,7 @@ import { memberTransport, connectMember, ProgramMember, HumanMember } from "../s
 
 async function station(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "yf-program-"));
-  const binary = fileURLToPath(new URL("../../target/debug/yunfeng-team-node", import.meta.url));
+  const binary = process.env.YUNFENG_TEST_TEAM_BIN ?? fileURLToPath(new URL("../../target/debug/yunfeng-team-node", import.meta.url));
   async function start() {
     const proc = spawn(binary, ["--data-dir", dir, "--name", "试验机"], { windowsHide: true });
     const lines = createInterface({ input: proc.stdout });
@@ -57,8 +58,29 @@ async function station(t: TestContext) {
     const { token } = await admin({ action: "grant", id });
     return new ProgramMember(id, connectMember(running.address, token));
   }
-  return { register, admin, nodeId, restart };
+  async function splitRequest() {
+    const body = JSON.stringify({ action: "snapshot" });
+    return new Promise<number | undefined>((resolve, reject) => {
+      const req = request(address + "/v1/local", {
+        method: "POST", signal: AbortSignal.timeout(4000),
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + control,
+          "Content-Length": Buffer.byteLength(body) },
+      }, response => {
+        response.resume();
+        response.once("end", () => resolve(response.statusCode));
+      });
+      req.on("error", reject);
+      req.flushHeaders();
+      setTimeout(() => req.end(body), 300);
+    });
+  }
+  return { register, admin, nodeId, restart, splitRequest };
 }
+
+test("节点在请求头先到时等候合法请求体，保持管理请求完整", async t => {
+  const { splitRequest } = await station(t);
+  assert.equal(await splitRequest(), 200);
+});
 
 const catalog = {
   version: "1.0.0",

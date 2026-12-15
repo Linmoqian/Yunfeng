@@ -1,5 +1,5 @@
 //! 仅本机的有界 HTTP/JSON 传输；使用 httparse 解析，单连接串行处理并主动关闭。
-//! Created on 2026-10-17
+//! Created on 2026-12-15
 //! @author: https://github.com/Linmoqian
 use super::types::*;
 use crate::model::{Error, Result};
@@ -122,6 +122,8 @@ fn read_more(
     Ok(())
 }
 pub fn read(stream: &mut TcpStream) -> Result<(String, String, Value)> {
+    // Windows 的新连接可能继承监听器的非阻塞模式。分段到达时应等待剩余读预算。
+    stream.set_nonblocking(false).map_err(network)?;
     let (route, token, bytes) = receive(stream, false, Instant::now() + Duration::from_secs(5))?;
     let value = serde_json::from_slice(&bytes).map_err(|_| input())?;
     Ok((route, token, value))
