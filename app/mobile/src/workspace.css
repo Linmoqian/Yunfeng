@@ -2,6 +2,39 @@
  * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
+/* 移动端浅色用中性灰区分层级，保留枫叶和任务状态色。 */
+:root[data-theme="light"] {
+  --yf-brand-primary: #202020;
+  --yf-brand-hover: #393939;
+  --yf-bg-secondary: #f5f5f5;
+  --yf-bg-surface: #fafafa;
+  --yf-text-primary: #1c1c1c;
+  --yf-text-secondary: #616161;
+  --yf-text-tertiary: #737373;
+  --yf-border-default: #dedede;
+  --yf-border-divider: #ededed;
+  --yf-semantic-info: #525252;
+  --yf-semantic-success: #187746;
+  --yf-semantic-warning: #995600;
+  --yf-semantic-error: #c32d25;
+  --yf-shadow-color: rgb(0 0 0 / 8%);
+  --accent-soft: #f2f2f2;
+}
+
+:root[data-theme="light"] body {
+  background: var(--yf-bg-canvas);
+}
+
+:root[data-theme="light"] .message-row.is-user .message-bubble {
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+
+:root[data-theme="light"] .approval-card {
+  background: var(--yf-bg-elevated);
+  border-color: var(--yf-border-default);
+}
+
 .mobile-root {
   --top: env(safe-area-inset-top, 0px);
   --bottom: env(safe-area-inset-bottom, 0px);
