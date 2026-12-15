@@ -11,7 +11,8 @@ import type { Instance } from "./ledger.js";
 import { readStation } from "./station-reader.js";
 
 export type Source = Instance & { taskId: string; operation: string };
-export type Row = { seq: number; timeUs: number; text: string; hex: string };
+export type Row = { seq: number; timeUs: number; text: string; hex: string;
+  frame?:{dbc?:{signals?:{name:string;value:number;unit:string}[]}} };
 type Evidence = Source & {
   id: string; version: 1; resource: string; label: string; decoder: "utf8-v1"|"can-v1"; createdAt: number;
   from: number; to: number; firstUs: number; lastUs: number; digest: string; kind: "clip";

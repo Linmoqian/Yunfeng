@@ -30,7 +30,10 @@ function select(task: string, data: Record<string,unknown>) {
   const result = clip.status === 404 ? recording(task,evidenceId) : clip;
   const proof = result.body as Proof;
   if (result.status !== 200 || !proof.digest || !proof.rows) return;
-  const rows = proof.rows.filter(row => row.seq >= from && row.seq <= to).map(({ seq,timeUs,text }) => ({seq,timeUs,text}));
+  const rows = proof.rows.filter(row => row.seq >= from && row.seq <= to).map(({seq,timeUs,text,frame})=>{
+    const signals=frame?.dbc?.signals?.map(({name,value,unit})=>({name,value,unit}));
+    return {seq,timeUs,text,...(signals?.length?{signals}:{})};
+  });
   if (rows[0]?.seq !== from || rows.at(-1)?.seq !== to) return;
   const payload = { question:question.trim(), from, to, decoder:proof.decoder, missing:to-from+1-rows.length, rows };
   if (Buffer.byteLength(JSON.stringify(payload)) > 16384) return;
@@ -133,6 +136,12 @@ export async function diagnosis(req: IncomingMessage, task: string, action: stri
     if (signal.aborted || !current(task) || ticket !== tickets.get(key)) return denied;
     if (message.stopReason !== "stop") return error(502,"INCOMPLETE_ANSWER");
     const answer = parseAnswer(message.content.map(item => item.type === "text" ? item.text : "").join(""));
+    const {missing,rows}=selected.payload;
+    if (missing>0) {
+      // 不把缺失时段的模型概括作为直接观测，原始行仍由本地引用提供。
+      answer.observed="仅能核对第 "+rows[0].seq+" 至 "+rows[rows.length-1].seq+" 批中的 "+rows.length+" 批记录。";
+      answer.unknown="选区缺失 "+missing+" 批，缺口内的事件及先后顺序无法核实。"+answer.unknown;
+    }
     const result = {taskId:task,id:randomUUID(),provider,modelId,createdAt:Date.now(),citation:selected.citation,
       question:selected.payload.question,answer};
     try { save(task,result); } catch { return error(507,"JOURNAL_UNAVAILABLE"); }

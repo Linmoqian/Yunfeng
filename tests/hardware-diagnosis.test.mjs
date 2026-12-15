@@ -15,7 +15,7 @@ const root = "/hardware/workspaces/dev/diagnosis";
 const selection = { evidenceId:clip, from:2, to:2, question:"启动异常的直接证据是什么？" };
 const answer = { observed:"出现 FAULT 07", hypothesis:"可能处于自检阶段", unknown:"缺少错误码定义", verify:"核对固件日志表" };
 
-async function fixture(t) {
+async function fixture(t,gap=false) {
   const requests = [];
   const server = createServer(async (req,res) => {
     let data = "";
@@ -49,6 +49,12 @@ async function fixture(t) {
     const raw = {id:clip,taskId:"dev",nodeId:"local",memberId:"station",operation:"read-1",version:1,
       resource:"console",label:"PRIVATE-LABEL",kind:"clip",decoder:"utf8-v1",createdAt:1,from:1,to:2,firstUs:1,lastUs:2,
       rows:[{seq:1,timeUs:1,text:"PRIVATE-ROW",hex:"01"},{seq:2,timeUs:2,text:"FAULT 07",hex:"4641554c54203037"}]};
+    if(gap){
+      const frame={canId:291,extended:false,deviceUs:10,dlc:2,rtr:false,dbc:{source:"PRIVATE.dbc",digest:"b".repeat(64),
+        version:"PRIVATE-VERSION",signals:[{name:"Rate",value:-1,unit:"rpm"}]}};
+      Object.assign(raw,{decoder:"can-v1",resource:"bus",to:4,lastUs:4,rows:[
+        {seq:2,timeUs:2,text:"STD 123 [2] feff",frame},{seq:4,timeUs:4,text:"STD 123 [2] feff",frame}]});
+    }
     const digest = createHash("sha256").update(JSON.stringify(raw)).digest("hex");
     await writeFile(join(folder,clip+".json"),JSON.stringify({...raw,digest}));
   });
@@ -97,4 +103,18 @@ test("只发预览片段一次，回答保留原任务引用且服务地址变�
   assert.equal((await post("ask",approval)).status,403);
   assert.deepEqual(await (await get({},root+"/history")).json(),{items:[result]});
   assert.deepEqual(await (await get({},root.replace("/dev/","/other/")+"/history")).json(),{items:[]});
+});
+
+test("缺批时只显示可核验的观测，模型预览含选中信号但不含 DBC 文件名",async t=>{
+  const {post,requests}=await fixture(t,true);
+  const input={...selection,to:4,question:"缺批期间发生了什么？"};
+  const preview=await (await post("preview",input)).json();
+  assert.equal(preview.payload.missing,1);
+  assert.deepEqual(preview.payload.rows[0].signals,[{name:"Rate",value:-1,unit:"rpm"}]);
+  const result=await (await post("ask",{...input,approved:true,ticket:preview.ticket})).json();
+  assert.equal(result.citation.resource,"bus");
+  assert.match(result.answer.unknown,/缺失 1 批/);
+  assert.doesNotMatch(result.answer.observed,/FAULT/);
+  assert.deepEqual(JSON.parse(requests[0].messages.find(m=>m.role==="user").content),preview.payload);
+  assert.doesNotMatch(JSON.stringify(requests),/PRIVATE/);
 });

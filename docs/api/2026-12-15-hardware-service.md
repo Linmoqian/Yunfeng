@@ -358,3 +358,7 @@ can.open 可选 dbc 对象，包含 source 文件名和 text 定义，由设备�
 本机所有者凭站点管理凭据调用 POST /api/hardware/send，或由已配对成员使用定向 method=send。请求为 id、delegationId、taskId、project、resource、action、template，模板同 check-send。核对调用者、模板、授权与物理绑定后按操作号扣一次。原号同内容只查询，冲突返回 409，拒绝返回 403。不提供周期下发。
 
 Rust 私有 uart.send 和 can.send 接收独占租约的 id、resource、template。每份租约最多尝试一次。串口复验身份后单次写入，短写不补发。经典 CAN 在已确认监听状态下才尝试切换，单次调用 CAN_Write 并复核恢复。SEND_UNKNOWN 和 RESTORE_UNKNOWN 必须独立核实。回执仅保留模板摘要、状态、driverAccepted、CAN 的 listeningRestored 和 reception=unverified。无论驱动成功与否都不能据此判定物理接收。
+
+### 缺口与诊断
+
+对已有证据的 preview 只在相应行附加已解出的 signals 名称、数值和单位，不带 DBC 文件名、版本或全文。CAN 文本行自身包含原帧十六进制数据，工程师可在预览中逐项核对。若选区缺批，直接观测由 Server 从实际批次范围和数量生成，未知项显式报告缺口。回答不能产生设备操作或验收状态。
