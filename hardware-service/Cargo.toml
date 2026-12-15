@@ -1,0 +1,10 @@
+[package]
+name = "yunfeng-hardware"
+version = "0.1.0"
+edition = "2021"
+description = "云枫本机硬件服务"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

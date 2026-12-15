@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import test from 'node:test';
 import { checkDocuments, collectDocuments } from '../check-docs.mjs';
 
@@ -20,10 +20,12 @@ function fixture(t, documents) {
 
 test('检查模块 README 并避开依赖与构建产物', (t) => {
   const root = fixture(t, { 'docs/index.md': '', 'server/src/research/README.md': '[坏链接](missing.md)',
-    'app/node_modules/dependency/README.md': '[忽略](missing.md)', 'team-service/target/README.md': '' });
+    'app/node_modules/dependency/README.md': '[忽略](missing.md)', 'team-service/target/README.md': '',
+    'hardware-service/README.md': '', 'hardware-service/target/README.md': '' });
   const files = collectDocuments(root);
+  assert.ok(files.includes(join(root, 'hardware-service/README.md')));
   assert.ok(files.includes(join(root, 'server/src/research/README.md')));
-  assert.ok(!files.some((file) => file.includes('node_modules') || file.includes('target')));
+  assert.ok(!files.some((file) => relative(root, file).split(sep).some((name) => ['node_modules', 'target'].includes(name))));
   assert.deepEqual(checkDocuments(root, files.filter((file) => file === join(root, 'server/src/research/README.md'))), ['server/src/research/README.md: missing.md']);
 });
 

@@ -1,0 +1,7 @@
+# 云枫原生硬件服务
+
+独立 Rust 进程，由本机 Server 按需托管。只使用私有管道，关闭输入后退出。当前实现见[标准流和状态接口](../docs/api/2026-12-15-hardware-service.md)。
+
+在此目录运行 `cargo build --locked`、`cargo fmt --all --check`、`cargo clippy --locked --all-targets --all-features -- -D warnings` 和 `cargo test --locked --all-features`。构建目录由 Cargo 的 `CARGO_TARGET_DIR` 决定。运行[跨栈测试](../tests/README.md)时使用相同的绝对构建目录。
+
+握手只证明进程能应答，未检测到的设备能力不会展示。

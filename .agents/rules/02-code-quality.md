@@ -26,7 +26,7 @@
 | rules | 规则编号与索引、文档链接、增量类型逃逸、文件和函数规模、公共 UI 反向引用 features | 设计依据是否正确、模块是否内聚、间接循环依赖 |
 | typescript | 严格类型、Server 串行测试、客户端与共享库测试、独立 CLI 构建和测试 | 真实模型与数据库、浏览器交互体验 |
 | mobile-backend | macOS 上的移动后端测试，含 RustDesk 模拟进程 | 真实设备、配对和系统授权 |
-| rust | Windows 上四个 crate 的格式、Clippy 和测试 | 原生窗口、性能和跨进程恢复 |
+| rust | Windows 上五个 crate 的格式、Clippy 和测试，含独立硬件服务 | 原生窗口、性能和跨进程恢复 |
 | quality-gate | 汇总上述检查，任何一组失败、取消或跳过都不通过 | 仓库维护者将此检查设为合并必需项 |
 
 依据 [lin-workflow 工程技能](https://github.com/Linmoqian/lin-workflow/tree/0567213c9d04ca28da5298231f2d67ae4a4b6295/.pi/skills)中的工程流程、文件组织、前端、Rust、代码审查、验证和 GitHub 工作流规范，结合云枫现有模块调整。

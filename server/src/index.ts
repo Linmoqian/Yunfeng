@@ -4,6 +4,7 @@
 // @author: https://github.com/Linmoqian
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { HardwareHost } from "./hardware/host.js";
 import {
   handleAgentCommand,
   handleAgentEvents,
@@ -64,6 +65,7 @@ import { getResearchService } from "./research/service.js";
 
 interface CliArgs {
   port: number;
+  hardwareBin?: string;
 }
 
 function parseArgs(argv: string[]): CliArgs {
@@ -71,6 +73,7 @@ function parseArgs(argv: string[]): CliArgs {
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--port") args.port = Number(argv[++i] ?? 8000);
+    if (a === "--hardware-bin") args.hardwareBin = argv[++i];
   }
   return args;
 }
@@ -150,10 +153,8 @@ const server = createServer(async (req, res) => {
   const route = path.startsWith("/api/") ? path.slice(4) : path;
 
   try {
-    // 健康检查
-    if (method === "GET" && route === "/health") {
-      return sendResult(res, json({ ok: true, service: "yunfeng-server", version: "0.1.0" }));
-    }
+    if (method === "GET" && route === "/hardware/status") return sendResult(res, await hardware.status(req.headers.host, req.headers.origin));
+    if (method === "GET" && route === "/health") return sendResult(res, json({ ok: true, service: "yunfeng-server", version: "0.1.0" }));
 
     // Agent RPC
     if (method === "POST" && route === "/agent/new") {
@@ -348,6 +349,7 @@ const server = createServer(async (req, res) => {
 });
 
 const args = parseArgs(process.argv.slice(2));
+const hardware = new HardwareHost(args.hardwareBin);
 
 // 插件异步初始化完成后才开始监听（插件 init 失败只记录日志，不阻断启动）
 void getPluginRegistry()
@@ -371,6 +373,7 @@ function shutdown(): void {
   closeWorkflows();
   destroyAllSessions();
   server.close();
+  hardware.close();
   void getResearchService().close().then(() => getPluginRegistry().disposeAll()).finally(() => process.exit(0));
 }
 

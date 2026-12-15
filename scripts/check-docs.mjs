@@ -17,7 +17,7 @@ function markdownFiles(directory, readmesOnly = false) {
 
 /** 收集项目规则、当前说明与模块 README，跳过第三方技能和构建目录。 */
 export function collectDocuments(root) {
-  const modules = ['app', 'packages', 'server', 'gateway', 'team-service', 'server-rpc', 'pi-assets'];
+  const modules = ['app', 'packages', 'server', 'gateway', 'team-service', 'hardware-service', 'server-rpc', 'pi-assets'];
   const rules = join(root, '.agents/rules');
   return [...new Set([
     ...markdownFiles(join(root, 'docs')),

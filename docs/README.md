@@ -41,6 +41,7 @@
 - [组件共享](api/2026-10-14-component-sharing.md)、[本地协作](api/2026-10-14-collaboration-action.md)、[终端](api/2026-10-14-terminal-action.md)
 - [组件聚焦](api/2026-10-16-component-focus.md)、[交互反馈](api/2026-10-16-component-interaction.md)、[单轮文件统计](api/2026-10-16-round-changes.md)
 - [团队节点与成员接口](api/2026-10-17-team-node.md)、[程序实例与能力目录](api/2026-12-15-program-discovery.md)、[成员继承 SDK](../team-service/sdk/README.md)
+- [原生硬件服务和本机状态接口](api/2026-12-15-hardware-service.md)
 - [文稿图片](api/2026-10-14-paper-assets.md)、[PDF 导出](api/2026-10-14-paper-pdf.md)
 
 ## 设计（design/）
