@@ -1,11 +1,11 @@
-// MemoryService：分层记忆的业务接口（写入/检索/确认/遗忘）。
-// 写入策略：user_explicit 直接 confirmed；agent_inferred / observed 落 candidate，
-// useCount 达到阈值（3 次）自动转 confirmed。
+/* 记忆管理与检索，使用频率不作为可靠性证据。
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
 
 import { randomUUID } from "node:crypto";
 import type { MemoryStore } from "./store.js";
 import {
-  CONFIRMED_USE_COUNT_THRESHOLD,
   type Memory,
   type MemoryConfidence,
   type MemoryKind,
@@ -19,6 +19,7 @@ export interface AddMemoryOptions {
   scope?: MemoryScope;
   projectKey?: string;
   topics?: string[];
+  subject?: string;
   /** 来源引用（如 sessionId），用于去重与追溯 */
   refId?: string;
   /** 测试/导入用：固定 id */
@@ -53,8 +54,10 @@ export class MemoryService {
       scope: options.scope ?? "global",
       confidence: (source === "user_explicit" ? "confirmed" : "candidate") as MemoryConfidence,
       topics: dedupe(options.topics ?? extractTopics(input.content)),
+      explicitTopics: options.topics !== undefined,
       projectKey: options.projectKey,
       refId: options.refId,
+      subject: options.subject,
       createdAt: now,
       lastUsedAt: now,
       useCount: 0,
@@ -93,6 +96,26 @@ export class MemoryService {
     return memories.slice(0, limit);
   }
 
+  /** 按项目、可信来源、相关性和事项选择模型可用的知识。 */
+  effective(project: string | undefined, prompt: string): Memory[] {
+    const seen = new Set<string>();
+    const input = prompt.toLowerCase();
+    const matching = this.store.findAll().filter(m =>
+      m.confidence === "confirmed" && (m.source === "user_explicit" || m.confirmedAt)
+      && (m.scope === "global" || (project && m.scope === "project" && m.projectKey === project))
+      && (m.kind === "preference" || m.topics.some(t => input.includes(t.toLowerCase())))
+    );
+    matching.sort((a,b) => Number(b.scope === "project") - Number(a.scope === "project")
+      || (b.correctedAt ?? b.createdAt).localeCompare(a.correctedAt ?? a.createdAt));
+    return matching.filter(m => {
+      if (!m.subject) return true;
+      const key = m.kind + ":" + m.subject;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0,8);
+  }
+
   /** 列出记忆（管理界面用），按更新时间倒序。 */
   list(options: ListOptions = {}): Memory[] {
     let memories = this.store.findAll();
@@ -112,13 +135,32 @@ export class MemoryService {
     return memories;
   }
 
+  /** 有明确反馈时按身份纠正，保留最初来源与证据引用。 */
+  correct(id: string, content: string): Memory | undefined {
+    return this.store.update(id, m => {
+      m.originalSource ??= m.source;
+      m.source = "user_explicit";
+      m.confidence = "confirmed";
+      m.content = content;
+      m.correctedAt = new Date().toISOString();
+      if (!m.explicitTopics) m.topics = extractTopics(content);
+    });
+  }
+
+  /** 反馈只附加到已有的项目经历，不提升置信度或覆盖执行结果。 */
+  feedback(projectKey: string, refId: string, message: string) {
+    const record = this.store.findAll().find(m=>m.kind==="episode" && m.scope==="project" && m.projectKey===projectKey && m.refId===refId);
+    return record && this.store.update(record.id, m=>{m.feedback=message;});
+  }
+
   /** 显式确认记忆（candidate → confirmed）。 */
   confirm(id: string): Memory | undefined {
     const memory = this.store.get(id);
     if (!memory) return undefined;
-    if (memory.confidence === "confirmed") return memory;
+    if (memory.confidence === "confirmed" && (memory.source === "user_explicit" || memory.confirmedAt)) return memory;
     return this.store.update(id, (m) => {
       m.confidence = "confirmed";
+      m.confirmedAt = new Date().toISOString();
     });
   }
 
@@ -127,15 +169,12 @@ export class MemoryService {
     return this.store.delete(id);
   }
 
-  /** 标记一次使用：useCount 递增，达到阈值自动转 confirmed。返回更新后的记忆。 */
+  /** 记录使用频率和主题，保留原有确认状态。 */
   touch(id: string, extraTopics: string[] = []): Memory | undefined {
     const memory = this.store.get(id);
     if (!memory) return undefined;
     return this.store.update(id, (m) => {
       m.useCount += 1;
-      if (m.confidence === "candidate" && m.useCount >= CONFIRMED_USE_COUNT_THRESHOLD) {
-        m.confidence = "confirmed";
-      }
       if (extraTopics.length > 0) {
         m.topics = dedupe([...m.topics, ...extraTopics]);
       }

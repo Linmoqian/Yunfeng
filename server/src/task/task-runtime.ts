@@ -1,6 +1,6 @@
 // TaskRuntime：把 pi 运行时会话适配到任务领域。
 // 负责状态机、命令执行、事件映射与审批。不直接依赖前端实现。
-// Created on 2026-10-16
+// Created on 2026-12-15
 // @author: https://github.com/Linmoqian
 
 import { beginRound, measureRound, roundSummary } from "./round-changes.js";
@@ -107,6 +107,9 @@ export class TaskRuntime {
         const round = this.store.readRoundChanges(task.id);
         if (round && !round.completedAt) this.store.writeRoundChanges(task.id, { ...round, completedAt: new Date().toISOString(), interrupted: true, baseline: {}, head: "" });
       } catch (error) { console.error("[yf] 本轮变更记录恢复失败", (error as Error).message); }
+      if (task.workflow && task.status==="running") {
+        this.store.update(task.id,s=>{s.status="waiting_input";s.workflow!.paused=true;s.currentAction="流程中断，等待手动恢复";});
+      }
       if (task.pendingApprovalIds.length > 0 || this.store.listInterventions(task.id).some((item) => item.status === "pending")) {
         this.invalidateInterventionsForTask(task.id);
       }
@@ -543,6 +546,7 @@ export class TaskRuntime {
     kind: TaskIntervention["kind"];
     title: string;
     message: string;
+    pushDigest?: string;
     safeLabel?: string;
     impact?: string;
     options?: string[];
@@ -559,6 +563,7 @@ export class TaskRuntime {
       message: input.message,
       ...(input.options && input.options.length ? { options: input.options } : {}),
       ...(input.defaultValue !== undefined ? { defaultValue: input.defaultValue } : {}),
+      ...(input.pushDigest ? { pushDigest: input.pushDigest } : {}),
       ...(input.safeLabel ? { safeLabel: input.safeLabel } : {}),
       ...(input.impact ? { impact: input.impact } : {}),
       status: "pending",
@@ -621,7 +626,7 @@ export class TaskRuntime {
   /** 提交审批结果。返回是否被解析（false 表示请求不存在或已失效）。 */
   resolveIntervention(taskId: string, requestId: string, value: string | boolean | null): { ok: boolean; reason?: string } {
     const storeItem = this.store.listInterventions(taskId).find((item) => item.id === requestId);
-    if (!storeItem || storeItem.status === "resolved") return { ok: false, reason: storeItem ? "already_resolved" : "not_found" };
+    if (!storeItem || storeItem.status !== "pending") return { ok: false, reason: storeItem ? "already_resolved" : "not_found" };
 
     const updated: TaskIntervention = {
       ...storeItem,

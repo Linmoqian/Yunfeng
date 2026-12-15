@@ -14,11 +14,11 @@ Yunfeng 遵循「内核只提供稳定原语，不内置具体工作流」的哲
 |---|---|---|---|
 | `init` / `dispose` | 工厂函数 / `session_shutdown` | — | 加载存储、退出清理 |
 | `session_start` | `session_start` | — | 会话开始，重建状态 |
-| `before_agent_start` | `before_agent_start` | 返回 `{message, systemPrompt}` 注入 | 检索记忆注入上下文 |
+| `before_agent_start` | `before_agent_start` | 返回 `{message, systemPrompt}` 注入 | 个人知识由 Pi 的 context_with_system 在每次推理前选择 |
 | `context` | `context` | 返回 `{messages}` 替换 | 修改发给模型的消息（暂缓桥接） |
 | `tool_call` | `tool_call` | 返回 `{block:true}` 拦截；`event.input` 就地可变 | 拦截越权写记忆（暂缓桥接） |
 | `tool_result` | `tool_result` | 返回补丁 `{content?, details?, isError?}` | 记录工具结果（暂缓桥接） |
-| `agent_end` / `agent_settled` | `agent_end` / `agent_settled` | — | 沉淀候选记忆 |
+| `agent_end` / `agent_settled` | `agent_end` / `agent_settled` | — | 不直接写记忆 |
 | `session_before_compact` | `session_before_compact` | 返回 `{cancel}` 或 `{compaction}` | 自定义压缩保留工作状态（暂缓桥接） |
 | `session_shutdown` | `session_shutdown` | — | 清理会话级资源 |
 
@@ -79,14 +79,16 @@ interface YunfengPlugin {
 | `procedure` | `steps: string[]` | 「希望怎么做」的流程 |
 | `episode` | `lesson: string` | 任务经验教训 |
 
-### 4.2 写入策略（候选 + 自动确认）
+### 4.2 写入与确认
 
 - `source: "user_explicit"` → 直接 `confirmed`
-- `source: "agent_inferred"` / `"observed"` → 落 `candidate`，`useCount ≥ 3` 自动转 `confirmed`
+- 推断和观察先进入候选区。使用次数只代表频率，不能代替用户确认。
 - 用户显式确认（`PATCH /memory/:id`）立即转 `confirmed`
-- 同 sessionId 的 `agent_end` 只沉淀一次 episode 候选（去重），lesson 为占位文案，待 LLM 摘要能力接入后替换
+- 回答结束不写入经历。科研反思和选篇验收按作业或任务标识关联候选记录，反馈与执行证据分开保留。
 
 ### 4.3 检索
+
+开发推理和科研观察调用 `effective`，只选择当前项目与全局的已确认知识。项目不明确时仅选全局。管理查询和通用 `retrieve` 不作为模型上下文。详见[个人智能体接口](../api/2026-12-15-personal-agent.md)。
 
 `retrieve({ topics, projectKey, limit })` 排序：`confirmed` 优先 → `project` 匹配优先 → `lastUsedAt` 新者优先 → `useCount` 加权。第一版不引入向量检索（个人规模关键词足够）。
 
@@ -100,7 +102,7 @@ interface YunfengPlugin {
 |---|---|---|
 | GET | `/memory` | 列表 + `?q=` / `?kind=` / `?confidence=` 过滤 |
 | POST | `/memory` | 显式写入（`user_explicit`） |
-| PATCH | `/memory/:id` | 确认记忆 |
+| PATCH | `/memory/:id` | 确认或按标识纠正记忆 |
 | DELETE | `/memory/:id` | 遗忘记忆 |
 
 ## 5. 第一版接入点
@@ -114,7 +116,7 @@ interface YunfengPlugin {
 ## 6. 测试与验证
 
 - `server/test/plugin.test.ts`：注册表 init/dispose、分发顺序、单插件抛错不阻断
-- `server/test/memory.test.ts`：持久化/重载、检索排序、候选自动确认阈值、confirm/forget
+- `server/test/memory.test.ts`：持久化/重载、检索排序、候选不自动晋升、confirm/forget
 - 验证命令：`cd server && pnpm exec tsc --noEmit && pnpm test`
 
 ## 7. 明确不做（后续版本）

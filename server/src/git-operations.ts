@@ -1,5 +1,8 @@
-// Git 操作（受策略保护）：任务基线对比、安全提交、推送审批。
-// 阶段 4：不实现逐行暂存、变基、冲突解决和完整分支管理。
+/* 任务 Git 操作与推送审批目标校验。
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
+import { createHash } from "node:crypto";
 
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
@@ -206,6 +209,18 @@ export async function checkPush(cwd: string): Promise<PushDecision> {
   const remote = (await git(repoRoot, ["config", `branch.${branch}.remote`]).catch(() => ""));
   if (!remote.trim()) return { allowed: false, reason: "no_upstream", branch };
   return { allowed: true, reason: "ok", branch, remote: remote.trim() };
+}
+
+/** 对推送目标和提交做摘要，避免将可能含凭据的地址写入审批事件。 */
+export async function pushIdentity(cwd: string) {
+  const {allowed,remote,branch} = await checkPush(cwd);
+  if (!allowed || !remote || !branch || remote.startsWith("-")) return;
+  try {
+    const targets = await git(cwd, ["remote","get-url","--push","--all",remote]);
+    const head = (await git(cwd, ["rev-parse","HEAD"])).trim();
+    const digest = createHash("sha256").update(JSON.stringify([remote,branch,targets,head])).digest("hex");
+    return {remote,branch,head,digest};
+  } catch { return; }
 }
 
 /** 推送前的实际执行（仅在审批通过后由调用方触发）。 */

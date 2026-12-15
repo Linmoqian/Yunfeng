@@ -34,6 +34,7 @@
 ## 接口契约（api/）
 
 - [backend-api.md](./api/backend-api.md)：yunfeng-server 任务 / 会话 / 审批 API
+- [个人智能体记忆、授权与工作流](api/2026-12-15-personal-agent.md)说明跨会话偏好、任务审批、恢复与触发配置。
 - [科研自主任务](api/2026-10-15-research-runtime.md)：本地四阶段闭环、事件等待、授权、记忆与恢复。
 - [科研执行边界](api/2026-10-18-research-execution.md)、[核心工具](api/2026-10-18-research-tools.md)、[文献检索](api/2026-10-19-research-literature.md)：TS 编排与 Rust 执行、权重仲裁、来源保留及双源比较约束。
 - [gateway.md](./api/gateway.md)：yunfeng-gateway 代理路径、认证与事件流
@@ -67,6 +68,7 @@
 - [本地协作迁移](development/2026-10-14-collaboration-migration.md)
 - [论文写作接入](development/2026-10-14-paper-writing.md)
 - [原生交互审计](development/interaction-audit-2026-10-14.md)
+- [个人智能体分阶段验收](development/2026-12-15-personal-agent-validation.md)区分真实模型答复、程序回归和未验证范围。
 - [科研真实模型与暂停恢复](development/2026-10-18-research-live-acceptance.md)、[四工具闭环](development/2026-10-18-research-core-tools-live.md)、[文献检索闭环](development/2026-10-19-research-literature-live.md)
 
 ## 文档维护

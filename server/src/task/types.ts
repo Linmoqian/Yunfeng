@@ -1,6 +1,6 @@
 // 任务领域协议：显示任务模型、命令、事件与 API 类型。
 // TaskStore 是前端 Agent 工作台和科研检查点的状态来源。
-// Created on 2026-10-15
+// Created on 2026-12-15
 // @author: https://github.com/Linmoqian
 
 export type TaskStatus =
@@ -32,6 +32,11 @@ export interface TaskState {
   id: string;
   sessionId: string;
   cwd: string;
+  /** 仅显式选择的项目参与记忆检索，旧任务默认只读全局。 */
+  projectKey?: string;
+  allowedTools?: string[];
+  workflow?: import("./personal-workflow.js").PersonalWorkflow;
+  memoryUse?: Array<{ id: string; scope: "project" | "global"; source: string }>;
   title: string;
   source: TaskSource;
   mode?: "development" | "research";
@@ -52,6 +57,11 @@ export interface TaskState {
   archivedAt?: string;
   lastEventSeq: number;
 }
+
+/** 由任务 HTTP 层直接处理，不转发至 Pi 会话。 */
+export type PersonalTaskCommand =
+  | { type: "startWorkflow" | "pauseWorkflow" | "resumeWorkflow" | "disableWorkflow" }
+  | { type: "feedback"; message: string };
 
 export type TaskCommand =
   | { type: "prompt"; message: string; images?: unknown[]; references?: unknown[] }
@@ -139,6 +149,8 @@ export interface TaskIntervention {
   options?: string[];
   /** input 的预填值。 */
   defaultValue?: string;
+  /** 推送对象摘要，执行前重新核对。 */
+  pushDigest?: string;
   /** confirm 的安全标签（如“git push”）。 */
   safeLabel?: string;
   /** 影响范围说明。 */

@@ -1,10 +1,12 @@
 // 任务领域 API 路由：/api/tasks/... 系列。
 // 保留 /api/agent 与 /api/sessions 供兼容使用，本模块为 Agent 工作台的真实状态来源。
-// Created on 2026-10-16
+// Created on 2026-12-15
 // @author: https://github.com/Linmoqian
 
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
+import { createWorkflow, approveWorkflow, resumeWorkflow, disableWorkflow, pauseWorkflow } from "./personal-workflow.js";
+import { getMemoryContext, memoryPlugin } from "../plugins/memory/index.js";
 import { getTaskContext } from "./task-context.js";
 import {
   apiError,
@@ -20,6 +22,7 @@ import {
   commitTaskFiles,
   getTaskChanges,
   pushRemote,
+  pushIdentity,
   validateCommit,
 } from "../git-operations.js";
 import { getGitFileDiff } from "../git-changes.js";
@@ -143,15 +146,32 @@ export async function handleTaskCreate(body: Record<string, unknown>): Promise<R
   }
 
   try {
+    if (body.workflow !== undefined) {
+      if (body.mode === "research" || typeof body.cwd !== "string" || !body.cwd.trim()) return json({error:apiError("bad_request","工作流需要显式项目")},400);
+      try {
+        const task = await createWorkflow(cwd,body.workflow);
+        return json({task,sessionId:task.sessionId});
+      } catch { return json({error:apiError("bad_request","工作流定义或项目无效")},400); }
+    }
     if (body.mode === "research") {
       const state = await getResearchService().create(cwd, message, model, body);
       return json({ task: serializeTask(state), sessionId: state.sessionId });
+    }
+    const tools = body.allowedTools;
+    if (tools !== undefined && (!Array.isArray(tools) || tools.length > 64 ||
+      tools.some(name => typeof name !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(name)))) {
+      return jsonApi(json({ error: apiError("bad_request","任务工具范围无效",{status:400}) }),null);
     }
     const tempKey = `__task_new__${randomUUID()}`;
     const { session, realSessionId } = await startRpcSession(tempKey, "", cwd, {
       ...(provider && modelId ? { initialModel: { provider, modelId } } : {}),
     });
     const state = store.create({ sessionId: realSessionId, cwd, title: message.trim().slice(0, 60) || "新建对话", source: "task" });
+    store.update(state.id, s => {
+      if (typeof body.cwd === "string" && body.cwd.trim()) s.projectKey = realpathSync.native(cwd);
+      if (Array.isArray(tools)) s.allowedTools = [...tools];
+    });
+    if (state.allowedTools) session.inner.setActiveToolsByName(state.allowedTools);
     runtime.importSession(session);
     await hub.emit(state.id, "task_updated", { status: state.status, created: true });
     // 异步记录 Git 基线（不阻断首轮启动）
@@ -208,6 +228,14 @@ export async function handleTaskConversation(id: string, query: URLSearchParams)
   const state = store.get(id);
   if (!state) return jsonApi(json({ error: apiError("task_not_found", "任务不存在", { status: 404 }) }), null);
 
+  if (state.workflow) {
+    const { steps, results } = state.workflow;
+    const notices = new Set(steps.filter(step => step.action === "notify").map(step => step.id));
+    const messages = results.filter(result => notices.has(result.step)).map(result => ({
+      id: id + "-" + result.step, role: "assistant", content: result.excerpt,
+    }));
+    return json({ context: { messages, entryIds: messages.map(message => message.id) } });
+  }
   if (state.mode === "research") return json(getResearchService().conversation(id));
 
   try {
@@ -226,6 +254,26 @@ export async function handleTaskCommands(id: string, body: Record<string, unknow
   const state = store.get(id);
   if (!state) return jsonApi(json({ error: apiError("task_not_found", "任务不存在", { status: 404 }) }), null);
 
+  if (body.type==="feedback") {
+    const refId = state.mode==="research" ? state.autonomy?.lastResult?.job_id : state.id;
+    if (!memoryPlugin.enabled || !state.projectKey || !refId || typeof body.message!=="string" ||
+        !body.message.trim() || body.message.length>2000) return json({error:apiError("invalid_feedback","缺少项目回执或有效反馈")},400);
+    const saved=getMemoryContext().service.feedback(state.projectKey,refId,body.message.trim());
+    return saved ? json({ok:true}) : json({error:apiError("missing_receipt","没有对应的任务经历")},404);
+  }
+  if (state.workflow) {
+    if(body.type==="pauseWorkflow" && pauseWorkflow(state)) return json({ok:true});
+    if(body.type==="disableWorkflow" && disableWorkflow(state)) return json({ok:true});
+    if ((body.type === "resumeWorkflow" || body.type==="startWorkflow") && await resumeWorkflow(state,body.type==="startWorkflow")) return json({ok:true});
+    return json({error:apiError("workflow_conflict","操作不适用于当前工作流")},409);
+  }
+  if (state.allowedTools && body.type === "fork") {
+    return json({ error: apiError("tool_forbidden", "受限任务不可派生未授权会话") }, 403);
+  }
+  if (body.type === "setTools" && state.allowedTools && Array.isArray(body.toolNames)
+    && body.toolNames.some(name=>!state.allowedTools!.includes(name))) {
+    return jsonApi(json({ error: apiError("tool_forbidden","工具超出任务授权",{status:403}) }),null);
+  }
   const command = body as TaskCommand;
   if (!isTaskCommand(command)) {
     return jsonApi(json({ error: apiError("bad_request", "未知或非法的领域命令", { status: 400 }) }), null);
@@ -299,9 +347,18 @@ export async function handleTaskInterventionResolve(id: string, requestId: strin
     return jsonApi(json({ error: apiError("bad_request", "decision 必须是 approve 或 reject", { status: 400 }) }), null);
   }
   const value = decision === "approve" ? true : false;
+  if(state.workflow) {
+    const ok=await approveWorkflow(state,requestId,value,body.value);
+    return ok?json({ok}):json({error:apiError("invalid_approval","审批已失效或选择无效")},409);
+  }
   if (state.mode === "research") {
     const ok = await getResearchService().resolve(id, requestId, value);
     return ok ? json({ ok: true }) : jsonApi(json({ error: apiError("intervention_not_found", "科研授权已失效", { status: 404 }) }), null);
+  }
+  const pending = runtime.listInterventions(id).find(item=>item.id===requestId);
+  if(value && pending?.pushDigest && (await pushIdentity(state.cwd))?.digest!==pending.pushDigest) {
+    runtime.resolveIntervention(id,requestId,false);
+    return json({error:apiError("approval_changed","推送目标或提交已改变，请重新申请")},409);
   }
   // 也可携带 select/input 的选择值
   const choice = typeof body.value === "string" ? body.value : undefined;
@@ -355,6 +412,7 @@ export async function handleTaskGitCommit(id: string, body: Record<string, unkno
   const { store, hub } = getTaskContext();
   const state = store.get(id);
   if (!state) return jsonApi(json({ error: apiError("task_not_found", "任务不存在", { status: 404 }) }), null);
+  if (state.workflow) return json({ error: apiError("workflow_forbidden", "工作流不允许修改 Git 仓库") }, 403);
   const message = typeof body.message === "string" ? body.message : "";
   const decision = await validateCommit({ cwd: state.cwd, baseline: state.gitBaseline ?? [], message });
   if (!decision.allowed) {
@@ -379,6 +437,7 @@ export async function handleTaskGitPush(id: string): Promise<RouteResult> {
   const { store, runtime } = getTaskContext();
   const state = store.get(id);
   if (!state) return jsonApi(json({ error: apiError("task_not_found", "任务不存在", { status: 404 }) }), null);
+  if (state.workflow) return json({ error: apiError("workflow_forbidden", "工作流不允许修改 Git 仓库") }, 403);
   const pushCheck = await checkPush(state.cwd);
   if (!pushCheck.allowed) {
     const reasons: Record<string, string> = {
@@ -389,14 +448,19 @@ export async function handleTaskGitPush(id: string): Promise<RouteResult> {
     return jsonApi(json({ error: apiError("push_rejected", reasons[pushCheck.reason ?? ""] ?? "推送前检查失败", { status: 409 }) }), null);
   }
   // 推送始终生成审批卡：通过后执行 pushRemote
-  const { remote, branch } = pushCheck;
+  const identity=await pushIdentity(state.cwd);
+  if(!identity) return json({error:apiError("push_rejected","无法核实推送目标")},409);
+  const {remote,branch,head,digest}=identity;
   const intervention = await runtime.createIntervention(id, {
     kind: "confirm",
     title: "推送代码",
-    message: `推送到 ${remote} 的 ${branch} 分支？`,
+    pushDigest:digest,
+    message: `将 ${head.slice(0,12)} 推送到 ${remote} 的 ${branch} 分支？`,
     safeLabel: "git push",
     impact: `推送到远程 ${remote}（${branch}）`,
-    action: async () => pushRemote(state.cwd, remote, branch),
+    action: async () => (await pushIdentity(state.cwd))?.digest===digest
+      ? pushRemote(state.cwd, remote, branch)
+      : {ok:false,message:"推送授权已失效"},
   });
   return json({ ok: true, approvalRequestId: intervention.id, push: { branch, remote } });
 }

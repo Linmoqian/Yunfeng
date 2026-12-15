@@ -1,6 +1,6 @@
 // RPC 会话管理：AgentSessionWrapper + 会话注册表。
 // 移植自 pi-web lib/rpc-manager.ts（精简扩展 UI 为最小实现）。
-// Created on 2026-10-15
+// Created on 2026-12-15
 // @author: https://github.com/Linmoqian
 
 import { randomUUID } from "node:crypto";
@@ -22,6 +22,7 @@ import { resolveVisibleModels, selectInitialModelScope } from "./model-scope.js"
 import { getProjectTrustStatus, projectTrustReloadOptions } from "./project-trust.js";
 import { persistExplicitStartupPreferences } from "./startup-preferences.js";
 import { getInterventionHandlerOrReject } from "./task/intervention-bridge.js";
+import { personalExtension } from "./agent/personal-extension.js";
 import { getPluginRegistry } from "./plugin/instance.js";
 
 import { nativeTerminalTools } from "./agent/terminal-tool.js";
@@ -753,6 +754,7 @@ export async function startRpcSession(
     const services = await createAgentSessionServices({
       cwd,
       agentDir,
+      resourceLoaderOptions: { extensionFactories: [{ name: "yunfeng-personal", factory: personalExtension }] },
       ...(trustReloadOptions ? { resourceLoaderReloadOptions: trustReloadOptions } : {}),
     });
     const scope = await resolveVisibleModels(

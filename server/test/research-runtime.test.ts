@@ -1,5 +1,5 @@
 /* 自主闭环的核心验收：真实作业、事件等待、权限、中断恢复和取消。
- * Created on 2026-10-19
+ * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
 import assert from "node:assert/strict";
@@ -456,4 +456,21 @@ test("科研澄清与模型失败作为可见答复保存，等待时不重复�
       assert.ok(restored.readEvents(task.id, 0).some((event) => event.type === "message_completed" && JSON.stringify(event.data).includes("需要处理：")));
     } finally { await ctx.close(); }
   }
+});
+
+test("科研决策只采用当前项目已确认偏好，公开任务能说明来源", {timeout:15000}, async ()=>{
+  const fx = await fixture(async()=>{ throw Error("未授权执行"); }, condition, async (_phase,data)=>{
+    const items = (data as {state:{memory:{content:string}[]}}).state.memory;
+    return {decision:"wait",candidates:[],reason:items.map(item=>item.content).join(" / ") || "未采用偏好",observe_paths:["README.md"]};
+  });
+  try {
+    const record = fx.memory.add({kind:"preference",content:"按日期分组"}, {source:"user_explicit",scope:"project",projectKey:fx.cwd});
+    fx.memory.add({kind:"preference",content:"待确认的分类方式"});
+    const wait=fx.phase("WAITING",1);
+    await fx.service.create(fx.cwd,"分组",undefined,{cwd:fx.cwd});
+    const task=await wait;
+    assert.match(task.currentAction,/按日期分组/);
+    assert.doesNotMatch(task.currentAction,/待确认/);
+    assert.deepEqual(task.memoryUse?.map(item=>item.id),[record.id]);
+  } finally {await fx.close();}
 });

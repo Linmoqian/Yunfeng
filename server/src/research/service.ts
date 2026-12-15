@@ -1,5 +1,5 @@
 /* 科研任务编排：复用 TaskStore、审批和 SSE，管理停止、恢复与文件事件。
- * Created on 2026-10-19
+ * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
 import { summarizeMissing } from "./decision/presentation.js";
@@ -139,6 +139,7 @@ export class ResearchService {
     if (this.closed) throw new Error("科研服务已停止");
     const task = this.context.store.create({ cwd: root, sessionId: `research-${randomUUID()}`, title: goal.slice(0, 60), source: "task" });
     this.context.store.update(task.id, (s) => {
+      if (typeof options.cwd === "string" && options.cwd.trim()) s.projectKey = root;
       s.mode = "research"; s.model = model; s.activeToolNames = ["observe", "plan", "execute", "reflect"];
       s.autonomy = { schemaVersion: 1, goal, phase: "OBSERVING", cycle: 0, maxCycles: Number(maxCycles), reason: "开始观察项目", ...(skills.length ? { skills } : {}), permissions: { commands: parsedCommands, writeRoots }, decision: createDecision(goal, decisionBudget), ...(strategyModel ? { decisionModel: strategyModel } : {}) };
     });
@@ -191,7 +192,14 @@ export class ResearchService {
         const previousResult = this.context.store.get(id)!.autonomy!.result;
         const previousJob = this.context.store.get(id)!.autonomy!.jobId;
         this.context.store.update(id, (s) => {
+          const previous = s.autonomy!.observation;
           change(s.autonomy!);
+          if (s.autonomy!.observation && previous !== s.autonomy!.observation) {
+            s.memoryUse = s.autonomy!.observation.memory.map(item => {
+              const {id,scope,source} = item as import("../plugins/memory/types.js").Memory;
+              return {id,scope,source};
+            });
+          }
           const phase = s.autonomy!.phase;
           s.status = phase === "COMPLETED" ? "completed" : phase === "FAILED" ? "failed" : phase === "WAITING" || phase === "PAUSED" ? (s.autonomy!.approvalId ? "waiting_approval" : "waiting_input") : "running";
           s.phase = phase === "COMPLETED" ? "done" : phase === "REFLECTING" ? "verifying" : phase === "PLANNING" ? "planning" : "implementing";

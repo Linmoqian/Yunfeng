@@ -2,7 +2,7 @@
 // 保存到 ~/.lin/memory/memories.jsonl（追加写）；
 // 变更（更新/删除）时整文件重写为临时文件 + renameSync 原子替换。
 // 与 task-store 同一模式，不引入新依赖。
-// Created on 2026-10-15
+// Created on 2026-12-15
 // @author: https://github.com/Linmoqian
 
 import { randomUUID } from "node:crypto";
@@ -78,13 +78,13 @@ export class MemoryStore {
   }
 
   /** 原子重写整个记忆文件。 */
-  private persistAll(): void {
+  private persistAll(next: Map<string, Memory>): void {
     const file = memoriesPath(this.dataDir);
     const dir = path.dirname(file);
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
     const temp = `${file}.${process.pid}.${randomUUID()}.tmp`;
     try {
-      const lines = [...this.memories.values()]
+      const lines = [...next.values()]
         .map((memory) => JSON.stringify(memory))
         .join("\n");
       writeFileSync(temp, lines ? `${lines}\n` : "", "utf8");
@@ -115,20 +115,23 @@ export class MemoryStore {
     return this.memories.get(id);
   }
 
-  /** 就地变更记忆并原子持久化（确认、遗忘、touch 共用）。 */
+  /** 文件替换成功后才发布新版本，写盘失败时保持原有检索结果。 */
   update(id: string, mutate: (memory: Memory) => void): Memory | undefined {
     const memory = this.memories.get(id);
     if (!memory) return undefined;
-    mutate(memory);
-    memory.lastUsedAt = this.now();
-    this.persistAll();
-    return memory;
+    const updated = structuredClone(memory);
+    mutate(updated);
+    updated.lastUsedAt = this.now();
+    this.persistAll(new Map(this.memories).set(id, updated));
+    this.memories.set(id, updated);
+    return updated;
   }
 
   delete(id: string): boolean {
-    const existed = this.memories.delete(id);
-    if (existed) this.persistAll();
-    return existed;
+    const next = new Map(this.memories);
+    if (!next.delete(id)) return false;
+    this.persistAll(next);
+    return this.memories.delete(id);
   }
 
   findAll(): Memory[] {

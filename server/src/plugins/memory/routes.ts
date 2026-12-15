@@ -1,10 +1,9 @@
-// 记忆插件 HTTP 路由：/memory 系列。
-// 复用 routes.ts 的 RouteResult/json/jsonError 契约（通用错误风格）。
-
-// 记忆插件 HTTP 路由：/memory 系列。
-// 通用错误风格（与 routes.ts 的 json/jsonError 契约一致）；
-// 为避免插件与 server 路由层循环依赖，此处内联 json/jsonError 的最小实现。
-
+/* 记忆管理 HTTP 契约，确认与纠正保留原记录身份。
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
+import { realpathSync } from "node:fs";
+import { isAbsolute } from "node:path";
 import type { RouteContext, RouteResult } from "../../plugin/types.js";
 import type { MemoryService } from "./service.js";
 import { isMemoryKind, type MemoryKind, type NewMemory } from "./types.js";
@@ -26,6 +25,8 @@ export function memoryRoutes(service: MemoryService) {
   return {
     /** GET /memory 列出记忆；支持 q/kind/confidence/project 过滤。 */
     list(ctx: RouteContext): RouteResult {
+      const prompt = ctx.query.get("forPrompt");
+      if (prompt !== null) return json({ memories: service.effective(ctx.query.get("project")?.trim(), prompt) });
       const memories = service.list({
         q: ctx.query.get("q")?.trim() || undefined,
         kind: parseKind(ctx.query.get("kind")),
@@ -46,8 +47,17 @@ export function memoryRoutes(service: MemoryService) {
       if (!isMemoryKind(kind) || !content) {
         return jsonError("kind 必须为 preference|project_fact|procedure|episode 且 content 不能为空", 400);
       }
-      const scope = ctx.body.scope === "project" ? "project" : "global";
-      const projectKey = ctx.body.projectKey;
+      const scope = ctx.body.scope === undefined ? "global" : ctx.body.scope;
+      if (scope !== "project" && scope !== "global") return jsonError("未知记忆范围", 400);
+      let projectKey: string | undefined;
+      if (scope === "project") {
+        if (typeof ctx.body.projectKey !== "string" || !ctx.body.projectKey.trim()) return jsonError("项目标识必填", 400);
+        projectKey = ctx.body.projectKey.trim();
+        if (isAbsolute(projectKey)) {
+          try { projectKey = realpathSync.native(projectKey); }
+          catch { return jsonError("项目不可访问", 400); }
+        }
+      }
       const topics = Array.isArray(ctx.body.topics)
         ? (ctx.body.topics as unknown[]).filter((t): t is string => typeof t === "string")
         : undefined;
@@ -68,9 +78,10 @@ export function memoryRoutes(service: MemoryService) {
       }
 
       const memory = service.add(input, {
-        source: "user_explicit",
+        source: ctx.body.candidate === true ? "agent_inferred" : "user_explicit",
         scope,
-        projectKey: typeof projectKey === "string" && projectKey ? projectKey : undefined,
+        subject: typeof ctx.body.subject === "string" ? ctx.body.subject.trim() : undefined,
+        projectKey,
         topics,
       });
       return json({ memory }, 201);
@@ -80,7 +91,9 @@ export function memoryRoutes(service: MemoryService) {
     confirm(ctx: RouteContext): RouteResult {
       const id = idFromPath(ctx.path);
       if (!id) return jsonError("无效的记忆 id", 400);
-      const memory = service.confirm(id);
+      const content = ctx.body.content;
+      if (content !== undefined && (typeof content !== "string" || !content.trim())) return jsonError("纠正内容不能为空", 400);
+      const memory = typeof content === "string" ? service.correct(id, content.trim()) : service.confirm(id);
       if (!memory) return jsonError("记忆不存在", 404);
       return json({ memory });
     },

@@ -1,5 +1,7 @@
-// 记忆插件单元测试：持久化/重载、候选自动确认、检索排序、确认/遗忘。
-// 使用临时数据目录，不接触真实 ~/.lin。
+/* 记忆管理、公开检索与持久化回归，使用隔离目录。
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
 
 import { mkdtempSync, rmSync, appendFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,7 +42,7 @@ test("user_explicit 直接 confirmed，agent_inferred 落 candidate", () => {
   }
 });
 
-test("候选记忆 touch 达阈值自动转 confirmed", () => {
+test("重复使用推断不能代替明确确认", () => {
   const ctx = tempService();
   try {
     const memory = ctx.service.add(
@@ -51,10 +53,7 @@ test("候选记忆 touch 达阈值自动转 confirmed", () => {
     ctx.service.touch(memory.id);
     assert.equal(ctx.service.get(memory.id)!.confidence, "candidate");
     ctx.service.touch(memory.id);
-    assert.equal(ctx.service.get(memory.id)!.confidence, "confirmed");
-    // 继续 touch 不再回退
-    ctx.service.touch(memory.id);
-    assert.equal(ctx.service.get(memory.id)!.confidence, "confirmed");
+    assert.equal(ctx.service.get(memory.id)!.confidence, "candidate");
   } finally {
     ctx.cleanup();
   }

@@ -1,7 +1,8 @@
 // HTTP 路由处理器：复刻 pi-web 的 API 面（agent/sessions/models/files/git/cwd/auth/home）。
-// Created on 2026-10-15
+// Created on 2026-12-15
 // @author: https://github.com/Linmoqian
 
+import { getTaskContext } from "./task/task-context.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync, unlinkSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -268,6 +269,10 @@ export async function handleAgentNew(body: Record<string, unknown>): Promise<Rou
 
 export async function handleAgentCommand(id: string, body: Record<string, unknown>): Promise<RouteResult> {
   try {
+    const task = getTaskContext().store.findBySession(id);
+    if (task?.allowedTools && ["bash", "fork", "set_tools", "new_session", "switch_session"].includes(String(body.type))) {
+      return jsonError("受限任务禁止从旧会话入口更改工具、会话或直接执行命令", 403);
+    }
     const existing = getRpcSession(id);
     if (existing?.isAlive()) {
       const result = await existing.send(body);

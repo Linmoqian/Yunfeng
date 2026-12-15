@@ -1,5 +1,5 @@
 /* 四阶段核心：真实观察、目标树选点与 Pi 规划、受控作业、候选知识沉淀。
- * Created on 2026-10-19
+ * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
 import type { TaskState } from "../task/types.js";
@@ -53,7 +53,8 @@ export class ProjectCore implements AgentCore {
     private readonly horizon?: (domain: HorizonDomain) => Promise<unknown>, private readonly feedback?: FeedbackSink) {}
   async observe(): Promise<State> {
     const task = this.task();
-    const state = await withToolScope({ signal: this.signal }, () => buildContext(task, this.memory.retrieve({ projectKey: task.cwd, limit: 8 })));
+    const records = this.memory.effective(task.projectKey, task.autonomy!.goal);
+    const state = await withToolScope({ signal: this.signal }, () => buildContext(task, records));
     if (this.graphStatus) state.facts.push({ key: "component.research-graph", value: this.graphStatus(), timestamp: new Date().toISOString(), source: "UI interaction" });
     return state;
   }

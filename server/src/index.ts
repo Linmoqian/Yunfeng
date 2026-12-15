@@ -1,6 +1,6 @@
 // Yunfeng Server 入口：HTTP + SSE 服务（Node 单进程，进程内嵌 pi SDK）。
 // 对外提供任务与兼容会话 API；仅监听 127.0.0.1。
-// Created on 2026-10-15
+// Created on 2026-12-15
 // @author: https://github.com/Linmoqian
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -58,6 +58,7 @@ import { getTaskContext } from "./task/task-context.js";
 import { getPluginRegistry } from "./plugin/instance.js";
 import type { CollectedRoute } from "./plugin/registry.js";
 import type { RouteContext } from "./plugin/types.js";
+import { closeWorkflows, recoverWorkflows } from "./task/personal-workflow.js";
 import { getResearchService } from "./research/service.js";
 
 interface CliArgs {
@@ -344,6 +345,7 @@ const args = parseArgs(process.argv.slice(2));
 // 插件异步初始化完成后才开始监听（插件 init 失败只记录日志，不阻断启动）
 void getPluginRegistry()
   .initAll()
+  .then(recoverWorkflows)
   .finally(() => {
     server.listen(args.port, "127.0.0.1", () => {
       getResearchService().recover();
@@ -359,6 +361,7 @@ function shutdown(): void {
   for (const cleanup of activeSse) {
     try { cleanup(); } catch { /* ignore */ }
   }
+  closeWorkflows();
   destroyAllSessions();
   server.close();
   void getResearchService().close().then(() => getPluginRegistry().disposeAll()).finally(() => process.exit(0));
