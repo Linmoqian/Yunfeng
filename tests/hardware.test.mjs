@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { copyFile, mkdtemp, rm } from "node:fs/promises";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -15,14 +14,10 @@ const binary = resolve(process.env.CARGO_TARGET_DIR ?? fileURLToPath(new URL("..
   "debug", process.platform === "win32" ? "yunfeng-hardware.exe" : "yunfeng-hardware");
 
 async function start(t, executable) {
-  const probe = createServer().listen(0, "127.0.0.1");
-  await once(probe, "listening");
-  const { port } = probe.address();
-  await new Promise(done => probe.close(done));
   const home = await mkdtemp(join(tmpdir(), "yf-hardware-"));
   const env = { ...process.env, HOME: home, USERPROFILE: home, YUNFENG_RUNTIME_HOME: home,
     YUNFENG_DATA_DIR: join(home, "data"), YUNFENG_AGENT_DIR: join(home, "agent") };
-  const args = ["--import", "tsx", "src/index.ts", "--port", String(port)];
+  const args = ["--import", "tsx", "src/index.ts", "--port", "0"];
   if (executable) args.push("--hardware-bin", executable);
   const server = spawn(process.execPath, args, { cwd: new URL("../server/", import.meta.url),
     env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
@@ -33,13 +28,17 @@ async function start(t, executable) {
     await rm(home, { recursive: true, force: true, maxRetries: 5 });
   });
   server.stderr.resume();
-  await new Promise((done, fail) => {
+  const port = await new Promise((done, fail) => {
     const timer = setTimeout(() => fail(new Error("Server 启动超时")), 30_000);
     server.on("exit", () => { clearTimeout(timer); fail(new Error("Server 提前退出")); });
+    let received = "";
     server.stdout.on("data", chunk => {
-      if (chunk.toString().includes("PI_SERVER_READY")) { clearTimeout(timer); done(); }
+      received = (received + chunk.toString()).slice(-4096);
+      const ready = received.match(/PI_SERVER_READY (\d+)\r?\n/);
+      if (ready) { clearTimeout(timer); done(Number(ready[1])); }
     });
   });
+  assert.ok(port > 0 && port <= 65535, "应报告已绑定的真实端口");
   return (options = {}) => fetch(`http://127.0.0.1:${port}/api/hardware/status`,
     { signal: AbortSignal.timeout(8000), ...options });
 }

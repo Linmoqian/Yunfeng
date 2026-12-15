@@ -358,8 +358,10 @@ void getPluginRegistry()
   .finally(() => {
     server.listen(args.port, "127.0.0.1", () => {
       getResearchService().recover();
-      console.log(`[server] listening on http://127.0.0.1:${args.port}`);
-      console.log(`PI_SERVER_READY ${args.port}`);
+      const bound = server.address();
+      if (!bound || typeof bound === "string") throw new Error("Server 未绑定本机 TCP 端口");
+      console.log(`[server] listening on http://127.0.0.1:${bound.port}`);
+      console.log(`PI_SERVER_READY ${bound.port}`);
     });
   });
 

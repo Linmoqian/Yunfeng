@@ -2,25 +2,15 @@
 // Created on 2026-12-15
 // @author: https://github.com/Linmoqian
 import { spawn, type ChildProcessByStdio } from 'node:child_process';
-import { once } from 'node:events';
 import { rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
 import { load, record, StationError, verify } from './installation.js';
 import { inspect, local, running } from './runtime.js';
+import { program } from './program.js';
 
 type Child = ChildProcessByStdio<null, Readable, null>;
-
-async function port() {
-	const probe = createServer().listen(0, '127.0.0.1');
-	await once(probe, 'listening');
-	const address = probe.address();
-	await new Promise<void>(done => probe.close(() => done()));
-	if (!address || typeof address === 'string') throw new StationError('PORT_UNAVAILABLE');
-	return address.port;
-}
 
 function launch(file: string, args: string[], home: string) {
 	const child: Child = spawn(file, args, { cwd: home, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
@@ -50,19 +40,30 @@ export async function start(home: string) {
 	const node = launch(setup.node.path, ['--data-dir', join(home, 'team'), '--name', '云枫硬件站'], home);
 	let server: ReturnType<typeof launch> | undefined;
 	let published = false;
+	let renewal: NodeJS.Timeout | undefined;
 	const stop = () => { node.child.kill(); server?.child.kill(); };
 	process.once('SIGINT', stop);
 	process.once('SIGTERM', stop);
 	try {
 		const identity: unknown = JSON.parse(await node.ready(line => line.startsWith('{')));
 		if (!record(identity) || !local(identity.address) || typeof identity.id !== 'string') throw new StationError('NODE_INVALID');
-		const httpPort = await port();
-		server = launch(process.execPath, [setup.server.path, '--port', String(httpPort), '--hardware-bin', setup.hardware.path], home);
-		await server.ready(line => line === 'PI_SERVER_READY ' + httpPort);
+		server = launch(process.execPath, [setup.server.path, '--port', '0', '--hardware-bin', setup.hardware.path], home);
+		const message = await server.ready(line => /^PI_SERVER_READY \d+$/.test(line));
+		const httpPort = Number(message.slice('PI_SERVER_READY '.length));
+		if (httpPort < 1 || httpPort > 65535) throw new StationError('PORT_UNAVAILABLE');
 		if (!node.child.pid || !server.child.pid) throw new StationError('CHILD_EXIT');
 		const runtime = { node: identity.address, nodeId: identity.id, nodePid: node.child.pid, serverPid: server.child.pid,
 			server: 'http://127.0.0.1:' + httpPort };
 		const status = await inspect(home, runtime);
+		await program(home, runtime, true);
+		let refreshing = false;
+		renewal = setInterval(async () => {
+			if (refreshing) return;
+			refreshing = true;
+			try { await program(home, runtime, true); }
+			catch { console.error(JSON.stringify({ error: 'PROGRAM_REFRESH_FAILED' })); }
+			finally { refreshing = false; }
+		}, 20000);
 		await writeFile(join(home, 'runtime.json'), JSON.stringify(runtime), { mode: 0o600 });
 		published = true;
 		console.log(JSON.stringify(status));
@@ -70,6 +71,7 @@ export async function start(home: string) {
 		if (result !== 0) throw new StationError('CHILD_EXIT');
 		return { running: false };
 	} finally {
+		clearInterval(renewal);
 		process.off('SIGINT', stop);
 		process.off('SIGTERM', stop);
 		if (published) await rm(join(home, 'runtime.json'), { force: true });

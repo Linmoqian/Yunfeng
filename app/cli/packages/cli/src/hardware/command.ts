@@ -5,16 +5,29 @@ import { isAbsolute } from 'node:path';
 import { doctor, install, StationError, uninstall } from './installation.js';
 import { manage, running } from './runtime.js';
 import { start } from './start.js';
+import { program, register, setEnabled } from './program.js';
+import { network } from './network.js';
+import { bind } from './bindings.js';
+
+const optionsByAction: Record<string, string[]> = {
+	install: ['--server', '--node-bin', '--hardware-bin'],
+	register: ['--owner-name', '--name'],
+	bind: ['--resource', '--kind'],
+	pair: ['--address'], confirm: ['--session'], unpair: ['--peer'],
+};
 
 async function execute([action, ...args]: string[]) {
 	if (!action || action === 'help') return {
 		usage: 'yunfeng hardware <install|doctor|start|status|stop|uninstall> --home <absolute-directory>',
 		install: '--server <index.js> --node-bin <yunfeng-team-node> --hardware-bin <yunfeng-hardware>',
+		network: 'network | pair --address <https-endpoint> | pairings | confirm --session <id> (stdin) | unpair --peer <id>',
+		program: 'register --owner-name <owner> --name <program> | enable | disable',
+		bind: '--resource <alias> --kind <board|uart|probe|pcan> (stdin JSON)',
 	};
 	const options = new Map<string,string>();
 	for (let i = 0; i < args.length; i += 2) {
 		const key = args[i], value = args[i + 1];
-		if (!key || !value || options.has(key) || !['--home','--server','--node-bin','--hardware-bin'].includes(key)) {
+		if (!key || !value || options.has(key) || (key !== '--home' && !optionsByAction[action]?.includes(key))) {
 			throw new StationError('INVALID_ARGUMENT');
 		}
 		options.set(key, value);
@@ -28,7 +41,18 @@ async function execute([action, ...args]: string[]) {
 	}
 	if (action === 'doctor') return doctor(home);
 	if (action === 'start') return start(home);
-	if (action === 'status' || action === 'stop') return manage(home, action);
+	if (action === 'stop') return manage(home, action);
+	const runtime = await running(home);
+	if (action === 'status') return runtime ? { ...await manage(home, action), program: await program(home, runtime) } : { running: false };
+	if (!runtime) throw new StationError('NOT_RUNNING');
+	if (['network','pair','pairings','confirm','unpair'].includes(action)) return network(home, runtime, action, options);
+	if (action === 'register') return register(home, runtime, options);
+	if (action === 'bind') {
+		const instance = await program(home, runtime);
+		if (!instance?.available) throw new StationError('PROGRAM_UNAVAILABLE');
+		return bind(home, instance.memberId, options);
+	}
+	if (action === 'enable' || action === 'disable') return setEnabled(home, runtime, action === 'enable');
 	throw new StationError('UNKNOWN_ACTION');
 }
 
@@ -37,7 +61,7 @@ export async function hardware(args: string[]) {
 	try {
 		console.log(JSON.stringify(await execute(args)));
 	} catch (error) {
-		const code = error instanceof StationError ? error.message : 'STATION_FAILED';
+		const code = error instanceof StationError ? error.message : error instanceof SyntaxError ? 'INVALID_JSON' : 'STATION_FAILED';
 		console.error(JSON.stringify({ error: code }));
 		process.exitCode = 1;
 	}

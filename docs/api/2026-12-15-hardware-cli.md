@@ -19,6 +19,29 @@
 | stop | 无 | 通过本地节点控制凭据请求关闭。stopping 表示已受理，待 start 退出后核对 status |
 | uninstall | 无 | 停止后仅移除安装登记，保留团队、数据、审计和原软件，返回 installed 为 false |
 
+### 配对和程序登记
+
+以下命令均要求站点正在运行。先与已有团队配对并等待团队同步，再登记本机程序，避免新建独立团队。配对只建立节点信任。
+
+| 动作 | 参数 | 结果与副作用 |
+| --- | --- | --- |
+| network | 无 | 返回本站测试地址 address、可连接端点 endpoints 与受信电脑 trusted，不显示配对码 |
+| pair | --address 为对端节点 HTTPS 地址 | 发起配对，返回待核对的 pairings，包含会话 id、peerId、短时 code 与到期时间 expires |
+| pairings | 无 | 在接收端查看待确认会话。只在私有终端查看，禁止记录或转发配对码 |
+| confirm | --session 为配对会话编号，另从标准输入读取一行配对码 | 两端现场核对同一会话后分别确认。以两端 network 返回受信电脑为准 |
+| unpair | --peer 为电脑编号 | 撤销本端对该电脑的信任 |
+| register | --owner-name 和 --name 分别为所有者和程序名称，各 1–32 字符 | 无团队时创建本地团队。有本机所有者时核对原成员，首次配置可创建 Human，登记直属 Program。返回 nodeId、ownerId、memberId，重启沿用原编号 |
+| disable、enable | 无 | 停用或启用已登记成员。停用清空能力，重新启用重新握手发布 |
+| bind | --resource 为别名，--kind 为 board、uart、probe 或 pcan。标准输入为一行 JSON | 登记本机待核验条件，不连接设备。返回 id、kind、verified。别名不能覆盖 |
+
+状态中的 program 由节点目录和本机登记共同确定。前台进程每 20 秒核对并续报程序能力，发给团队的能力来自原生握手。登记的资源只在本机显示，verified 为 false 时不对团队声明可用。ownerVerified 仅在节点确认该所有者时为 true。旧节点缺少所有者接口时仍可登记直属成员，ownerVerified 保持 false，不能据此签发委托。
+
+绑定示例中，别名以小写字母开头，后续仅允许小写字母、数字、短横线和下划线，总长最多 64。标准输入只接受 identity 和 location 两个字段，分别是稳定设备标识与物理位置，各 1–256 字符。只保存二者组合的 SHA-256。单独的 COM 号不可作为核验条件。实际使用时从私有输入提供标识，避免把设备信息写入命令历史。
+
+```json
+{"identity":"usb-fixture-a","location":"slot-a"}
+```
+
 ## 示例
 
 在仓库根目录执行。启动后从另一终端使用相同的 home 查询并停止。此例不发起设备操作。
@@ -43,8 +66,12 @@ node $cli hardware stop --home $station
 - ALREADY_INSTALLED、STOP_REQUIRED 或 ALREADY_RUNNING 表示登记或运行状态冲突。核对状态，停止并卸载旧登记后再更新。
 - COMPONENT_CHANGED 或 INVALID_INSTALLATION 表示入口校验失败。核对安装来源，不能通过覆盖摘要绕过检查。
 - INVALID_HANDSHAKE、START_TIMEOUT、CHILD_EXIT 或 STATION_UNAVAILABLE 表示组件未就绪。先自检，核对程序和运行目录。
+- NODE_ 或 SERVER_ 开头的传输错误表示对应本机服务不可达。管理操作不会自动重发。
+- NETWORK_UNAVAILABLE、INVALID_ADDRESS 或 INVALID_CODE 表示节点缺少可信网络、端点或配对码错误。需要带有可信电脑扩展的节点。
+- NODE_CHANGED、MEMBER_CHANGED、OWNER_CHANGED 或 NOT_REGISTERED 表示身份变化或尚未登记。保留原记录，核对宿主和成员。
+- INVALID_BINDING、BINDING_EXISTS 或 BINDING_LIMIT 表示别名、核验条件不正确、重复登记或超过 128 个资源。
 - INVALID_ARGUMENT、ABSOLUTE_HOME_REQUIRED、ABSOLUTE_PATH_REQUIRED 或 UNKNOWN_ACTION 表示参数有误。其他未分类故障使用 STATION_FAILED，错误不回显凭据。
 
 ## 兼容与变更
 
-2026-12-15 增加设备站安装、自检、启停、查询和卸载。旧 CLI 交互入口继续使用。运行记录与控制凭据保存在本机，不能同步到团队或提交到仓库。当前未提供真实设备写入入口。
+2026-12-15 增加设备站生命周期、配对、程序登记和资源绑定命令。旧 CLI 交互入口继续使用。运行记录与控制凭据保存在本机，不能同步到团队或提交到仓库。当前未提供真实设备写入入口。

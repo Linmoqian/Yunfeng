@@ -15,7 +15,7 @@ const cli = resolve("app/cli/packages/cli/dist/index.js");
 const ext = process.platform === "win32" ? ".exe" : "";
 const components = [
   "--server", resolve("server/dist/index.js"),
-  "--node-bin", resolve("team-service/target/debug/yunfeng-team-node" + ext),
+  "--node-bin", process.env.YUNFENG_TEST_TEAM_BIN ?? resolve("team-service/target/debug/yunfeng-team-node" + ext),
   "--hardware-bin", resolve("hardware-service/target/debug/yunfeng-hardware" + ext),
 ];
 
@@ -48,13 +48,19 @@ test("无窗口安装记录组件，独立自检能识别可用组件和未配�
 });
 
 async function launch(device) {
-  const proc = spawn(process.execPath, device.args("start"), { windowsHide: true });
+  const proc = spawn(process.execPath, device.args("start"), { windowsHide: true,
+    env: { ...process.env, YUNFENG_TEAM_TLS_BIND: "127.0.0.1:0" } });
   const exited = once(proc, "close");
+  const errors = [];
+  proc.stderr.on("data", chunk => {
+    const code = chunk.toString().match(/"error":"([A-Z_]+)"/);
+    if (code) errors.push(code[1]);
+  });
   const lines = createInterface({ input: proc.stdout });
   const ready = once(lines, "line", { signal: AbortSignal.timeout(45000) });
   const result = await Promise.race([ready, exited]);
   lines.close();
-  assert.equal(typeof result[0], "string", "设备端应输出就绪状态并保持运行");
+  assert.equal(typeof result[0], "string", "设备端应输出就绪状态并保持运行 " + errors.join(", "));
   assert.equal(JSON.parse(result[0]).running, true);
   return { exit: exited.then(([code]) => code) };
 }
@@ -101,4 +107,110 @@ test("组件登记后被替换，自检指出受影响组件且启动被拒", as
   assert.equal(check.components.hardware.protocol, undefined);
   await assert.rejects(run("start"), /COMPONENT_CHANGED/);
   await assert.rejects(run("install", ...components), /ALREADY_INSTALLED/);
+});
+
+test("登记的程序在设备站重启后保持身份，并在停用时停止发布能力", { timeout: 100000 }, async t => {
+  const device = await station(t);
+  await device.run("install", ...components);
+  let expected;
+  for (let round = 0; round < 2; round++) {
+    const { exit } = await launch(device);
+    try {
+      if (!round) {
+        expected = await device.run("register", "--owner-name", "设备所有者", "--name", "嵌入式工作站");
+        assert.match(expected.memberId, /^[a-f0-9-]{36}$/);
+        assert.notEqual(expected.ownerId, expected.memberId);
+      }
+      const { program, node } = await device.run("status");
+      assert.equal(program.nodeId, node.id);
+      assert.equal(program.memberId, expected.memberId);
+      assert.equal(program.ownerId, expected.ownerId);
+      assert.equal(program.available, true);
+      assert.ok(program.capabilities.includes("resource.reserve"));
+      if (round) {
+        await device.run("disable");
+        assert.equal((await device.run("status")).program.available, false);
+      }
+    } finally {
+      await device.run("stop");
+      await exit;
+    }
+  }
+});
+
+function confirm(device, id, code) {
+  return new Promise((done, fail) => {
+    const proc = execFile(process.execPath, [...device.args("confirm"), "--session", id],
+      { windowsHide: true, timeout: 15000 }, err => err ? fail(err) : done());
+    proc.stdin.end(code + "\n");
+  });
+}
+
+if (process.env.YUNFENG_TEST_STATION_TLS === "1") {
+  test("两台本机测试站须双端确认配对码，任一端可撤销信任", { timeout: 110000 }, async t => {
+    const a = await station(t), b = await station(t);
+    const live = [];
+    try {
+      for (const device of [a, b]) {
+        await device.run("install", ...components);
+        live.push([device, await launch(device)]);
+      }
+      const { address } = await b.run("network");
+      assert.match(address, /^https:\/\/127\.0\.0\.1:\d+$/);
+      const { pairings: [pair] } = await a.run("pair", "--address", address);
+      const { pairings: [pending] } = await b.run("pairings");
+      assert.ok(pair.code && pair.code === pending.code && pair.id === pending.id);
+      await assert.rejects(confirm(b, pair.id, pair.code === "000-000" ? "001-000" : "000-000"));
+      await confirm(a, pair.id, pair.code);
+      assert.equal((await b.run("network")).trusted.length, 0);
+      await confirm(b, pair.id, pair.code);
+      let peers = [];
+      for (let i = 0; i < 20 && !peers.length; i++) {
+        peers = (await a.run("network")).trusted;
+      }
+      assert.equal(peers.length, 1);
+      assert.equal((await b.run("network")).trusted.length, 1);
+      assert.equal(peers[0].id, pair.peerId);
+      await a.run("unpair", "--peer", pair.peerId);
+      assert.equal((await a.run("network")).trusted.length, 0);
+    } finally {
+      for (const [device, task] of live) {
+        await device.run("stop");
+        await task.exit;
+      }
+    }
+  });
+}
+
+function bind(device, name, kind, descriptor) {
+  return new Promise((done, fail) => {
+    const proc = execFile(process.execPath, [...device.args("bind"), "--resource", name, "--kind", kind],
+      { windowsHide: true, timeout: 15000 }, (err, output) => err ? fail(err) : done(JSON.parse(output)));
+    proc.stdin.on("error", fail);
+    proc.stdin.end(JSON.stringify(descriptor) + "\n");
+  });
+}
+
+test("绑定需稳定硬件标识和位置，状态只展示别名且不冒充已检测", { timeout: 65000 }, async t => {
+  const device = await station(t);
+  await device.run("install", ...components);
+  const { exit } = await launch(device);
+  try {
+    await device.run("register", "--owner-name", "设备所有者", "--name", "工作站");
+    await assert.rejects(bind(device, "console", "uart", { identity: "COM7", location: "slot-1" }), /INVALID_BINDING/);
+    await assert.rejects(bind(device, "console", "uart", { identity: "usb-fixture-1" }), /INVALID_BINDING/);
+    for (const kind of ["board", "uart", "probe", "pcan"]) {
+      const descriptor = { identity: "usb-fixture-" + kind, location: "slot-" + kind };
+      const saved = await bind(device, "test-" + kind, kind, descriptor);
+      assert.equal(saved.verified, false);
+      assert.doesNotMatch(JSON.stringify(saved), /usb-fixture|slot-/);
+    }
+    const status = await device.run("status");
+    assert.equal(status.program.resources.length, 4);
+    assert.ok(status.program.resources.every(row => row.verified === false));
+    assert.doesNotMatch(JSON.stringify(status), /usb-fixture|slot-/);
+  } finally {
+    await device.run("stop");
+    await exit;
+  }
 });

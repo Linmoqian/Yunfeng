@@ -25,7 +25,11 @@ export async function running(home: string): Promise<Runtime | undefined> {
 }
 
 export async function request(url: string, init?: RequestInit) {
-	const response = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(8000) });
+	const response = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(8000) }).catch((err: unknown) => {
+		const reason = err instanceof Error ? err.cause : null;
+		const code = record(reason) && typeof reason.code === 'string' && /^[A-Z_]{1,32}$/.test(reason.code) ? reason.code : 'UNREACHABLE';
+		throw new StationError((url.endsWith('/v1/local') ? 'NODE_' : 'SERVER_') + code);
+	});
 	const result: unknown = await response.json();
 	if (!response.ok || !record(result)) throw new StationError('STATION_UNAVAILABLE');
 	return result;

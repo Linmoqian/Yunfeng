@@ -1,0 +1,67 @@
+// 保存设备端资源核验条件，只向调用方返回别名和未核验状态。
+// Created on 2026-12-15
+// @author: https://github.com/Linmoqian
+import { createHash } from 'node:crypto';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { record, StationError } from './installation.js';
+
+const kinds = new Set(['board', 'uart', 'probe', 'pcan']);
+const alias = /^[a-z][a-z0-9_-]{0,63}$/;
+const digest = (text: string) => createHash('sha256').update(text).digest('hex');
+
+async function descriptor() {
+	let line = '';
+	process.stdin.setEncoding('utf8');
+	for await (const chunk of process.stdin) {
+		line += chunk;
+		if (line.length > 4096) throw new StationError('INVALID_BINDING');
+		if (line.includes('\n')) break;
+	}
+	let data: unknown;
+	try { data = JSON.parse(line); } catch { throw new StationError('INVALID_BINDING'); }
+	if (!record(data) || typeof data.identity !== 'string' || typeof data.location !== 'string'
+		|| Object.keys(data).length !== 2) throw new StationError('INVALID_BINDING');
+	const identity = data.identity.trim();
+	const location = data.location.trim();
+	if ([identity, location].some(value => !value || value.length > 256 || /^(?:.*[\\/])?COM\d+:?$/i.test(value))) {
+		throw new StationError('INVALID_BINDING');
+	}
+	return digest(JSON.stringify([identity, location]));
+}
+
+export async function bindings(home: string, memberId: string) {
+	const directory = join(home, 'bindings', digest(memberId));
+	const files = await readdir(directory).catch((err: unknown) => {
+		if (record(err) && err.code === 'ENOENT') return [];
+		throw err;
+	});
+	const resources = [];
+	for (const file of files.sort()) {
+		if (!file.startsWith('resource-') || !file.endsWith('.json')) continue;
+		const row: unknown = JSON.parse(await readFile(join(directory, file), 'utf8'));
+		if (!record(row) || typeof row.id !== 'string' || !alias.test(row.id) || file !== 'resource-' + row.id + '.json'
+			|| typeof row.kind !== 'string' || !kinds.has(row.kind) || typeof row.fingerprint !== 'string'
+			|| !/^[a-f0-9]{64}$/.test(row.fingerprint)) throw new StationError('INVALID_BINDING');
+		resources.push({ id: row.id, kind: row.kind, verified: false });
+	}
+	return resources;
+}
+
+export async function bind(home: string, memberId: string, options: Map<string, string>) {
+	const id = options.get('--resource');
+	const kind = options.get('--kind');
+	if (!id || !alias.test(id) || !kind || !kinds.has(kind)) throw new StationError('INVALID_BINDING');
+	const fingerprint = await descriptor();
+	const directory = join(home, 'bindings', digest(memberId));
+	await mkdir(directory, { recursive: true, mode: 0o700 });
+	if ((await bindings(home, memberId)).length >= 128) throw new StationError('BINDING_LIMIT');
+	try {
+		await writeFile(join(directory, 'resource-' + id + '.json'), JSON.stringify({ id, kind, fingerprint }),
+			{ mode: 0o600, flag: 'wx' });
+	} catch (error) {
+		if (record(error) && error.code === 'EEXIST') throw new StationError('BINDING_EXISTS');
+		throw error;
+	}
+	return { id, kind, verified: false };
+}
