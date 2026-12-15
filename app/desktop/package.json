@@ -29,7 +29,10 @@
     "react-router-dom": "^7.18.2",
     "remark-gfm": "^4.0.1",
     "@yunfeng/ui": "workspace:*",
-    "@yunfeng/design-tokens": "workspace:*"
+    "@yunfeng/design-tokens": "workspace:*",
+    "@jbrowse/react-linear-genome-view2": "^4.3.0",
+    "@rcsb/rcsb-saguaro": "^3.3.0",
+    "molstar": "^5.14.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.11.4",
@@ -37,6 +40,11 @@
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^6.0.2",
     "typescript": "~6.0.3",
-    "vite": "^8.0.16"
+    "vite": "^8.0.16",
+    "sass": "^1.109.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.8",
+    "vitest": "^3.2.7",
+    "jsdom": "^26.1.0"
   }
 }

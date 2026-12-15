@@ -1,6 +1,6 @@
 /* 工作区快照、连接状态与会话选择组装。
  * 沿用现有路由编排，本次仅补充读取状态，避免变更任务生命周期。
- * Created on 2026-10-16
+ * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -179,14 +179,17 @@ export function WorkbenchPage() {
 
   // 同步 URL 深链接
   useEffect(() => {
+    const previous = new URLSearchParams(window.location.search);
+    if (snapshotLoading && !currentTaskId && previous.has("task")) return;
     const params = new URLSearchParams();
     if (currentTaskId) params.set("task", currentTaskId);
     if (currentSessionId) params.set("session", currentSessionId);
+    if (currentTaskId && previous.get("task") === currentTaskId && previous.get("view") === "bio") params.set("view", "bio");
     const next = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ""}`;
     if (window.location.pathname + window.location.search !== next) {
       window.history.replaceState(null, "", next);
     }
-  }, [currentTaskId, currentSessionId]);
+  }, [currentTaskId, currentSessionId, snapshotLoading]);
 
   // popstate：浏览器前进后退恢复选择
   useEffect(() => {

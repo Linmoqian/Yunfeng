@@ -54,6 +54,7 @@ import {
   handleTaskPatch,
   handleTasksGet,
 } from "./task/task-routes.js";
+import { handleBio } from "./research/bio/route.js";
 import { getTaskContext } from "./task/task-context.js";
 import { getPluginRegistry } from "./plugin/instance.js";
 import type { CollectedRoute } from "./plugin/registry.js";
@@ -202,6 +203,12 @@ const server = createServer(async (req, res) => {
     const taskCapabilitiesMatch = route.match(/^\/tasks\/([^/]+)\/capabilities$/);
     if (taskCapabilitiesMatch && method === "GET") {
       return sendResult(res, await handleTaskCapabilities(decodeURIComponent(taskCapabilitiesMatch[1])));
+    }
+    const bioMatch = route.match(/^\/tasks\/([^/]+)\/components\/bio$/);
+    if (bioMatch && method === "POST") {
+      if (req.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") return sendResult(res, jsonError("工作台要求 JSON", 415));
+      if (req.headers.origin && !/^(?:https?|tauri):\/\/(?:localhost|127\.0\.0\.1|tauri\.localhost|\[::1\])(?::\d+)?$/.test(req.headers.origin)) return sendResult(res, jsonError("禁止跨站操作", 403));
+      return sendResult(res, await handleBio(decodeURIComponent(bioMatch[1]), await readJsonBody(req)));
     }
     const researchGraphMatch = route.match(/^\/tasks\/([^/]+)\/components\/research-graph$/);
     if (researchGraphMatch && method === "POST") return sendResult(res, await handleResearchGraph(decodeURIComponent(researchGraphMatch[1]), await readJsonBody(req)));

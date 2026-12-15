@@ -1,0 +1,4 @@
+# 保持原始结构字节，避免自动换行转换使校验失效。
+*.pdb binary
+*.cif binary
+1wkp.json -text

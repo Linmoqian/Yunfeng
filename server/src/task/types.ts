@@ -82,6 +82,7 @@ export type TaskCommand =
 
 export type TaskEventName =
   | "task_snapshot"
+  | "bio_updated"
   | "task_updated"
   | "message_delta"
   | "thinking_delta"

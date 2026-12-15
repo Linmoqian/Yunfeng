@@ -1,7 +1,7 @@
 // TaskStore：任务领域状态的持久化与事件日志。
 // 默认数据目录为 ~/.lin；普通任务与事件位于 tasks/<task-id>/，科研数据库位于目录根部。
 // 普通任务使用原子 JSON，科研检查点与节点关系使用 research.sqlite 同一事务；事件日志支持断线重放。
-// Created on 2026-10-18
+// Created on 2026-12-15
 // @author: https://github.com/Linmoqian
 
 import { ResearchGraphStore } from "../research/decision/store.js";
@@ -187,6 +187,12 @@ export class TaskStore {
     this.persist(state);
     this.states.set(state.id, state);
     return state;
+  }
+
+  /** 仅已登记任务可取得独立的工作空间目录。 */
+  bioDirectory(taskId: string) {
+    if (!this.get(taskId) || !/^[a-zA-Z0-9_-]+$/.test(taskId)) throw Error("任务不存在");
+    return path.join(taskDirPath(this.dataDir, taskId), "bio");
   }
 
   get(taskId: string): TaskState | undefined {

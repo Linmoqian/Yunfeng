@@ -1,0 +1,2231 @@
+[
+  {
+    "id": "A6BM07",
+    "target": "A6BM07.1",
+    "name": "GmIF7GT1",
+    "species": "Glycine max",
+    "sequence": "MKDTIVLYPNLGRGHLVSMVELGKLILTHHPSLSITILILTPPTTPSTTTTTLACDSNAQYIATVTATTPSITFHRVPLAALPFNTPFLPPHLLSLELTRHSTQNIAVALQTLAKASNLKAIVIDFMNFNDPKALTENLNNNVPTYFYYTSGASTLALLLYYPTIHPTLIEKKDTDQPLQIQIPGLSTITADDFPNECKDPLSYACQVFLQIAETMMGGAGIIVNTFEAIEEEAIRALSEDATVPPPLFCVGPVISAPYGEEDKGCLSWLNLQPSQSVVLLCFGSMGRFSRAQLKEIAIGLEKSEQRFLWVVRTELGGADDSAEELSLDELLPEGFLERTKEKGMVVRDWAPQAAILSHDSVGGFVTHCGWNSVLEAVCEGVPMVAWPLYAEQKMNRMVMVKEMKVALAVNENKDGFVSSTELGDRVRELMESDKGKEIRQRIFKMKMSAAEAMAEGGTSRASLDKLAKLWKQS",
+    "kind": "Protein",
+    "source": {
+      "label": "UniProt",
+      "version": "1",
+      "url": "https://www.uniprot.org/uniprotkb/A6BM07",
+      "retrieved": "2026-12-15",
+      "checksum": "f70b99d4227105e103f96d3292a36c34a774d1dbac7fb47f631899337eae2a06"
+    },
+    "tracks": [
+      {
+        "name": "序列注释",
+        "target": "A6BM07.1",
+        "source": "UniProt A6BM07.1",
+        "rows": [
+          {
+            "start": 0,
+            "end": 49,
+            "label": "Propeptide Removed in mature form"
+          },
+          {
+            "start": 49,
+            "end": 474,
+            "label": "Chain Isoflavone 7-O-glucosyltransferase 1"
+          },
+          {
+            "start": 14,
+            "end": 15,
+            "label": "Active site Proton acceptor"
+          },
+          {
+            "start": 124,
+            "end": 125,
+            "label": "Active site Charge relay"
+          },
+          {
+            "start": 14,
+            "end": 15,
+            "label": "Binding site "
+          },
+          {
+            "start": 149,
+            "end": 150,
+            "label": "Binding site "
+          },
+          {
+            "start": 350,
+            "end": 351,
+            "label": "Binding site "
+          },
+          {
+            "start": 352,
+            "end": 353,
+            "label": "Binding site "
+          },
+          {
+            "start": 367,
+            "end": 368,
+            "label": "Binding site "
+          },
+          {
+            "start": 370,
+            "end": 371,
+            "label": "Binding site "
+          },
+          {
+            "start": 371,
+            "end": 372,
+            "label": "Binding site "
+          },
+          {
+            "start": 372,
+            "end": 373,
+            "label": "Binding site "
+          },
+          {
+            "start": 375,
+            "end": 376,
+            "label": "Binding site "
+          },
+          {
+            "start": 390,
+            "end": 391,
+            "label": "Binding site "
+          },
+          {
+            "start": 391,
+            "end": 392,
+            "label": "Binding site "
+          },
+          {
+            "start": 392,
+            "end": 393,
+            "label": "Binding site "
+          },
+          {
+            "start": 14,
+            "end": 15,
+            "label": "Mutagenesis No effect on catalytic activity."
+          },
+          {
+            "start": 124,
+            "end": 125,
+            "label": "Mutagenesis No effect on catalytic activity."
+          },
+          {
+            "start": 358,
+            "end": 359,
+            "label": "Mutagenesis No effect on catalytic activity."
+          },
+          {
+            "start": 367,
+            "end": 368,
+            "label": "Mutagenesis No effect on catalytic activity."
+          },
+          {
+            "start": 375,
+            "end": 376,
+            "label": "Mutagenesis No effect on catalytic activity."
+          },
+          {
+            "start": 391,
+            "end": 392,
+            "label": "Mutagenesis Loss of catalytic activity."
+          },
+          {
+            "start": 391,
+            "end": 392,
+            "label": "Mutagenesis Increased catalytic activity."
+          },
+          {
+            "start": 455,
+            "end": 456,
+            "label": "Mutagenesis No effect on catalytic activity."
+          }
+        ]
+      }
+    ],
+    "pdb": [],
+    "genes": [
+      "GLYMA_16G175600"
+    ],
+    "genome": {
+      "id": "KRH08805",
+      "gene": "GLYMA_16G175600",
+      "species": "glycine_max",
+      "assembly": "Glycine_max_v2.1",
+      "chr": "16",
+      "size": 37887014,
+      "start": 33709231,
+      "dna": "TCAACTCTGTTTCCACAGCTTAGCCAACTTATCCAACGAAGCACGTGATGTTCCGCCTTCAGCCATTGCTTCCGCAGCACTCATTTTCATCTTGAAAATCCTCTGACGAATCTCTTTCCCTTTGTCTGATTCCATGAGTTCCCTAACTCGGTCCCCCAACTCAGTCGAACTCACGAACCCATCCTTGTTCTCGTTCACCGCCAAAGCCACCTTCATTTCCTTCACCATAACCATCCTGTTCATCTTCTGCTCCGCGTAGAGAGGCCACGCCACCATCGGCACCCCTTCACACACCGCTTCCAACACCGAGTTCCAACCGCAGTGAGTCACGAACCCACCCACCGAGTCGTGACTCAGAATCGCCGCCTGTGGGGCCCAGTCCCTCACCACCATTCCCTTCTCCTTGGTCCTCTCCAAAAACCCTTCTGGCAGCAACTCGTCCAGACTCAGTTCCTCCGCCGAGTCATCAGCACCACCCAACTCGGTTCTCACAACCCACAAGAACCTTTGCTCACTCTTCTCCAACCCAATAGCTATCTCCTTCAACTGAGCCCTCGAGAACCTTCCCATGCTTCCGAAACACAGCAACACGACGCTCTGACTCGGTTGCAAGTTTAGCCAACTCAGACACCCTTTGTCTTCTTCTCCATACGGTGCAGAAATCACGGGTCCGACACAAAACAAGGGTGGTGGTACTGTCGCATCCTCACTTAACGCTCTGATGGCTTCTTCTTCAATGGCTTCAAATGTGTTTACTATAATCCCGGCACCACCCATCATGGTTTCCGCTATCTGAAGGAAGACTTGGCAAGCGTAACTCAAGGGGTCTTTGCATTCGTTTGGAAAATCATCGGCTGTAATTGTGGATAATCCAGGGATTTGGATTTGCAAAGGTTGGTCTGTATCCTTTTTTTCTATGAGGGTTGGGTGAATGGTGGGGTAGTAAAGGAGTAAAGCGAGAGTGGAGGCGCCAGAAGTGTAGTAGAAGTAAGTGGGGACGTTGTTGTTGAGATTTTCAGTGAGGGCTTTGGGGTCGTTGAAGTTCATGAAGTCAATGACGATGGCTTTGAGGTTCGAAGCTTTGGCGAGGGTTTGGAGTGCAACGGCGATGTTTTGCGTGCTGTGGCGGGTGAGTTCGAGGGAGAGGAGGTGAGGGGGGAGGAAGGGGGTGTTGAAGGGGAGTGCGGCGAGGGGAACGCGGTGGAACGTGATGGAGGGAGTGGTGGCGGTGACGGTGGCGATGTATTGAGCATTAGAGTCGCAGGCTAAGGTGGTGGTGGTGGTGGAAGGGGTGGTGGGAGGAGTGAGGATGAGAATAGTGATGGAAAGTGAAGGGTGGTGGGTCAGTATGAGTTTTCCCAACTCCACCATGGAAACTAGGTGTCCCCTACCAAGATTAGGGTATAGAACAATGGTGTCTTTCAT",
+      "strand": -1,
+      "exons": [
+        [
+          33709231,
+          33710656
+        ]
+      ],
+      "cds": [
+        33709231,
+        33710656
+      ],
+      "length": 474,
+      "genes": [
+        {
+          "start": 33717019,
+          "end": 33725835,
+          "name": "GLYMA_16G175800"
+        },
+        {
+          "start": 33715207,
+          "end": 33715881,
+          "name": "GLYMA_16G175700"
+        },
+        {
+          "start": 33736099,
+          "end": 33743654,
+          "name": "GLYMA_16G176100"
+        },
+        {
+          "start": 33700401,
+          "end": 33702163,
+          "name": "UGT8"
+        },
+        {
+          "start": 33682023,
+          "end": 33683784,
+          "name": "UGT4"
+        },
+        {
+          "start": 33725874,
+          "end": 33727942,
+          "name": "UGT7"
+        },
+        {
+          "start": 33732711,
+          "end": 33735090,
+          "name": "GLYMA_16G176000"
+        },
+        {
+          "start": 33709231,
+          "end": 33710656,
+          "name": "IF7GT"
+        }
+      ]
+    },
+    "structure": {
+      "data": "A6BM07.pdb",
+      "label": "AlphaFold DB v6",
+      "format": "pdb",
+      "url": "https://alphafold.ebi.ac.uk/files/AF-A6BM07-F1-model_v6.pdb",
+      "checksum": "44c759513885138a117c17fb9a4293e80506f76d4985a92092a21c581da52b20",
+      "verified": true,
+      "predicted": true
+    }
+  },
+  {
+    "id": "Q9SXZ2",
+    "target": "Q9SXZ2.2",
+    "name": "FT",
+    "species": "Arabidopsis thaliana",
+    "sequence": "MSINIRDPLIVSRVVGDVLDPFNRSITLKVTYGQREVTNGLDLRPSQVQNKPRVEIGGEDLRNFYTLVMVDPDVPSPSNPHLREYLHWLVTDIPATTGTTFGNEIVCYENPSPTAGIHRVVFILFRQLGRQTVYAPGWRQNFNTREFAEIYNLGLPVAAVFYNCQRESGCGGRRL",
+    "kind": "Protein",
+    "source": {
+      "label": "UniProt",
+      "version": "2",
+      "url": "https://www.uniprot.org/uniprotkb/Q9SXZ2",
+      "retrieved": "2026-12-15",
+      "checksum": "c931b0ebeaadce33481b92969462b79fc6d0e0adfec1daaf37059d480ee8c1fe"
+    },
+    "tracks": [
+      {
+        "name": "序列注释",
+        "target": "Q9SXZ2.2",
+        "source": "UniProt Q9SXZ2.2",
+        "rows": [
+          {
+            "start": 0,
+            "end": 175,
+            "label": "Chain Protein FLOWERING LOCUS T"
+          },
+          {
+            "start": 101,
+            "end": 122,
+            "label": "Alternative sequence in isoform Short"
+          },
+          {
+            "start": 122,
+            "end": 175,
+            "label": "Alternative sequence in isoform Short"
+          },
+          {
+            "start": 83,
+            "end": 84,
+            "label": "Mutagenesis In ft-4; late-flowering."
+          },
+          {
+            "start": 84,
+            "end": 85,
+            "label": "Mutagenesis Inhibition of terminal flower formation, but weak effect on flowering time."
+          },
+          {
+            "start": 93,
+            "end": 94,
+            "label": "Mutagenesis In ft-6; late-flowering."
+          },
+          {
+            "start": 109,
+            "end": 110,
+            "label": "Mutagenesis No effect on terminal flower formation."
+          },
+          {
+            "start": 118,
+            "end": 119,
+            "label": "Mutagenesis In ft-3; late-flowering."
+          },
+          {
+            "start": 119,
+            "end": 120,
+            "label": "Mutagenesis No effect on terminal flower formation."
+          },
+          {
+            "start": 170,
+            "end": 171,
+            "label": "Mutagenesis In ft-1; late-flowering."
+          },
+          {
+            "start": 7,
+            "end": 11,
+            "label": "Helix "
+          },
+          {
+            "start": 13,
+            "end": 17,
+            "label": "Helix "
+          },
+          {
+            "start": 27,
+            "end": 32,
+            "label": "Beta strand "
+          },
+          {
+            "start": 34,
+            "end": 37,
+            "label": "Beta strand "
+          },
+          {
+            "start": 44,
+            "end": 47,
+            "label": "Helix "
+          },
+          {
+            "start": 47,
+            "end": 50,
+            "label": "Beta strand "
+          },
+          {
+            "start": 52,
+            "end": 56,
+            "label": "Beta strand "
+          },
+          {
+            "start": 63,
+            "end": 71,
+            "label": "Beta strand "
+          },
+          {
+            "start": 76,
+            "end": 79,
+            "label": "Beta strand "
+          },
+          {
+            "start": 84,
+            "end": 94,
+            "label": "Beta strand "
+          },
+          {
+            "start": 98,
+            "end": 101,
+            "label": "Helix "
+          },
+          {
+            "start": 101,
+            "end": 106,
+            "label": "Beta strand "
+          },
+          {
+            "start": 113,
+            "end": 116,
+            "label": "Beta strand "
+          },
+          {
+            "start": 117,
+            "end": 126,
+            "label": "Beta strand "
+          },
+          {
+            "start": 127,
+            "end": 130,
+            "label": "Beta strand "
+          },
+          {
+            "start": 136,
+            "end": 139,
+            "label": "Beta strand "
+          },
+          {
+            "start": 143,
+            "end": 150,
+            "label": "Helix "
+          },
+          {
+            "start": 156,
+            "end": 164,
+            "label": "Beta strand "
+          }
+        ]
+      }
+    ],
+    "pdb": [
+      "1WKP",
+      "6IGG",
+      "6IGH",
+      "6IGI",
+      "6IGJ"
+    ],
+    "genes": [],
+    "genome": {
+      "id": "AT1G65480.1",
+      "gene": "AT1G65480",
+      "species": "arabidopsis_thaliana",
+      "assembly": "TAIR10",
+      "chr": "1",
+      "size": 30427671,
+      "start": 24331372,
+      "dna": "AGTTAATGCAAATCCGAAACAGTATAAATATGTGTAGAGGGTTCATGCCTATGATACAAATTAAAGAAGCAGAAACAAAAACAAGTAAAACAGAAACAATCAACACAGAGAAACCACCTGTTTGTTCAAGATCAAAGATGTCTATAAATATAAGAGACCCTCTTATAGTAAGCAGAGTTGTTGGAGACGTTCTTGATCCGTTTAATAGATCAATCACTCTAAAGGTTACTTATGGCCAAAGAGAGGTGACTAATGGCTTGGATCTAAGGCCTTCTCAGGTTCAAAACAAGCCAAGAGTTGAGATTGGTGGAGAAGACCTCAGGAACTTCTATACTTTGGTTCTTTCACTTGAACTCCCTTTTGTCTCTTTTCTTCTTTAGTTTCTTCAGTGCTTCTTACACCTTCTTTTTTAAAATAGAAATTATTTTCCTTTTTTGGGGTATACTGAAAATATTTCTTGGGCATGCAGAGACCTTGGTTAAAAATGCCCCACGCTTTCCTTTTCTCTGTTTTTTTATGATTTATTTGGTTTTACTTTATGATACCCAAATCAAAAACTAATTTATATTTCATTTCTTTTTTCATGAAGATGGACCCATAAAATATTTCTTCCTATCCTAAATTAAATAGAGATAAATTTATGATCTATCCCAAATTTTTTCCACCAACTTCTTGCATAAGTGATTATTATTTAGGATAAGAATCTTGGGATTTTTCTTTGTTCCTCCTACCTAATAATTTAATTTGCATTTGTTTTTTTTTGTTTTTTTTTAAGTATAATTTTTTACTATACTTTGAAAATGGCATTTTTGAAATATCCTTTTTGCTAATTAAAATATCTGCAAAAAGATATAGAAAATTGATGTTCATTAAAACAAATATATATATTGATGAATCTCTGTTGTGGAATATTTGAAAACTGTTTGAATAAGGATATTCTGATATTCAAGCCAGCCTTTAAGATACTCTCTGCTATATATAGACATGTAGCTACTACCTTTTTTCTATTCATAGTTTTCTTCTTCTTTCTTGTGTTATCTCATTTTCCAAACTTCAAAAAAGAAAAAGAAAAAAAGACCTTTTGCTTTCTTGATTTCTTTGAAAATGATAATCTTATCTTCTTATAATTCTTCGTCTTATTTGTTTAATGAAGGTTATGGTGGATCCAGATGTTCCAAGTCCTAGCAACCCTCACCTCCGAGAATATCTCCATTGGTTTGTGCACTAACTCAACTCTTTAATTAATTCACTTTTAAGTTATAGCATAGCTCAAACATGTTGCTCGAATTATATATATAGACACTCAACTACACATGTAAAACTGGACATGTATTTTGGATACTTTGAAATTGAGTAGATCACTTATAACTTAAGACTCAAACATTTTACATTTAATAGAAGGAGACATATAAAATCAACTTCGAGAGTGCGATGCATCAATTTGTCTCCCAAAAAAGCCCACACCCAAGCTAAATTGACATATTTTGTTCAAAAACTTTACTATGTGTAATGTAAATATGTATTATGTATGTCTGTGTATTTTACTGATCGCACATAGATTCTATAGAATGTATAGGACGTGACTTGAACTAAGATTTGTTTTTTTCACTTTAAAGTGGTCTTTGTACGGGAATATCATTGAGCTTAAAATAGCCTGATGACATCATCATTGTTCCTTGAAGTGAGCAGGACTAGGTTTCCTGTTATATCACTTTTTATTTTTATTTATATATTCATGCACTTGAATGTTATTGCATGTTTTGCTAGTCACTTGCACTAGTAATCTAGGAATTAGTTACGTTGCTATTATTTTTTTGTAAGAAAATAAAGTTTAAGTAGCATTTCAATTCTGTCAAAAAAAGAAGTAGCATTTCAATTATGTTGTGGTGCCATAGCTTAAACATGTGTATGGCTATCTCTCATTACAGGTTGGTGACTGATATCCCTGCTACAACTGGAACAACCTTTGGTGAGTTTTATTCTATATATTAGATCGCTAGGTGTTAGAAATATAGAAAGGTATATGAAATAGCCTAATTAATTAGTTACTAGCTAGAAAATTCACATGTTTTGATGAACTTTTTATTTTTCAGGCAATGAGATTGTGTGTTACGAAAATCCAAGTCCCACTGCAGGAATTCATCGTGTCGTGTTTATATTGTTTCGACAGCTTGGCAGGCAAACAGTGTATGCACCAGGGTGGCGCCAGAACTTCAACACTCGCGAGTTTGCTGAGATCTACAATCTCGGCCTTCCCGTGGCCGCAGTTTTCTACAATTGTCAGAGGGAGAGTGGCTGCGGAGGAAGAAGACTTTAGATGGCTTCTTCCTTTATAACCAATTGATATTGCATACTCTGATGAGATTTATGCATCTATAGTATTTTAATTTAATAACCATTTTATGATACGAGTAACGAACGGTGATGATGCCTATAGTAGTTCAATATATAAGTGTGTAATAAAAATGAGAGGGGGAGGAAAATGAGAGTGTTTTACTTATATAGTGTGTGATGCGATAATTATATTAATCTACATGAAATGAAGTGTTATATTTATACTTTACGTGTATTCATTTCTTTTCGATGCAAAAATCAGGCAGTGGGAAGAATCTGCTGTTTTACTTTTG",
+      "strand": 1,
+      "exons": [
+        [
+          24331427,
+          24331710
+        ],
+        [
+          24332525,
+          24332587
+        ],
+        [
+          24333300,
+          24333341
+        ],
+        [
+          24333465,
+          24333935
+        ]
+      ],
+      "cds": [
+        24331509,
+        24333689
+      ],
+      "length": 175,
+      "genes": [
+        {
+          "start": 24362044,
+          "end": 24366466,
+          "name": "LETM2"
+        },
+        {
+          "start": 24357748,
+          "end": 24358732,
+          "name": "AT1G65500"
+        },
+        {
+          "start": 24331372,
+          "end": 24333999,
+          "name": "FT"
+        },
+        {
+          "start": 24342482,
+          "end": 24344158,
+          "name": "AT1G65483"
+        },
+        {
+          "start": 24354645,
+          "end": 24355490,
+          "name": "AT1G65490"
+        },
+        {
+          "start": 24359327,
+          "end": 24360081,
+          "name": "AT1G65510"
+        },
+        {
+          "start": 24315721,
+          "end": 24319092,
+          "name": "GLC"
+        },
+        {
+          "start": 24300828,
+          "end": 24306338,
+          "name": "ARI8"
+        },
+        {
+          "start": 24306544,
+          "end": 24314639,
+          "name": "GTB1"
+        },
+        {
+          "start": 24319395,
+          "end": 24324091,
+          "name": "FAS1"
+        },
+        {
+          "start": 24347749,
+          "end": 24348619,
+          "name": "AT1G65484"
+        },
+        {
+          "start": 24361031,
+          "end": 24362054,
+          "name": "ECI1"
+        },
+        {
+          "start": 24349398,
+          "end": 24350524,
+          "name": "AT1G65486"
+        },
+        {
+          "start": 24340735,
+          "end": 24341919,
+          "name": "AT1G65481"
+        },
+        {
+          "start": 24345646,
+          "end": 24345921,
+          "name": "AT1G08763"
+        },
+        {
+          "start": 24339370,
+          "end": 24340154,
+          "name": "AT1G08757"
+        }
+      ]
+    },
+    "structure": {
+      "data": "Q9SXZ2.pdb",
+      "label": "AlphaFold DB v6",
+      "format": "pdb",
+      "url": "https://alphafold.ebi.ac.uk/files/AF-Q9SXZ2-F1-model_v6.pdb",
+      "checksum": "1d8b2bfd7063ef79c3618bb993fa5be6b7bc75e190fbb3b874dceea484962e03",
+      "verified": true,
+      "predicted": true
+    }
+  },
+  {
+    "id": "P0C512",
+    "target": "P0C512.1",
+    "name": "rbcL",
+    "species": "Oryza sativa subsp. japonica",
+    "sequence": "MSPQTETKASVGFKAGVKDYKLTYYTPEYETKDTDILAAFRVTPQPGVPPEEAGAAVAAESSTGTWTTVWTDGLTSLDRYKGRCYHIEPVVGEDNQYIAYVAYPLDLFEEGSVTNMFTSIVGNVFGFKALRALRLEDLRIPPTYSKTFQGPPHGIQVERDKLNKYGRPLLGCTIKPKLGLSAKNYGRACYECLRGGLDFTKDDENVNSQPFMRWRDRFVFCAEAIYKSQAETGEIKGHYLNATAGTCEEMIKRAVFARELGVPIVMHDYLTGGFTANTSLAHYCRDNGLLLHIHRAMHAVIDRQKNHGMHFRVLAKALRMSGGDHIHAGTVVGKLEGEREMTLGFVDLLRDDFIEKDRARGIFFTQDWVSMPGVIPVASGGIHVWHMPALTEIFGDDSVLQFGGGTLGHPWGNAPGAAANRVALEACVQARNEGRDLAREGNEIIRSACKWSPELAAACEIWKAIKFEFEPVDKLDS",
+    "kind": "Protein",
+    "source": {
+      "label": "UniProt",
+      "version": "1",
+      "url": "https://www.uniprot.org/uniprotkb/P0C512",
+      "retrieved": "2026-12-15",
+      "checksum": "0ea3b83d467966c1fde48d3a0944cc3ac569f63f26fe4b24c2e50faf56fff254"
+    },
+    "tracks": [
+      {
+        "name": "序列注释",
+        "target": "P0C512.1",
+        "source": "UniProt P0C512.1",
+        "rows": [
+          {
+            "start": 0,
+            "end": 2,
+            "label": "Propeptide "
+          },
+          {
+            "start": 2,
+            "end": 477,
+            "label": "Chain Ribulose bisphosphate carboxylase large chain"
+          },
+          {
+            "start": 174,
+            "end": 175,
+            "label": "Active site Proton acceptor"
+          },
+          {
+            "start": 293,
+            "end": 294,
+            "label": "Active site Proton acceptor"
+          },
+          {
+            "start": 59,
+            "end": 60,
+            "label": "Binding site "
+          },
+          {
+            "start": 64,
+            "end": 65,
+            "label": "Binding site "
+          },
+          {
+            "start": 67,
+            "end": 68,
+            "label": "Binding site "
+          },
+          {
+            "start": 122,
+            "end": 123,
+            "label": "Binding site in homodimeric partner"
+          },
+          {
+            "start": 126,
+            "end": 127,
+            "label": "Binding site "
+          },
+          {
+            "start": 172,
+            "end": 177,
+            "label": "Binding site "
+          },
+          {
+            "start": 174,
+            "end": 175,
+            "label": "Binding site "
+          },
+          {
+            "start": 200,
+            "end": 204,
+            "label": "Binding site "
+          },
+          {
+            "start": 200,
+            "end": 201,
+            "label": "Binding site via carbamate group"
+          },
+          {
+            "start": 202,
+            "end": 203,
+            "label": "Binding site "
+          },
+          {
+            "start": 203,
+            "end": 204,
+            "label": "Binding site "
+          },
+          {
+            "start": 293,
+            "end": 295,
+            "label": "Binding site "
+          },
+          {
+            "start": 294,
+            "end": 298,
+            "label": "Binding site "
+          },
+          {
+            "start": 326,
+            "end": 327,
+            "label": "Binding site "
+          },
+          {
+            "start": 333,
+            "end": 334,
+            "label": "Binding site "
+          },
+          {
+            "start": 378,
+            "end": 381,
+            "label": "Binding site "
+          },
+          {
+            "start": 380,
+            "end": 381,
+            "label": "Binding site "
+          },
+          {
+            "start": 403,
+            "end": 405,
+            "label": "Binding site "
+          },
+          {
+            "start": 333,
+            "end": 334,
+            "label": "Site Transition state stabilizer"
+          },
+          {
+            "start": 2,
+            "end": 3,
+            "label": "Modified residue N-acetylproline"
+          },
+          {
+            "start": 200,
+            "end": 201,
+            "label": "Modified residue N6-carboxylysine"
+          },
+          {
+            "start": 246,
+            "end": 247,
+            "label": "Disulfide bond Interchain; in linked form"
+          },
+          {
+            "start": 20,
+            "end": 24,
+            "label": "Helix "
+          },
+          {
+            "start": 28,
+            "end": 32,
+            "label": "Helix "
+          },
+          {
+            "start": 34,
+            "end": 44,
+            "label": "Beta strand "
+          },
+          {
+            "start": 49,
+            "end": 60,
+            "label": "Helix "
+          },
+          {
+            "start": 60,
+            "end": 63,
+            "label": "Turn "
+          },
+          {
+            "start": 69,
+            "end": 74,
+            "label": "Helix "
+          },
+          {
+            "start": 76,
+            "end": 80,
+            "label": "Helix "
+          },
+          {
+            "start": 82,
+            "end": 89,
+            "label": "Beta strand "
+          },
+          {
+            "start": 90,
+            "end": 93,
+            "label": "Beta strand "
+          },
+          {
+            "start": 96,
+            "end": 103,
+            "label": "Beta strand "
+          },
+          {
+            "start": 104,
+            "end": 107,
+            "label": "Helix "
+          },
+          {
+            "start": 112,
+            "end": 121,
+            "label": "Helix "
+          },
+          {
+            "start": 123,
+            "end": 126,
+            "label": "Helix "
+          },
+          {
+            "start": 129,
+            "end": 139,
+            "label": "Beta strand "
+          },
+          {
+            "start": 141,
+            "end": 145,
+            "label": "Helix "
+          },
+          {
+            "start": 154,
+            "end": 162,
+            "label": "Helix "
+          },
+          {
+            "start": 168,
+            "end": 171,
+            "label": "Beta strand "
+          },
+          {
+            "start": 174,
+            "end": 178,
+            "label": "Beta strand "
+          },
+          {
+            "start": 181,
+            "end": 194,
+            "label": "Helix "
+          },
+          {
+            "start": 197,
+            "end": 201,
+            "label": "Beta strand "
+          },
+          {
+            "start": 206,
+            "end": 209,
+            "label": "Beta strand "
+          },
+          {
+            "start": 213,
+            "end": 232,
+            "label": "Helix "
+          },
+          {
+            "start": 236,
+            "end": 241,
+            "label": "Beta strand "
+          },
+          {
+            "start": 246,
+            "end": 260,
+            "label": "Helix "
+          },
+          {
+            "start": 262,
+            "end": 268,
+            "label": "Beta strand "
+          },
+          {
+            "start": 268,
+            "end": 272,
+            "label": "Helix "
+          },
+          {
+            "start": 273,
+            "end": 287,
+            "label": "Helix "
+          },
+          {
+            "start": 289,
+            "end": 294,
+            "label": "Beta strand "
+          },
+          {
+            "start": 297,
+            "end": 302,
+            "label": "Helix "
+          },
+          {
+            "start": 304,
+            "end": 309,
+            "label": "Beta strand "
+          },
+          {
+            "start": 310,
+            "end": 321,
+            "label": "Helix "
+          },
+          {
+            "start": 323,
+            "end": 327,
+            "label": "Beta strand "
+          },
+          {
+            "start": 330,
+            "end": 335,
+            "label": "Beta strand "
+          },
+          {
+            "start": 338,
+            "end": 350,
+            "label": "Helix "
+          },
+          {
+            "start": 351,
+            "end": 354,
+            "label": "Beta strand "
+          },
+          {
+            "start": 357,
+            "end": 360,
+            "label": "Helix "
+          },
+          {
+            "start": 374,
+            "end": 381,
+            "label": "Beta strand "
+          },
+          {
+            "start": 383,
+            "end": 386,
+            "label": "Helix "
+          },
+          {
+            "start": 386,
+            "end": 394,
+            "label": "Helix "
+          },
+          {
+            "start": 395,
+            "end": 401,
+            "label": "Beta strand "
+          },
+          {
+            "start": 403,
+            "end": 407,
+            "label": "Helix "
+          },
+          {
+            "start": 412,
+            "end": 432,
+            "label": "Helix "
+          },
+          {
+            "start": 436,
+            "end": 449,
+            "label": "Helix "
+          },
+          {
+            "start": 452,
+            "end": 462,
+            "label": "Helix "
+          }
+        ]
+      }
+    ],
+    "pdb": [
+      "1WDD",
+      "3AXK",
+      "3AXM"
+    ],
+    "genes": []
+  },
+  {
+    "id": "P69905",
+    "target": "P69905.2",
+    "name": "HBA1",
+    "species": "Homo sapiens",
+    "sequence": "MVLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHFDLSHGSAQVKGHGKKVADALTNAVAHVDDMPNALSALSDLHAHKLRVDPVNFKLLSHCLLVTLAAHLPAEFTPAVHASLDKFLASVSTVLTSKYR",
+    "kind": "Protein",
+    "source": {
+      "label": "UniProt",
+      "version": "2",
+      "url": "https://www.uniprot.org/uniprotkb/P69905",
+      "retrieved": "2026-12-15",
+      "checksum": "78a781ffcbc7ee166af1fac2d696dcd80647849d0c6a0bb0d4fb8dce9ab54c3b"
+    },
+    "tracks": [
+      {
+        "name": "序列注释",
+        "target": "P69905.2",
+        "source": "UniProt P69905.2",
+        "rows": [
+          {
+            "start": 0,
+            "end": 1,
+            "label": "Initiator methionine Removed"
+          },
+          {
+            "start": 1,
+            "end": 142,
+            "label": "Chain Hemoglobin subunit alpha"
+          },
+          {
+            "start": 95,
+            "end": 104,
+            "label": "Peptide Hemopressin"
+          },
+          {
+            "start": 1,
+            "end": 142,
+            "label": "Domain Globin"
+          },
+          {
+            "start": 58,
+            "end": 59,
+            "label": "Binding site "
+          },
+          {
+            "start": 87,
+            "end": 88,
+            "label": "Binding site proximal binding residue"
+          },
+          {
+            "start": 8,
+            "end": 10,
+            "label": "Site (Microbial infection) Cleavage; by N.americanus apr-2"
+          },
+          {
+            "start": 11,
+            "end": 12,
+            "label": "Site Not glycated"
+          },
+          {
+            "start": 13,
+            "end": 15,
+            "label": "Site (Microbial infection) Cleavage; by N.americanus apr-2"
+          },
+          {
+            "start": 24,
+            "end": 26,
+            "label": "Site (Microbial infection) Cleavage; by N.americanus apr-2"
+          },
+          {
+            "start": 29,
+            "end": 31,
+            "label": "Site (Microbial infection) Cleavage; by N.americanus apr-2"
+          },
+          {
+            "start": 45,
+            "end": 47,
+            "label": "Site (Microbial infection) Cleavage; by N.americanus apr-2"
+          },
+          {
+            "start": 47,
+            "end": 49,
+            "label": "Site (Microbial infection) Cleavage; by N.americanus apr-2"
+          },
+          {
+            "start": 52,
+            "end": 54,
+            "label": "Site (Microbial infection) Cleavage; by N.americanus apr-2"
+          },
+          {
+            "start": 55,
+            "end": 57,
+            "label": "Site (Microbial infection) Cleavage; by N.americanus apr-2"
+          },
+          {
+            "start": 56,
+            "end": 57,
+            "label": "Site Not glycated"
+          },
+          {
+            "start": 59,
+            "end": 61,
+            "label": "Site (Microbial infection) Cleavage; by N.americanus apr-2"
+          },
+          {
+            "start": 60,
+            "end": 61,
+            "label": "Site Not glycated"
+          },
+          {
+            "start": 90,
+            "end": 91,
+            "label": "Site Not glycated"
+          },
+          {
+            "start": 91,
+            "end": 93,
+            "label": "Site (Microbial infection) Cleavage; by N.americanus apr-2"
+          },
+          {
+            "start": 99,
+            "end": 100,
+            "label": "Site Not glycated"
+          },
+          {
+            "start": 106,
+            "end": 108,
+            "label": "Site (Microbial infection) Cleavage; by N.americanus apr-2"
+          },
+          {
+            "start": 108,
+            "end": 110,
+            "label": "Site (Microbial infection) Cleavage; by N.americanus apr-2"
+          },
+          {
+            "start": 121,
+            "end": 123,
+            "label": "Site (Microbial infection) Cleavage; by N.americanus apr-2"
+          },
+          {
+            "start": 133,
+            "end": 135,
+            "label": "Site (Microbial infection) Cleavage; by N.americanus apr-2"
+          },
+          {
+            "start": 3,
+            "end": 4,
+            "label": "Modified residue Phosphoserine"
+          },
+          {
+            "start": 7,
+            "end": 8,
+            "label": "Modified residue N6-succinyllysine; alternate"
+          },
+          {
+            "start": 8,
+            "end": 9,
+            "label": "Modified residue Phosphothreonine"
+          },
+          {
+            "start": 11,
+            "end": 12,
+            "label": "Modified residue N6-succinyllysine"
+          },
+          {
+            "start": 16,
+            "end": 17,
+            "label": "Modified residue N6-acetyllysine; alternate"
+          },
+          {
+            "start": 16,
+            "end": 17,
+            "label": "Modified residue N6-succinyllysine; alternate"
+          },
+          {
+            "start": 24,
+            "end": 25,
+            "label": "Modified residue Phosphotyrosine"
+          },
+          {
+            "start": 35,
+            "end": 36,
+            "label": "Modified residue Phosphoserine"
+          },
+          {
+            "start": 40,
+            "end": 41,
+            "label": "Modified residue N6-succinyllysine; alternate"
+          },
+          {
+            "start": 49,
+            "end": 50,
+            "label": "Modified residue Phosphoserine"
+          },
+          {
+            "start": 102,
+            "end": 103,
+            "label": "Modified residue Phosphoserine"
+          },
+          {
+            "start": 108,
+            "end": 109,
+            "label": "Modified residue Phosphothreonine"
+          },
+          {
+            "start": 124,
+            "end": 125,
+            "label": "Modified residue Phosphoserine"
+          },
+          {
+            "start": 131,
+            "end": 132,
+            "label": "Modified residue Phosphoserine"
+          },
+          {
+            "start": 134,
+            "end": 135,
+            "label": "Modified residue Phosphothreonine"
+          },
+          {
+            "start": 137,
+            "end": 138,
+            "label": "Modified residue Phosphothreonine"
+          },
+          {
+            "start": 138,
+            "end": 139,
+            "label": "Modified residue Phosphoserine"
+          },
+          {
+            "start": 7,
+            "end": 8,
+            "label": "Glycosylation N-linked (Glc) (glycation) lysine; alternate"
+          },
+          {
+            "start": 16,
+            "end": 17,
+            "label": "Glycosylation N-linked (Glc) (glycation) lysine; alternate"
+          },
+          {
+            "start": 40,
+            "end": 41,
+            "label": "Glycosylation N-linked (Glc) (glycation) lysine; alternate"
+          },
+          {
+            "start": 61,
+            "end": 62,
+            "label": "Glycosylation N-linked (Glc) (glycation) lysine"
+          },
+          {
+            "start": 1,
+            "end": 2,
+            "label": "Natural variant in Thionville; O(2) affinity down; dbSNP:rs33981821"
+          },
+          {
+            "start": 2,
+            "end": 3,
+            "label": "Natural variant in ChongQing; O(2) affinity up; dbSNP:rs36030576"
+          },
+          {
+            "start": 5,
+            "end": 6,
+            "label": "Natural variant in J-Toronto; dbSNP:rs34090856"
+          },
+          {
+            "start": 5,
+            "end": 6,
+            "label": "Natural variant in Karachi; dbSNP:rs34751764"
+          },
+          {
+            "start": 6,
+            "end": 7,
+            "label": "Natural variant in Sawara; O(2) affinity up; dbSNP:rs33986902"
+          },
+          {
+            "start": 6,
+            "end": 7,
+            "label": "Natural variant in Swan River; dbSNP:rs281864805"
+          },
+          {
+            "start": 6,
+            "end": 7,
+            "label": "Natural variant in Dunn; O(2) affinity up; dbSNP:rs33961916"
+          },
+          {
+            "start": 6,
+            "end": 7,
+            "label": "Natural variant in Ferndown; O(2) affinity up; dbSNP:rs281864805"
+          },
+          {
+            "start": 6,
+            "end": 7,
+            "label": "Natural variant in Woodville; O(2) affinity up; dbSNP:rs281864806"
+          },
+          {
+            "start": 7,
+            "end": 8,
+            "label": "Natural variant in Kurosaki; dbSNP:rs34817956"
+          },
+          {
+            "start": 9,
+            "end": 10,
+            "label": "Natural variant in Broomfield; dbSNP:rs281860608"
+          },
+          {
+            "start": 11,
+            "end": 12,
+            "label": "Natural variant in Anantharaj; dbSNP:rs33938574"
+          },
+          {
+            "start": 12,
+            "end": 13,
+            "label": "Natural variant in J-Paris 1/J-Aljezur; dbSNP:rs35615982"
+          },
+          {
+            "start": 13,
+            "end": 14,
+            "label": "Natural variant in Ravenscourt Park; causes alpha-thalassemia; dbSNP:rs35331909"
+          },
+          {
+            "start": 14,
+            "end": 15,
+            "label": "Natural variant in Evanston; O(2) affinity up; dbSNP:rs33964317"
+          },
+          {
+            "start": 15,
+            "end": 16,
+            "label": "Natural variant in Ottawa/Siam; dbSNP:rs35816645"
+          },
+          {
+            "start": 16,
+            "end": 17,
+            "label": "Natural variant in Harbin; slightly unstable; dbSNP:rs35210126"
+          },
+          {
+            "start": 16,
+            "end": 17,
+            "label": "Natural variant in Beijing; dbSNP:rs281860648 and dbSNP:rs281860619"
+          },
+          {
+            "start": 18,
+            "end": 19,
+            "label": "Natural variant in Al-Ain Abu Dhabi; dbSNP:rs35993097"
+          },
+          {
+            "start": 18,
+            "end": 19,
+            "label": "Natural variant in Handsworth; dbSNP:rs34504387"
+          },
+          {
+            "start": 19,
+            "end": 20,
+            "label": "Natural variant in J-Kurosh"
+          },
+          {
+            "start": 19,
+            "end": 20,
+            "label": "Natural variant in J-Tashikuergan; dbSNP:rs35628685"
+          },
+          {
+            "start": 20,
+            "end": 21,
+            "label": "Natural variant in Le Lamentin; dbSNP:rs41525149"
+          },
+          {
+            "start": 20,
+            "end": 21,
+            "label": "Natural variant in Hobart; dbSNP:rs33943087"
+          },
+          {
+            "start": 21,
+            "end": 22,
+            "label": "Natural variant in J-Nyanza; dbSNP:rs11548605"
+          },
+          {
+            "start": 21,
+            "end": 22,
+            "label": "Natural variant in Fontainebleau; dbSNP:rs34324664"
+          },
+          {
+            "start": 22,
+            "end": 23,
+            "label": "Natural variant in J-Medellin; dbSNP:rs34608326"
+          },
+          {
+            "start": 23,
+            "end": 24,
+            "label": "Natural variant in Reims; slightly unstable; dbSNP:rs33939421"
+          },
+          {
+            "start": 23,
+            "end": 24,
+            "label": "Natural variant in Chad; dbSNP:rs281864819"
+          },
+          {
+            "start": 24,
+            "end": 25,
+            "label": "Natural variant in Luxembourg; unstable; dbSNP:rs281864821"
+          },
+          {
+            "start": 26,
+            "end": 27,
+            "label": "Natural variant in Shenyang; unstable; dbSNP:rs281864822"
+          },
+          {
+            "start": 26,
+            "end": 27,
+            "label": "Natural variant in Campinas; dbSNP:rs281864822"
+          },
+          {
+            "start": 27,
+            "end": 28,
+            "label": "Natural variant in Hekinan; dbSNP:rs281865556"
+          },
+          {
+            "start": 27,
+            "end": 28,
+            "label": "Natural variant in Fort Worth; dbSNP:rs281864823"
+          },
+          {
+            "start": 27,
+            "end": 28,
+            "label": "Natural variant in Spanish town; dbSNP:rs281864823"
+          },
+          {
+            "start": 30,
+            "end": 31,
+            "label": "Natural variant in O-Padova; dbSNP:rs111033605"
+          },
+          {
+            "start": 31,
+            "end": 32,
+            "label": "Natural variant causes alpha-thalassemia; dbSNP:rs281864543"
+          },
+          {
+            "start": 31,
+            "end": 32,
+            "label": "Natural variant in Prato; unstable; dbSNP:rs111033606"
+          },
+          {
+            "start": 34,
+            "end": 35,
+            "label": "Natural variant in Queens/Ogi; dbSNP:rs281864825"
+          },
+          {
+            "start": 37,
+            "end": 38,
+            "label": "Natural variant in Catonsville"
+          },
+          {
+            "start": 37,
+            "end": 38,
+            "label": "Natural variant in Bourmedes; dbSNP:rs281864826"
+          },
+          {
+            "start": 40,
+            "end": 41,
+            "label": "Natural variant in Kanagawa; O(2) affinity up; dbSNP:rs281864828"
+          },
+          {
+            "start": 41,
+            "end": 42,
+            "label": "Natural variant in Miyano; O(2) affinity up; dbSNP:rs281860623"
+          },
+          {
+            "start": 43,
+            "end": 44,
+            "label": "Natural variant in Hirosaki; unstable; dbSNP:rs41491146"
+          },
+          {
+            "start": 44,
+            "end": 45,
+            "label": "Natural variant in Milledgeville; O(2) affinity up; dbSNP:rs33978134 and dbSNP:rs281864830"
+          },
+          {
+            "start": 44,
+            "end": 45,
+            "label": "Natural variant in Kawachi; O(2) affinity up; dbSNP:rs281864830"
+          },
+          {
+            "start": 45,
+            "end": 46,
+            "label": "Natural variant in Bari; dbSNP:rs281860624"
+          },
+          {
+            "start": 45,
+            "end": 46,
+            "label": "Natural variant in Fort de France; O(2) affinity up; dbSNP:rs281864831"
+          },
+          {
+            "start": 47,
+            "end": 48,
+            "label": "Natural variant in Cordele; unstable; dbSNP:rs281864833"
+          },
+          {
+            "start": 47,
+            "end": 48,
+            "label": "Natural variant in Kokura; also in Umi/Michigan; unstable; dbSNP:rs281864833"
+          },
+          {
+            "start": 47,
+            "end": 48,
+            "label": "Natural variant in Hasharon/Sinai; unstable; dbSNP:rs281864834"
+          },
+          {
+            "start": 47,
+            "end": 48,
+            "label": "Natural variant in Kurdistan; dbSNP:rs281864834"
+          },
+          {
+            "start": 48,
+            "end": 49,
+            "label": "Natural variant in Montgomery; dbSNP:rs41392146"
+          },
+          {
+            "start": 49,
+            "end": 50,
+            "label": "Natural variant in Savaria; dbSNP:rs41518249"
+          },
+          {
+            "start": 50,
+            "end": 51,
+            "label": "Natural variant in Aichi; slightly unstable; dbSNP:rs281864835"
+          },
+          {
+            "start": 51,
+            "end": 52,
+            "label": "Natural variant in J-Abidjan; dbSNP:rs281864836"
+          },
+          {
+            "start": 51,
+            "end": 52,
+            "label": "Natural variant in Russ; dbSNP:rs281864837"
+          },
+          {
+            "start": 53,
+            "end": 54,
+            "label": "Natural variant in J-Rovigo; unstable; dbSNP:rs281864838"
+          },
+          {
+            "start": 54,
+            "end": 55,
+            "label": "Natural variant in Hikoshima/Shimonoseki; dbSNP:rs281864839"
+          },
+          {
+            "start": 56,
+            "end": 57,
+            "label": "Natural variant in Port Huron; dbSNP:rs281864841"
+          },
+          {
+            "start": 56,
+            "end": 57,
+            "label": "Natural variant in Thailand; dbSNP:rs281864841"
+          },
+          {
+            "start": 57,
+            "end": 58,
+            "label": "Natural variant in L-Persian Gulf; dbSNP:rs281864843"
+          },
+          {
+            "start": 58,
+            "end": 59,
+            "label": "Natural variant in Boghe; dbSNP:rs41378349"
+          },
+          {
+            "start": 58,
+            "end": 59,
+            "label": "Natural variant in M-Boston/M-Osaka; O(2) affinity down; dbSNP:rs281864845"
+          },
+          {
+            "start": 59,
+            "end": 60,
+            "label": "Natural variant in Adana; unstable; causes alpha-thalassemia; dbSNP:rs28928878"
+          },
+          {
+            "start": 59,
+            "end": 60,
+            "label": "Natural variant in Tottori; unstable; dbSNP:rs281864846"
+          },
+          {
+            "start": 60,
+            "end": 61,
+            "label": "Natural variant in Zambia; dbSNP:rs281860659 and dbSNP:rs111033598"
+          },
+          {
+            "start": 60,
+            "end": 61,
+            "label": "Natural variant in Clinic; unstable; causes alpha-thalassemia"
+          },
+          {
+            "start": 61,
+            "end": 62,
+            "label": "Natural variant in J-Buda; dbSNP:rs33985574"
+          },
+          {
+            "start": 61,
+            "end": 62,
+            "label": "Natural variant in J-Anatolia; dbSNP:rs281865558"
+          },
+          {
+            "start": 62,
+            "end": 63,
+            "label": "Natural variant in Evans; unstable; dbSNP:rs41515649"
+          },
+          {
+            "start": 62,
+            "end": 63,
+            "label": "Natural variant in HBH; hemoglobin Aghia Sophia"
+          },
+          {
+            "start": 63,
+            "end": 64,
+            "label": "Natural variant in Pontoise; unstable; dbSNP:rs34502246"
+          },
+          {
+            "start": 64,
+            "end": 65,
+            "label": "Natural variant in Persepolis; dbSNP:rs33984024"
+          },
+          {
+            "start": 68,
+            "end": 69,
+            "label": "Natural variant in G-Philadelphia; dbSNP:rs1060339"
+          },
+          {
+            "start": 71,
+            "end": 72,
+            "label": "Natural variant in J-Habana; dbSNP:rs281864853"
+          },
+          {
+            "start": 71,
+            "end": 72,
+            "label": "Natural variant in Ozieri; dbSNP:rs281864853"
+          },
+          {
+            "start": 72,
+            "end": 73,
+            "label": "Natural variant in Daneskgah-Teheran; dbSNP:rs281864854"
+          },
+          {
+            "start": 74,
+            "end": 75,
+            "label": "Natural variant in Lille; dbSNP:rs281864856"
+          },
+          {
+            "start": 74,
+            "end": 75,
+            "label": "Natural variant in Chapel Hill; dbSNP:rs33921047"
+          },
+          {
+            "start": 74,
+            "end": 75,
+            "label": "Natural variant in G-Pest; dbSNP:rs281864857"
+          },
+          {
+            "start": 75,
+            "end": 76,
+            "label": "Natural variant in Duan; dbSNP:rs33991223"
+          },
+          {
+            "start": 75,
+            "end": 76,
+            "label": "Natural variant in Q-Iran; dbSNP:rs281864858"
+          },
+          {
+            "start": 76,
+            "end": 77,
+            "label": "Natural variant in Noko; dbSNP:rs33969953"
+          },
+          {
+            "start": 76,
+            "end": 77,
+            "label": "Natural variant in Aztec; dbSNP:rs33969953"
+          },
+          {
+            "start": 77,
+            "end": 78,
+            "label": "Natural variant in Guizhou; dbSNP:rs281864861"
+          },
+          {
+            "start": 78,
+            "end": 79,
+            "label": "Natural variant in Davenport; dbSNP:rs111033602"
+          },
+          {
+            "start": 78,
+            "end": 79,
+            "label": "Natural variant in Stanleyville-2; dbSNP:rs281860607"
+          },
+          {
+            "start": 79,
+            "end": 80,
+            "label": "Natural variant in Singapore; dbSNP:rs281860603"
+          },
+          {
+            "start": 80,
+            "end": 81,
+            "label": "Natural variant in Ann Arbor; unstable; dbSNP:rs281864863"
+          },
+          {
+            "start": 81,
+            "end": 82,
+            "label": "Natural variant in Nigeria; dbSNP:rs281864864"
+          },
+          {
+            "start": 82,
+            "end": 83,
+            "label": "Natural variant in Garden State; dbSNP:rs281864865"
+          },
+          {
+            "start": 84,
+            "end": 85,
+            "label": "Natural variant in Etobicoke; O(2) affinity up; dbSNP:rs281860612"
+          },
+          {
+            "start": 85,
+            "end": 86,
+            "label": "Natural variant in Inkster; O(2) affinity up; dbSNP:rs41331747"
+          },
+          {
+            "start": 85,
+            "end": 86,
+            "label": "Natural variant in Atago; O(2) affinity up; dbSNP:rs281864777"
+          },
+          {
+            "start": 86,
+            "end": 87,
+            "label": "Natural variant in Moabit; unstable; dbSNP:rs281864866"
+          },
+          {
+            "start": 87,
+            "end": 88,
+            "label": "Natural variant in Auckland; unstable; dbSNP:rs281864868"
+          },
+          {
+            "start": 87,
+            "end": 88,
+            "label": "Natural variant in Iwata; unstable; dbSNP:rs281864867"
+          },
+          {
+            "start": 88,
+            "end": 89,
+            "label": "Natural variant in Loire; O(2) affinity up; dbSNP:rs35239527"
+          },
+          {
+            "start": 90,
+            "end": 91,
+            "label": "Natural variant in Handa; O(2) affinity up; dbSNP:rs281864873"
+          },
+          {
+            "start": 91,
+            "end": 92,
+            "label": "Natural variant in dbSNP:rs281864494"
+          },
+          {
+            "start": 91,
+            "end": 92,
+            "label": "Natural variant in Port Phillip; unstable; dbSNP:rs281864874"
+          },
+          {
+            "start": 92,
+            "end": 93,
+            "label": "Natural variant in J-Cape Town; O(2) affinity up; dbSNP:rs281864875"
+          },
+          {
+            "start": 92,
+            "end": 93,
+            "label": "Natural variant in Cemenelum; O(2) affinity up; dbSNP:rs281864876"
+          },
+          {
+            "start": 94,
+            "end": 95,
+            "label": "Natural variant in Bassett; markedly reduced oxygen affinity; dbSNP:rs281864879"
+          },
+          {
+            "start": 94,
+            "end": 95,
+            "label": "Natural variant in Setif; unstable; dbSNP:rs281864878"
+          },
+          {
+            "start": 95,
+            "end": 96,
+            "label": "Natural variant in Denmark Hill; O(2) affinity up; dbSNP:rs281864881"
+          },
+          {
+            "start": 95,
+            "end": 96,
+            "label": "Natural variant in Godavari; O(2) affinity up; dbSNP:rs281864881"
+          },
+          {
+            "start": 97,
+            "end": 98,
+            "label": "Natural variant in Dallas; O(2) affinity up; dbSNP:rs41338947"
+          },
+          {
+            "start": 99,
+            "end": 100,
+            "label": "Natural variant in Turriff; dbSNP:rs281864882"
+          },
+          {
+            "start": 102,
+            "end": 103,
+            "label": "Natural variant in Manitoba; slightly unstable; dbSNP:rs41344646"
+          },
+          {
+            "start": 103,
+            "end": 104,
+            "label": "Natural variant in Contaldo; unstable; dbSNP:rs63750752"
+          },
+          {
+            "start": 103,
+            "end": 104,
+            "label": "Natural variant in Charolles; dbSNP:rs63750073"
+          },
+          {
+            "start": 109,
+            "end": 110,
+            "label": "Natural variant in Suan-Dok; unstable; causes alpha-thalassemia; dbSNP:rs41479844"
+          },
+          {
+            "start": 110,
+            "end": 111,
+            "label": "Natural variant in Petah Tikva; unstable; causes alpha-thalassemia; dbSNP:rs28928889"
+          },
+          {
+            "start": 112,
+            "end": 113,
+            "label": "Natural variant in Hopkins-II; unstable; dbSNP:rs281864885"
+          },
+          {
+            "start": 113,
+            "end": 114,
+            "label": "Natural variant in Twin Peaks; dbSNP:rs281860618"
+          },
+          {
+            "start": 114,
+            "end": 115,
+            "label": "Natural variant in Nouakchott; dbSNP:rs267607269"
+          },
+          {
+            "start": 114,
+            "end": 115,
+            "label": "Natural variant in Chiapas; dbSNP:rs267607269"
+          },
+          {
+            "start": 114,
+            "end": 115,
+            "label": "Natural variant in Melusine; dbSNP:rs281864887"
+          },
+          {
+            "start": 115,
+            "end": 116,
+            "label": "Natural variant in J-Tongariki; dbSNP:rs281864888"
+          },
+          {
+            "start": 116,
+            "end": 117,
+            "label": "Natural variant in Ube-4; dbSNP:rs281864946"
+          },
+          {
+            "start": 116,
+            "end": 117,
+            "label": "Natural variant in Zaire"
+          },
+          {
+            "start": 117,
+            "end": 118,
+            "label": "Natural variant in Phnom Penh"
+          },
+          {
+            "start": 118,
+            "end": 119,
+            "label": "Natural variant in Grady"
+          },
+          {
+            "start": 120,
+            "end": 121,
+            "label": "Natural variant in J-Meerut/J-Birmingham; dbSNP:rs36075744"
+          },
+          {
+            "start": 121,
+            "end": 122,
+            "label": "Natural variant in Owari; dbSNP:rs35187567"
+          },
+          {
+            "start": 122,
+            "end": 123,
+            "label": "Natural variant in Westmead; dbSNP:rs41479347"
+          },
+          {
+            "start": 125,
+            "end": 126,
+            "label": "Natural variant in Quong Sze; causes alpha-thalassemia; dbSNP:rs41397847"
+          },
+          {
+            "start": 125,
+            "end": 126,
+            "label": "Natural variant in Plasencia; family with moderate microcytosis and hypochromia; dbSNP:rs41397847"
+          },
+          {
+            "start": 126,
+            "end": 127,
+            "label": "Natural variant in West One; dbSNP:rs33957766"
+          },
+          {
+            "start": 126,
+            "end": 127,
+            "label": "Natural variant in Fukutomi; O(2) affinity up; dbSNP:rs33957766"
+          },
+          {
+            "start": 126,
+            "end": 127,
+            "label": "Natural variant in Montefiore; O(2) affinity up; dbSNP:rs33933481"
+          },
+          {
+            "start": 127,
+            "end": 128,
+            "label": "Natural variant in Jackson; dbSNP:rs33972894"
+          },
+          {
+            "start": 129,
+            "end": 130,
+            "label": "Natural variant in Tunis-Bizerte; unstable; causes alpha-thalassemia; dbSNP:rs281864889"
+          },
+          {
+            "start": 130,
+            "end": 131,
+            "label": "Natural variant in Yuda; O(2) affinity down; dbSNP:rs41528545"
+          },
+          {
+            "start": 130,
+            "end": 131,
+            "label": "Natural variant in Sun Prairie; unstable; dbSNP:rs41529844"
+          },
+          {
+            "start": 131,
+            "end": 132,
+            "label": "Natural variant in Questembert; highly unstable; causes alpha-thalassemia; dbSNP:rs63751417"
+          },
+          {
+            "start": 133,
+            "end": 134,
+            "label": "Natural variant in Val de Marne; O(2) affinity up; dbSNP:rs56308100 and dbSNP:rs55948437"
+          },
+          {
+            "start": 135,
+            "end": 136,
+            "label": "Natural variant in Pavie; dbSNP:rs63749809"
+          },
+          {
+            "start": 136,
+            "end": 137,
+            "label": "Natural variant in Chicago; dbSNP:rs41364652"
+          },
+          {
+            "start": 136,
+            "end": 137,
+            "label": "Natural variant in Bibba; unstable; causes alpha-thalassemia; dbSNP:rs41469945"
+          },
+          {
+            "start": 136,
+            "end": 137,
+            "label": "Natural variant in Toyama; dbSNP:rs41469945"
+          },
+          {
+            "start": 138,
+            "end": 139,
+            "label": "Natural variant in Attleboro; O(2) affinity up; dbSNP:rs63750801"
+          },
+          {
+            "start": 139,
+            "end": 140,
+            "label": "Natural variant in Hanamaki; O(2) affinity up; dbSNP:rs41361546"
+          },
+          {
+            "start": 139,
+            "end": 140,
+            "label": "Natural variant in Tokoname; O(2) affinity up; dbSNP:rs56348461"
+          },
+          {
+            "start": 140,
+            "end": 141,
+            "label": "Natural variant in Rouen/Ethiopia; O(2) affinity up; dbSNP:rs55870409"
+          },
+          {
+            "start": 141,
+            "end": 142,
+            "label": "Natural variant in Nunobiki; O(2) affinity up; dbSNP:rs63750134"
+          },
+          {
+            "start": 141,
+            "end": 142,
+            "label": "Natural variant in Suresnes; O(2) affinity up; dbSNP:rs33935328"
+          },
+          {
+            "start": 141,
+            "end": 142,
+            "label": "Natural variant in Legnano; O(2) affinity up; dbSNP:rs33935328"
+          },
+          {
+            "start": 141,
+            "end": 142,
+            "label": "Natural variant in Singapore; dbSNP:rs33935328"
+          },
+          {
+            "start": 9,
+            "end": 10,
+            "label": "Sequence conflict in Ref. 13; BAD97112"
+          },
+          {
+            "start": 4,
+            "end": 18,
+            "label": "Helix "
+          },
+          {
+            "start": 18,
+            "end": 21,
+            "label": "Helix "
+          },
+          {
+            "start": 21,
+            "end": 36,
+            "label": "Helix "
+          },
+          {
+            "start": 37,
+            "end": 43,
+            "label": "Helix "
+          },
+          {
+            "start": 44,
+            "end": 47,
+            "label": "Beta strand "
+          },
+          {
+            "start": 49,
+            "end": 52,
+            "label": "Beta strand "
+          },
+          {
+            "start": 53,
+            "end": 72,
+            "label": "Helix "
+          },
+          {
+            "start": 72,
+            "end": 75,
+            "label": "Turn "
+          },
+          {
+            "start": 76,
+            "end": 80,
+            "label": "Helix "
+          },
+          {
+            "start": 81,
+            "end": 87,
+            "label": "Helix "
+          },
+          {
+            "start": 87,
+            "end": 92,
+            "label": "Helix "
+          },
+          {
+            "start": 96,
+            "end": 113,
+            "label": "Helix "
+          },
+          {
+            "start": 114,
+            "end": 117,
+            "label": "Turn "
+          },
+          {
+            "start": 119,
+            "end": 138,
+            "label": "Helix "
+          },
+          {
+            "start": 138,
+            "end": 141,
+            "label": "Helix "
+          }
+        ]
+      }
+    ],
+    "pdb": [
+      "1A00",
+      "1A01",
+      "1A0U",
+      "1A0Z",
+      "1A3N",
+      "1A3O",
+      "1A9W",
+      "1ABW"
+    ],
+    "genes": [
+      "ENSG00000188536.14",
+      "ENSG00000206172.9"
+    ]
+  },
+  {
+    "id": "P01942",
+    "target": "P01942.2",
+    "name": "Hba",
+    "species": "Mus musculus",
+    "sequence": "MVLSGEDKSNIKAAWGKIGGHGAEYGAEALERMFASFPTTKTYFPHFDVSHGSAQVKGHGKKVADALASAAGHLDDLPGALSALSDLHAHKLRVDPVNFKLLSHCLLVTLASHHPADFTPAVHASLDKFLASVSTVLTSKYR",
+    "kind": "Protein",
+    "source": {
+      "label": "UniProt",
+      "version": "2",
+      "url": "https://www.uniprot.org/uniprotkb/P01942",
+      "retrieved": "2026-12-15",
+      "checksum": "1edc6f395768bc307bde6ecfd814bb5bc87d0840c4b924adedeb6d007b65ff7c"
+    },
+    "tracks": [
+      {
+        "name": "序列注释",
+        "target": "P01942.2",
+        "source": "UniProt P01942.2",
+        "rows": [
+          {
+            "start": 0,
+            "end": 1,
+            "label": "Initiator methionine Removed"
+          },
+          {
+            "start": 1,
+            "end": 142,
+            "label": "Chain Hemoglobin subunit alpha"
+          },
+          {
+            "start": 95,
+            "end": 104,
+            "label": "Peptide Hemopressin"
+          },
+          {
+            "start": 1,
+            "end": 142,
+            "label": "Domain Globin"
+          },
+          {
+            "start": 58,
+            "end": 59,
+            "label": "Binding site "
+          },
+          {
+            "start": 87,
+            "end": 88,
+            "label": "Binding site proximal binding residue"
+          },
+          {
+            "start": 3,
+            "end": 4,
+            "label": "Modified residue Phosphoserine"
+          },
+          {
+            "start": 7,
+            "end": 8,
+            "label": "Modified residue N6-succinyllysine"
+          },
+          {
+            "start": 11,
+            "end": 12,
+            "label": "Modified residue N6-succinyllysine"
+          },
+          {
+            "start": 16,
+            "end": 17,
+            "label": "Modified residue N6-acetyllysine; alternate"
+          },
+          {
+            "start": 16,
+            "end": 17,
+            "label": "Modified residue N6-succinyllysine; alternate"
+          },
+          {
+            "start": 24,
+            "end": 25,
+            "label": "Modified residue Phosphotyrosine"
+          },
+          {
+            "start": 35,
+            "end": 36,
+            "label": "Modified residue Phosphoserine"
+          },
+          {
+            "start": 40,
+            "end": 41,
+            "label": "Modified residue N6-succinyllysine"
+          },
+          {
+            "start": 49,
+            "end": 50,
+            "label": "Modified residue Phosphoserine"
+          },
+          {
+            "start": 102,
+            "end": 103,
+            "label": "Modified residue Phosphoserine"
+          },
+          {
+            "start": 108,
+            "end": 109,
+            "label": "Modified residue Phosphothreonine"
+          },
+          {
+            "start": 111,
+            "end": 112,
+            "label": "Modified residue Phosphoserine"
+          },
+          {
+            "start": 124,
+            "end": 125,
+            "label": "Modified residue Phosphoserine"
+          },
+          {
+            "start": 131,
+            "end": 132,
+            "label": "Modified residue Phosphoserine"
+          },
+          {
+            "start": 134,
+            "end": 135,
+            "label": "Modified residue Phosphothreonine"
+          },
+          {
+            "start": 137,
+            "end": 138,
+            "label": "Modified residue Phosphothreonine"
+          },
+          {
+            "start": 138,
+            "end": 139,
+            "label": "Modified residue Phosphoserine"
+          },
+          {
+            "start": 25,
+            "end": 26,
+            "label": "Natural variant in allele chain C(1) and in strain: NB"
+          },
+          {
+            "start": 62,
+            "end": 63,
+            "label": "Natural variant in allele chain C(1) and in strain: NB"
+          },
+          {
+            "start": 68,
+            "end": 69,
+            "label": "Natural variant in allele chains A, C(2), D(2), F, G(1) and G(2) and in strain: C57BL"
+          },
+          {
+            "start": 68,
+            "end": 69,
+            "label": "Natural variant in allele chain B(2) and in 1 BALB/C strain sequence"
+          },
+          {
+            "start": 78,
+            "end": 79,
+            "label": "Natural variant in allele chains F and G(2)"
+          },
+          {
+            "start": 5,
+            "end": 17,
+            "label": "Helix "
+          },
+          {
+            "start": 18,
+            "end": 21,
+            "label": "Helix "
+          },
+          {
+            "start": 21,
+            "end": 36,
+            "label": "Helix "
+          },
+          {
+            "start": 38,
+            "end": 43,
+            "label": "Helix "
+          },
+          {
+            "start": 44,
+            "end": 47,
+            "label": "Beta strand "
+          },
+          {
+            "start": 53,
+            "end": 70,
+            "label": "Helix "
+          },
+          {
+            "start": 77,
+            "end": 80,
+            "label": "Turn "
+          },
+          {
+            "start": 86,
+            "end": 91,
+            "label": "Helix "
+          },
+          {
+            "start": 96,
+            "end": 113,
+            "label": "Helix "
+          },
+          {
+            "start": 114,
+            "end": 117,
+            "label": "Turn "
+          },
+          {
+            "start": 119,
+            "end": 137,
+            "label": "Helix "
+          },
+          {
+            "start": 137,
+            "end": 141,
+            "label": "Helix "
+          }
+        ]
+      }
+    ],
+    "pdb": [
+      "3HRW"
+    ],
+    "genes": []
+  }
+]

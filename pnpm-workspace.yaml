@@ -12,3 +12,10 @@ onlyBuiltDependencies:
   - esbuild
   - protobufjs
   - "@google/genai"
+
+# Saguaro 的 ESM 入口在运行时导入这两个上游开发依赖。
+packageExtensions:
+  '@rcsb/rcsb-saguaro@3.3.0':
+    dependencies:
+      uniqid: ^5.4.0
+      '@floating-ui/dom': ^1.7.6
