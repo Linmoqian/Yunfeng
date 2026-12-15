@@ -7,7 +7,8 @@ use yunfeng_hardware::{
     uart::{Driver, Port},
 };
 
-struct Fixture;
+#[derive(Default)]
+struct Fixture(u32);
 impl Driver for Fixture {
     fn ports(&mut self) -> io::Result<Vec<Port>> {
         Ok(vec![Port {
@@ -17,6 +18,12 @@ impl Driver for Fixture {
         }])
     }
     fn open(&mut self, _: &Port, baud: u32) -> io::Result<Box<dyn Read>> {
+        if baud == 460800 {
+            self.0 += 1;
+            return Ok(Box::new(Cursor::new(
+                format!("FW fw-0{}\n", self.0).into_bytes(),
+            )));
+        }
         if baud == 230400 {
             return Ok(Box::new(Cursor::new("FW fw-01\r\n".as_bytes())));
         }
@@ -29,7 +36,11 @@ impl Driver for Fixture {
 
 fn main() -> io::Result<()> {
     if std::env::args().nth(1).as_deref() == Some("--program") {
-        return yunfeng_hardware::programmer::serve_with(&mut Fixture);
+        return yunfeng_hardware::programmer::serve_with(&mut Fixture::default());
     }
-    serve(BufReader::new(io::stdin()), io::stdout().lock(), Fixture)
+    serve(
+        BufReader::new(io::stdin()),
+        io::stdout().lock(),
+        Fixture::default(),
+    )
 }

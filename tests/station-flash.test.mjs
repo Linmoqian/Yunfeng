@@ -110,3 +110,18 @@ test("只有无版本启动日志时不能通过启动验收",tls,async t=>{
   assert.equal(done.verified,true);
   assert.equal(done.boot.state,"unverified");
 });
+
+test("自动迭代每轮重新构建并串联定向传输、写入和启动，耗尽后停止",tls,async t=>{
+  const {b,call,target,receive,write}=await setup(t,false,460800);
+  const run=n=>call("iterate",write,"write-"+n,...target,"--build","fw-0"+n,"--receive",receive.id);
+  const one=await run(1);
+  assert.equal(one.boot.state,"passed");
+  assert.equal(one.buildId,"fw-01");
+  await assert.rejects(run(1),/BUILD_EXISTS/);
+  const two=await run(2);
+  assert.equal(two.boot.state,"passed");
+  assert.equal(two.buildId,"fw-02");
+  assert.notEqual(one.digest,two.digest);
+  await assert.rejects(run(3),/DELEGATION_DENIED/);
+  await assert.rejects(b.run("operation","--id","write-3"));
+});

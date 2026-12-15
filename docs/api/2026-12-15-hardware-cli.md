@@ -184,3 +184,7 @@ ESP32-S3 的 uid 为冒号分隔的六字节 MAC，不传 serial，interface 与
 设备端另发 `delegate --action firmware.flash --board <板型> --recipe <配方摘要>`，调用者、任务、项目和板卡与收件一致。发起端使用 `flash --peer <节点> --program <程序> --delegation <写入委托> --project <工程> --task <任务> --resource target --build <已收构建号> --id <新写入操作号>`。按该操作号使用 remote-operation 查询，dispatching 只能说明设备端已受理。unknown 必须核对设备，禁止用新号自动重试。
 
 写入委托还允许按登记参数在复位后观察至多 5 秒新日志。查询须分别查看 verified、boot.state 和 gap。启动判定不沿用旧采集数据，缺少版本行时为 unverified。若设备只在复位瞬间输出一次，可能需要在测试固件上延后版本行。
+
+## 单轮自动迭代
+
+使用与 flash 相同的参数，把命令名改成 iterate，并增加 `--receive <收件委托号>`。每次指定全新的 --build 和 --id。自动调用本机已登记配方，复验并发布该轮构建，再用独立委托发起一次写入，最多查询 300 秒。只有返回的构建号和摘要相同、写入校验成功且本轮启动通过，才返回 accepted=true 和零退出码。重复构建号报 BUILD_EXISTS。传输失败、撤权或额度不足会停止后续动作。通信超时须用原写入号查询，不自动补发。

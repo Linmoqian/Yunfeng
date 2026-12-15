@@ -11,6 +11,7 @@ import { bind, ports } from './bindings.js';
 import { remote } from './remote.js';
 import { transfer } from './transfer.js';
 import { assignment } from './assignment.js';
+import { iterate } from './iterate.js';
 import { build } from './build.js';
 
 const target = ['--peer','--program','--id','--task','--delegation'];
@@ -24,6 +25,7 @@ const optionsByAction: Record<string, string[]> = {
 	agent: ['--name'], assign: [...target,'--agent','--digest'],
 	recipe: ['--project'],build:['--project','--task','--id'],
 	delegate: ['--caller-node','--caller-member','--project','--task','--resource','--action','--baud','--ttl-ms','--max-ms','--count','--digest','--bytes','--recipe','--board'],
+	iterate:[...target,'--project','--resource','--build','--receive'],
 	profile:['--resource'], flash:[...target,'--project','--resource','--build'],
 	publish: [...target,'--project','--resource','--part'],
 	transfer: [...target,'--project','--resource','--file','--part'],
@@ -55,6 +57,7 @@ function help() {
 		network: 'network | pair --address <https-endpoint> | pairings | confirm --session <id> (stdin) | unpair --peer <id> | callers',
 		program: 'register --owner-name <owner> --name <program> | enable | disable | delegations',
 		firmware:'recipe --project <project> (stdin JSON) | build --project <project> --task <task> --id <build>',
+		iterate:'iterate --build <new build id> --receive <receive grant> (flash options with separate write id)',
 		flash:'profile --resource <board alias> (stdin JSON) | delegate --action firmware.flash --board <board> --recipe <digest> | flash --project <project> --resource <board alias> --build <received build id> (remote target with separate write id)',
 		publish:'delegate --action firmware.receive --board <board> --recipe <digest> | publish --project <project> --resource <board alias> (remote target with build id)',
 		agent: 'agent --name <name> | assign --agent <member> --digest <approved sha256> (remote target)',
@@ -95,6 +98,7 @@ async function execute([action, ...args]: string[]) {
 	const runtime = await running(home);
 	if (action === 'status') return runtime ? { ...await manage(home, action), program: await program(home, runtime) } : { running: false };
 	if (!runtime) throw new StationError('NOT_RUNNING');
+	if (action === 'iterate') return iterate(home,runtime,options);
 	if (action === 'profile') {
 		const {resource,board}=await stationRequest(home,runtime,'delegations/profile',{
 			resource:options.get('--resource'),profile:await readTemplate(),
