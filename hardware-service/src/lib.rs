@@ -1,6 +1,7 @@
 //! 硬件服务私有协议，驱动只由进程启动代码注入。
 //! Created on 2026-12-15
 //! @author: https://github.com/Linmoqian
+mod capture;
 mod resources;
 pub mod uart;
 #[cfg(windows)]
@@ -32,7 +33,7 @@ fn handle(input: Value, ready: &mut bool, resources: &mut Resources) -> Value {
         }
         let mut capabilities = vec!["resource.reserve", "resource.release", "resource.inspect"];
         if cfg!(windows) {
-            capabilities.extend(["uart.list", "uart.open"]);
+            capabilities.extend(["uart.list", "uart.open", "uart.read"]);
         }
         return json!({"id": id, "result": {
             "protocol": 1, "version": env!("CARGO_PKG_VERSION"), "capabilities": capabilities
@@ -90,7 +91,7 @@ pub fn serve(
     let mut ready = false;
     let mut resources = Resources::new(driver);
     loop {
-        let message = match resources.expire() {
+        let message = match resources.poll() {
             Some(wait) => match rx.recv_timeout(wait) {
                 Ok(message) => message,
                 Err(RecvTimeoutError::Timeout) => continue,

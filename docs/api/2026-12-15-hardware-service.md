@@ -167,3 +167,17 @@ HW-09 在 Windows 声明 `uart.list` 和 `uart.open`。驱动能力与设备当�
 绑定摘要使用 UTF-8 紧凑 JSON 数组 `[identity,location]`。identity 取有[唯一标识](https://learn.microsoft.com/en-us/windows-hardware/drivers/install/instance-ids)的设备实例，复合 USB 接口可用同 VID/PID 的直接父设备序列与接口标识组合。location 取[首个设备位置路径](https://learn.microsoft.com/en-us/windows-hardware/drivers/install/devpkey-device-locationpaths)。缺项拒绝。COM 号只供首次登记时选择，连接按摘要复查。打开端口可能影响驱动控制线，实机复核板卡复位行为后再验收。
 
 私有失败码包括 INVALID_REQUEST、RESOURCE_UNKNOWN、NOT_OWNER、LEASE_EXPIRED、RESOURCE_BUSY、DEVICE_ABSENT、DEVICE_MISMATCH、DEVICE_AMBIGUOUS、TOO_MANY_PORTS 和 UART_UNAVAILABLE。独占失败或系统拒绝访问均按 RESOURCE_BUSY 处理。清单非空却没有符合绑定的设备时报告 DEVICE_MISMATCH，不据此判断设备已被替换。
+
+## 串口快照与游标
+
+HW-10 在 Windows 声明只读 `uart.read`。限已握手的私有标准流。在 `uart.open` 成功后按原操作 id 和 resource 读取，after 取上次 cursor，首次取 0。轮询与界面刷新解耦。驱动按 [Win32 非阻塞读取](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-commtimeouts)配置，空闲时约每 2 毫秒检查一次，不保证实时性。无新字节时返回空数组。
+
+| result 字段 | 类型与含义 |
+| --- | --- |
+| rows | 最多 4 条，每条最多 1024 个原始字节。每通道仅缓存最近 256 条，未主动录制时不写文件 |
+| rows[].seq、timeUs | 从 1 递增的批次号和进程内单调时钟微秒数。跨进程不可直接比较 |
+| rows[].hex、text | 原始字节的小写十六进制串与增量 UTF-8 解码。跨批字符在补齐后显示，非法序列显示替代字符。原始字节始终保留在对应批次中 |
+| cursor、gap | 返回的最后一个批次号，空批次沿用 after。gap 为从 after 到首条返回记录之前被覆盖的批次数，不含驱动层无法观测的丢失 |
+| disconnected | 底层读取出错时为 true。仍可读取缓存，禁止原地重连，须释放后按新操作重新核验 |
+
+重复读取相同游标不会重复消费或解码缓存。无权读取返回 NOT_OWNER，只有预留而未连接返回 NOT_CONNECTED。缺少有效非负整数游标返回 INVALID_REQUEST，超前游标返回 INVALID_CURSOR。断线后直接再次打开返回 UART_DISCONNECTED。释放、过期和进程退出清除本通道缓存。

@@ -99,7 +99,7 @@ export async function program(home: string, runtime: Runtime, refresh = false) {
 		const hardware = await request(runtime.server + '/api/hardware/status');
 		if (hardware.protocol !== 1 || !Array.isArray(hardware.capabilities)) throw new StationError('INCOMPATIBLE');
 		const capabilities = hardware.capabilities.map((id: unknown) => ({
-			id, effect: id === 'resource.inspect' || id === 'uart.list' ? 'read' : 'write', cancellable: id === 'resource.reserve',
+			id, effect: id === 'resource.inspect' || id === 'uart.list' || id === 'uart.read' ? 'read' : 'write', cancellable: id === 'resource.reserve',
 		}));
 		await call({ action: 'publishProgram', catalog: { version: hardware.version, capabilities, resources: [] } });
 	}

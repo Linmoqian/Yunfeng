@@ -1,6 +1,7 @@
 //! 本机通道按物理标识互斥，多个资源别名共用一个占用者。
 //! Created on 2026-12-15
 //! @author: https://github.com/Linmoqian
+use crate::capture::Capture;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -16,7 +17,7 @@ struct Binding {
 }
 
 struct Lease {
-    uart: Option<Box<dyn std::io::Read>>,
+    uart: Option<Capture>,
     _lock: File,
     owner: String,
     expires: Instant,
@@ -39,6 +40,7 @@ fn lock_channel(key: &str) -> Result<File, TryLockError> {
 }
 
 pub(crate) struct Resources {
+    epoch: Instant,
     driver: Box<dyn crate::uart::Driver>,
     aliases: HashMap<String, String>,
     leases: HashMap<String, Lease>,
@@ -47,11 +49,23 @@ pub(crate) struct Resources {
 impl Resources {
     pub(crate) fn new(driver: impl crate::uart::Driver + 'static) -> Self {
         Self {
+            epoch: Instant::now(),
             driver: Box::new(driver),
             aliases: HashMap::new(),
             leases: HashMap::new(),
         }
     }
+    pub(crate) fn poll(&mut self) -> Option<Duration> {
+        let mut wait = self.expire()?;
+        for lease in self.leases.values_mut() {
+            if let Some(uart) = lease.uart.as_mut().filter(|c| !c.disconnected()) {
+                uart.poll(self.epoch);
+                wait = wait.min(Duration::from_millis(2));
+            }
+        }
+        Some(wait)
+    }
+
     pub(crate) fn expire(&mut self) -> Option<Duration> {
         let now = Instant::now();
         self.leases.retain(|_, lease| now < lease.expires);
@@ -96,7 +110,7 @@ impl Resources {
         }
         if !matches!(
             input["action"].as_str(),
-            Some("reserve" | "release" | "inspect" | "uart.open")
+            Some("reserve" | "release" | "inspect" | "uart.open" | "uart.read")
         ) {
             return json!({"id":id,"error":"UNSUPPORTED"});
         }
@@ -107,6 +121,18 @@ impl Resources {
             return json!({"id":id,"error":"RESOURCE_UNKNOWN"});
         };
         let now = Instant::now();
+        if input["action"] == "uart.read" {
+            let Some(lease) = self.leases.get(key).filter(|l| l.owner == id) else {
+                return json!({"id":id,"error":"NOT_OWNER"});
+            };
+            let Some(capture) = &lease.uart else {
+                return json!({"id":id,"error":"NOT_CONNECTED"});
+            };
+            let Some(after) = input["after"].as_u64() else {
+                return json!({"id":id,"error":"INVALID_REQUEST"});
+            };
+            return capture.snapshot(id, after);
+        }
         if input["action"] == "uart.open" {
             if input.as_object().is_none_or(|o| o.len() != 4)
                 || !input["baud"]
@@ -118,13 +144,16 @@ impl Resources {
             let Some(lease) = self.leases.get_mut(key).filter(|lease| lease.owner == id) else {
                 return json!({"id":id,"error":"NOT_OWNER"});
             };
+            if lease.uart.as_ref().is_some_and(Capture::disconnected) {
+                return json!({"id":id,"error":"UART_DISCONNECTED"});
+            }
             if lease.uart.is_some() {
                 return json!({"id":id,"error":"RESOURCE_BUSY"});
             }
             let baud = input["baud"].as_u64().unwrap_or_default() as u32;
             return match crate::uart::connect(self.driver.as_mut(), key, baud) {
                 Ok(stream) if Instant::now() < lease.expires => {
-                    lease.uart = Some(stream);
+                    lease.uart = Some(Capture::new(stream));
                     json!({"id":id,"result":{"state":"connected","baud":baud}})
                 }
                 Ok(_) => json!({"id":id,"error":"LEASE_EXPIRED"}),
