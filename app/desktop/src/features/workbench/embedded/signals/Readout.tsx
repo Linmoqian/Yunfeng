@@ -36,7 +36,9 @@ export function Readout({samples,sim}:{samples:number[];sim:boolean}) {
     arm(false);
   },[armed,data,level,samples]);
   return <>
-    <div>
+    <details onToggle={e=>expand(e.currentTarget.open)}>
+      <summary><span>分析参数</span><span>{rate ? rate+" Hz" : "设置采样率"} · {mode} · {win}窗</span></summary>
+      {expanded && <div>
       <label>采样率 Hz<input type="number" value={rate} readOnly={sim} disabled={armed||!!capture} min="0" max="1000000000"
         placeholder="等间隔采样" onChange={e=>setRate(e.target.value)}/></label>
       <label>信号处理<select disabled={armed||!!capture} value={mode} onChange={e=>setMode(e.target.value)}>
@@ -46,18 +48,14 @@ export function Readout({samples,sim}:{samples:number[];sim:boolean}) {
       <label>窗函数<select value={win} onChange={e=>setWin(e.target.value)}>
         {["矩形","Hann","Hamming","Blackman"].map(v=><option key={v}>{v}</option>)}
       </select></label>
-    </div>
-    <details onToggle={e=>expand(e.currentTarget.open)}>
-      <summary>校准与导出</summary>
-      <div>
         <label>增益<input type="number" value={gain} disabled={armed||!!capture} onChange={e=>setGain(e.target.value)}/></label>
         <label>偏置<input type="number" value={bias} disabled={armed||!!capture} onChange={e=>setBias(e.target.value)}/></label>
-        {expanded && data.length>0 && <>
+        {data.length>0 && <>
           <span>原值 {fmt(raw[index])} → {fmt(data[index])}</span>
           <a download={sim?"simulation.csv":"signal.csv"} href={"data:text/csv;charset=utf-8,"+encodeURIComponent(
             ["sample,raw,value",...data.map((v,i)=>[i+1,raw[i],v].join(","))].join("\r\n"))}>导出 CSV</a>
         </>}
-      </div>
+      </div>}
     </details>
     <div className={styles.trigger}>
       {capture ? <>
@@ -70,9 +68,9 @@ export function Readout({samples,sim}:{samples:number[];sim:boolean}) {
       </>}
     </div>
     {data.length>0 ? <>
+      <Trace data={data} index={index} seek={seek}/>
       <div className={styles.stats}>{Object.entries(stats).map(([k,v])=>
         <div key={k}>{k}<output aria-label={k}>{fmt(v)}</output></div>)}</div>
-      <Trace data={data} index={index} seek={seek}/>
       <Spectrum data={data} rate={Number(rate)} win={win}/>
     </> : <p>{!valid?"请核对增益、偏置与数值范围。":samples.length?"请填写采样率，截止频率应大于零且低于采样率一半。":"等待完整数据帧"}</p>}
   </>;

@@ -31,11 +31,11 @@ export function WorkspaceWorkbench({ tasks, onOpen, onUtility, infoRef }: {
     { id: "files", label: "文件", icon: FolderOpen }, { id: "devices", label: "设备", icon: MonitorSmartphone },
     { id: "terminal", label: "终端", icon: Terminal },
   ];
-  return <div className={styles.pane}>
-    <div className={styles.sectionTitle} data-workbench-content><Tabs size="small" activeKey={active} onChange={(id) => { setActive(id); if (id === "terminal") setTerminalOpened(true); }} items={tabDefinitions.map((tab) => ({ key: tab.id, label: <span title={tab.label} aria-label={tab.label}><tab.icon size={17} /></span> }))} />
+  return <div className={[styles.pane,styles.workbench].join(" ")}>
+    <div className={styles.sectionTitle} data-workbench-content><Tabs tabBarGutter={0} size="small" activeKey={active} onChange={(id) => { setActive(id); if (id === "terminal") setTerminalOpened(true); }} items={tabDefinitions.map((tab) => ({ key: tab.id, label: <span title={tab.label} aria-label={tab.label}><tab.icon size={17} aria-hidden />{tab.label}</span> }))} />
       <Dropdown trigger={["click"]} menu={{ items: [...WORKBENCH_TOOLS.map((tool) => ({ key: tool.id, label: tool.label, icon: <tool.icon size={14} />, disabled: tools.includes(tool.id) })), { type: "divider" }, { key: "manage", label: "工作台拓展中心" }], onClick: ({ key }) => {
         if (key === "manage") setManage(true); else { setTools((current) => [...current, key]); setActive("task"); }
-      } }}><button className={shell.iconButton} type="button" aria-label="添加或管理工具"><Plus size={16} /></button></Dropdown>
+      } }}><button className={shell.iconButton} type="button" aria-label="添加或管理工具" title="添加或管理工具"><Plus size={18} /></button></Dropdown>
     </div>
     <div className={styles.rail} data-workbench-rail>{tabDefinitions.map((tab) => <button key={tab.id} className={shell.iconButton} type="button" title={tab.label} aria-label={`查看${tab.label}`} onClick={() => { setActive(tab.id); onUtility(tab.id === "task" ? "board" : tab.id === "terminal" ? "tool-terminal" : `workbench-${tab.id}`, tab.id === "task" ? "任务栏" : tab.label); }}><tab.icon size={17} /></button>)}</div>
     <div ref={infoRef} data-workbench-content hidden={active !== "task"} className={styles.taskSlot} />

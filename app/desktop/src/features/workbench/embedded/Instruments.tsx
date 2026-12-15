@@ -2,7 +2,7 @@
  * Created on 2026-12-16
  * @author: https://github.com/Linmoqian
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { Cable, ChartNoAxesCombined, Cpu, Monitor, Radio, RefreshCw, Activity, Bookmark } from "lucide-react";
 import { Analyzer } from "./signals/Analyzer";
 import { EvidencePanel } from "./EvidencePanel";
@@ -61,13 +61,28 @@ const views = [
   { label: "证据", icon: Bookmark },
 ];
 
+function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.altKey || event.metaKey || event.ctrlKey) return;
+  const buttons = Array.from(event.currentTarget.querySelectorAll("button"));
+  const index = buttons.findIndex(button => button === event.target);
+  if (index < 0) return;
+  const columns = buttons.filter(button => button.offsetTop === buttons[0].offsetTop).length;
+  const step = new Map([["ArrowLeft",-1],["ArrowRight",1],["ArrowDown",columns],["ArrowUp",-columns]]);
+  const delta = step.get(event.key);
+  if (delta === undefined && event.key !== "Home" && event.key !== "End") return;
+  event.preventDefault();
+  const next = delta === undefined ? (event.key === "Home" ? 0 : buttons.length - 1)
+    : (index + delta + buttons.length) % buttons.length;
+  buttons[next].focus();
+}
+
 export function Instruments({ source, taskId }: { source?: Source; taskId: string }) {
   const [label, select] = useState(views[0].label);
   const current = views.find(view => view.label === label) ?? views[0];
   return <div className={styles.instruments}>
-    <div className={styles.tabs} role="group" aria-label="选择视图">
+    <div className={styles.tabs} role="group" aria-label="选择视图" onKeyDown={moveFocus}>
       {views.map(view => <button key={view.label} type="button" aria-pressed={current === view}
-        onClick={() => select(view.label)}><view.icon size={15} aria-hidden />{view.label}</button>)}
+        onClick={() => select(view.label)}><view.icon size={16} aria-hidden /><span>{view.label}</span></button>)}
     </div>
     {source && <SerialConsole key={JSON.stringify([taskId,source.nodeId,source.memberId])}
       source={source} view={current.label} can={current===views[1]} hidden={current !== views[0] && current !== views[1]} />}

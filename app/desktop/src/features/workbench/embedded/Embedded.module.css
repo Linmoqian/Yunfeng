@@ -2,7 +2,10 @@
  * Created on 2026-12-16
  * @author: https://github.com/Linmoqian
  */
-.tools {display:flex; flex-wrap:wrap; gap:6px; min-width:0; container:embedded / inline-size}
+.tools {display:flex; flex-wrap:wrap; gap:8px; min-width:0; container:embedded / inline-size;
+  --tap:44px; --tint:color-mix(in srgb,var(--yf-brand-primary) 11%,var(--yf-bg-canvas))}
+.tools :where(button,input:not([type=checkbox],[type=radio]),select,summary) {min-height:var(--tap)}
+.tools :where(button) {min-width:var(--tap)}
 .tools:has(> aside), .tools:has(> .workbench) {flex:1; min-height:0; overflow:hidden}
 .tools > button {
   position:static; display:inline-flex; align-items:center; justify-content:center; flex:1; gap:5px;
@@ -10,25 +13,26 @@
   border:1px solid var(--yf-border-default); padding:6px 8px; border-radius:var(--yf-radius-md); cursor:pointer;
 }
 .entry:has(+ aside) {display:none}
-.tools > button:hover, .bar button:hover {color:var(--yf-brand-primary)}
+.tools > button:hover, .bar button:enabled:hover {color:var(--yf-brand-primary);background:var(--tint)}
 .tools > aside {width:100%; max-width:100%; min-width:0; height:100%; resize:none; border:0; padding:8px}
 .workbench {display:flex; flex-direction:column; width:100%; min-height:0; height:100%; overflow:auto; scrollbar-width:none}
 .workbench > [hidden] {display:none!important}
 .devices,.content,.diagnosis {min-width:0; min-height:0; overflow:auto; scrollbar-width:none}
-.devices {flex:0 1 auto; max-height:36%; background:var(--yf-bg-surface); border-bottom:1px solid var(--yf-border-divider)}
+.devices {flex:0 1 auto; max-height:36%; background:var(--yf-bg-surface); border-bottom:1px solid var(--yf-border-divider);border-radius:var(--yf-radius-md)}
 .devices:has(+ [hidden]) {flex:1; max-height:none}
 .content {flex:1; min-height:150px}
 .diagnosis {flex:0 1 auto; max-height:50%}
 .diagnosis:empty {display:none}
-.bar {display:flex;align-items:center;gap:6px;flex:none;padding:5px 0;border-bottom:1px solid var(--yf-border-divider)}
+.bar {display:flex;align-items:center;gap:4px;flex:none;padding:0 0 8px}
 .bar strong,.bar button,.bar div {display:flex;align-items:center;gap:4px}
 .bar strong {font-size:13px;font-weight:600;white-space:nowrap}
 .bar div {margin-left:auto}
-.bar button {background:transparent;border:0;border-radius:var(--yf-radius-sm);font-size:12px;height:30px;color:var(--yf-text-secondary);padding:0 6px;cursor:pointer}
-.bar button[aria-pressed="true"] {background:var(--yf-bg-secondary);color:var(--yf-text-primary)}
+.bar button {background:transparent;justify-content:center;border:0;border-radius:var(--yf-radius-sm);font-size:12px;min-height:var(--tap);color:var(--yf-text-secondary);padding:0 7px;cursor:pointer}
+.bar button[aria-pressed="true"] {background:var(--tint);color:var(--yf-brand-primary)}
+.bar button:disabled {cursor:default;opacity:.68}
 .tools button:focus-visible {outline:2px solid var(--yf-brand-primary);outline-offset:-2px}
-@container embedded (max-width:380px) {
-  .bar button span {display:none}
+@container embedded (max-width:280px) {
+  .bar div svg {display:none}
 }
 @container embedded (max-width:200px) {
   .bar strong {display:none}

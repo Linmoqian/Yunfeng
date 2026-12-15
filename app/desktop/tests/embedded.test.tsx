@@ -107,3 +107,20 @@ it("同一任务浏览器前进后退恢复工作台和原对话", async () => {
   window.dispatchEvent(new PopStateEvent("popstate"));
   expect(await screen.findByRole("button", { name: "嵌入式工作台" })).toBeTruthy();
 });
+
+it("右侧仪表支持键盘定位，切换前保持当前视图并禁用最后一个可见分栏",async()=>{
+  const user=userEvent.setup();
+  window.history.replaceState(null,"","/?task=dev&view=embedded");
+  render(surface("dev"));
+  const tabs=within(screen.getByRole("group",{name:"选择视图"}));
+  const serial=tabs.getByRole("button",{name:"串口"});
+  const proof=tabs.getByRole("button",{name:"证据"});
+  serial.focus();
+  await user.keyboard("{End}");
+  expect(document.activeElement).toBe(proof);
+  expect(serial.getAttribute("aria-pressed")).toBe("true");
+  await user.keyboard("{ArrowLeft}{Enter}");
+  expect(tabs.getByRole("button",{name:"信号分析"}).getAttribute("aria-pressed")).toBe("true");
+  await user.click(screen.getByRole("button",{name:"程序与设备"}));
+  expect(screen.getByRole("button",{name:"通道与操作"}).hasAttribute("disabled")).toBe(true);
+});

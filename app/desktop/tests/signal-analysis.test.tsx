@@ -43,6 +43,8 @@ it("JustFloat 从缺批后重新找帧尾，丢弃残帧和非法浮点，不能
 it("FFT 先确认均匀采样率，单位振幅正弦的单边谱峰值为 8 Hz",async()=>{
   const user=await open([text("0\n1\n0\n-1\n".repeat(8))]);
   expect(screen.queryByLabelText("频谱峰值")).toBeNull();
+  expect(screen.queryByRole("combobox",{name:"窗函数"})).toBeNull();
+  await user.click(screen.getByText("分析参数"));
   await user.type(screen.getByLabelText("采样率 Hz"),"32");
   expect(screen.getByLabelText("频谱峰值").textContent).toBe("8 Hz · 1");
   expect(screen.getByRole("img",{name:"幅度谱"})).toBeTruthy();
@@ -60,6 +62,7 @@ it("离线发生器以明确的模拟标识生成双音波，低通抑制高频�
   expect(screen.getByText("模拟数据")).toBeTruthy();
   expect(screen.getByLabelText("频谱峰值").textContent).toBe("32 Hz · 1");
   expect(Number(screen.getByLabelText("有效值").textContent)).toBeCloseTo(0.79057,4);
+  await user.click(screen.getByText("分析参数"));
   await user.selectOptions(screen.getByLabelText("信号处理"),"低通");
   expect(Number(screen.getByLabelText("有效值").textContent)).toBeLessThan(0.7);
   expect(screen.getByLabelText("频谱峰值").textContent).toMatch(/^32 Hz/);
@@ -97,7 +100,7 @@ it("上升沿触发冻结窗口，游标可定位采样点，解除后恢复观�
 
 it("校准后同时查看原值和处理值，CSV 只包含分析窗口的编号和数值",async()=>{
   const user=await open([text("0\n2\n4\n")]);
-  await user.click(screen.getByText("校准与导出"));
+  await user.click(screen.getByText("分析参数"));
   const gain=screen.getByLabelText("增益");
   await user.clear(gain);
   await user.type(gain,"2");
@@ -111,6 +114,7 @@ it("校准后同时查看原值和处理值，CSV 只包含分析窗口的编号
 
 it("恒定传感器读数加窗后不产生虚假的交流峰",async()=>{
   const user=await open([text("42\n".repeat(32))]);
+  await user.click(screen.getByText("分析参数"));
   await user.type(screen.getByLabelText("采样率 Hz"),"32");
   await user.selectOptions(screen.getByLabelText("窗函数"),"Blackman");
   expect(screen.queryByLabelText("频谱峰值")).toBeNull();

@@ -1,10 +1,10 @@
 /* 科研对象工具栏以面板可用宽度切换搜索模式。
- * Created on 2026-12-15
+ * Created on 2026-12-16
  * @author: https://github.com/Linmoqian
  */
 .bar {
   position: sticky;
-  top: -14px;
+  top: -8px;
   padding: 8px 0 2px;
   margin: -8px 0 0;
   z-index: 10;
@@ -30,8 +30,8 @@
   align-items:center;
   justify-content:center;
   padding:0;
-  width:32px;
-  height:32px;
+  width:var(--tap,44px);
+  height:var(--tap,44px);
   border:0;
   border-radius:7px;
   color:var(--yf-text-secondary);
@@ -85,7 +85,9 @@
   .tools[data-expanded=true] .search {display:flex}
 }
 @container (max-width:335px) {
-  .bar .tool {width:29px}
+  .tools {flex-wrap:wrap;row-gap:4px}
+  .current {flex:1 0 100%;justify-content:flex-start}
+  .tools .group {gap:2px}
   .current .tool {width:auto; padding:0 4px}
   .current svg:first-child {display:none}
   .group + .group {padding-left:2px}
