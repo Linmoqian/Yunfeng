@@ -13,8 +13,7 @@ function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function parseStatus(line: Buffer, id: string): Status {
-  const response: unknown = JSON.parse(line.toString("utf8"));
+function parseStatus(response: unknown, id: string): Status {
   if (!record(response) || response.id !== id) throw new Error("INVALID_RESPONSE");
   if (response.error === "PROTOCOL_MISMATCH") throw new Error("PROTOCOL_MISMATCH");
   const data = response.result;
@@ -30,6 +29,8 @@ function parseStatus(line: Buffer, id: string): Status {
 export class HardwareHost {
   private child?: ChildProcessWithoutNullStreams;
   private handshake?: Promise<Status>;
+  private generation = 0;
+  get session() { return this.child ? this.generation : 0; }
   constructor(private readonly binary?: string) {}
 
   /** 返回握手结果，不暴露可执行路径、标准错误或本机资源。 */
@@ -50,40 +51,70 @@ export class HardwareHost {
     }
   }
 
-  private start(binary: string): Promise<Status> {
+  private readonly pending = new Map<string, {
+    resolve: (data: Record<string, unknown>) => void; reject: (error: Error) => void; timer: NodeJS.Timeout;
+  }>();
+
+  private async start(binary: string): Promise<Status> {
     const child = spawn(binary, [], { windowsHide: true, shell: false, stdio: "pipe",
       env: { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP } });
     this.child = child;
+    this.generation++;
     child.stderr.resume();
-    return new Promise((resolve, reject) => {
-      const id = randomUUID();
-      const timer = setTimeout(() => reject(new Error("HARDWARE_TIMEOUT")), 5000);
-      const fail = () => {
-        clearTimeout(timer);
-        if (this.child === child) this.close();
-        reject(new Error("HARDWARE_UNAVAILABLE"));
-      };
-      child.once("error", fail);
-      child.once("close", fail);
-      child.stdin.on("error", fail);
-      child.stdout.on("error", fail);
-      let frame = Buffer.alloc(0);
-      let ready = false;
-      child.stdout.on("data", (chunk: Buffer) => {
-        if (ready || frame.length + chunk.length > limit) return fail();
-        frame = Buffer.concat([frame, chunk]);
-        const end = frame.indexOf(10);
-        if (end === -1) return;
-        clearTimeout(timer);
-        try {
-          if (end !== frame.length - 1) throw new Error("INVALID_RESPONSE");
-          const status = parseStatus(frame, id);
-          ready = true;
-          resolve(status);
-        } catch (error) { reject(error); }
-      });
-      child.stdin.write(JSON.stringify({ action: "hello", id, protocol: 1 }) + "\n");
+    const fail = () => { if (this.child === child) this.close(); };
+    child.once("error", fail);
+    child.once("close", fail);
+    child.stdin.on("error", fail);
+    child.stdout.on("error", fail);
+    let frame = Buffer.alloc(0);
+    child.stdout.on("data", (chunk: Buffer) => {
+      if (this.child !== child) return;
+      frame = Buffer.concat([frame, chunk]);
+      for (let end = frame.indexOf(10); end !== -1; end = frame.indexOf(10)) {
+        if (end >= limit) return fail();
+        let message: unknown;
+        try { message = JSON.parse(frame.toString("utf8", 0, end)); }
+        catch { return fail(); }
+        if (!record(message) || typeof message.id !== "string") return fail();
+        const entry = this.pending.get(message.id);
+        if (!entry) return fail();
+        clearTimeout(entry.timer);
+        this.pending.delete(message.id);
+        entry.resolve(message);
+        frame = frame.subarray(end + 1);
+      }
+      if (frame.length >= limit) fail();
     });
+    const id = randomUUID();
+    return parseStatus(await this.send(id, { action: "hello", protocol: 1 }), id);
+  }
+
+  private send(id: string, command: object): Promise<Record<string, unknown>> {
+    const child = this.child;
+    const line = JSON.stringify({ ...command, id }) + "\n";
+    if (!child || this.pending.has(id) || this.pending.size >= 32 || Buffer.byteLength(line) > limit) {
+      throw new Error("HARDWARE_BUSY");
+    }
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error("HARDWARE_TIMEOUT"));
+        if (child === this.child) this.close();
+      }, 5000);
+      this.pending.set(id, { resolve, reject, timer });
+      child.stdin.write(line);
+    });
+  }
+
+  /** 仅预留已登记的通道，不连接设备。丢失回执时由调用方保留未知状态。 */
+  async reserve(id: string, resource: string, ttlMs: number, bindings: { resource: string; physical: string }[]) {
+    if (!this.handshake || !(await this.handshake).capabilities.includes("resource.reserve")) throw new Error("NOT_READY");
+    const binding = await this.send(randomUUID(), { action: "bind", bindings });
+    if (!record(binding.result) || binding.result.bound !== bindings.length) return "INVALID_BINDINGS";
+    const reply = await this.send(id, { action: "reserve", resource, ttlMs });
+    if (typeof reply.error === "string") return reply.error;
+    if (!record(reply.result) || reply.result.state !== "reserved") throw new Error("INVALID_RESPONSE");
+    return "reserved";
   }
 
   /** 关闭写端，让进程经 EOF 退出。超时才强制回收。 */
@@ -91,10 +122,28 @@ export class HardwareHost {
     const child = this.child;
     this.child = undefined;
     this.handshake = undefined;
+    for (const entry of this.pending.values()) {
+      clearTimeout(entry.timer);
+      entry.reject(new Error("HARDWARE_UNAVAILABLE"));
+    }
+    this.pending.clear();
     if (!child || child.exitCode !== null || child.signalCode !== null) return;
     child.stdin.end();
     const timer = setTimeout(() => child.kill(), 1500);
     timer.unref();
     child.once("close", () => clearTimeout(timer));
+  }
+
+  async release(id: string, resource: string) {
+    const reply = await this.send(id, { action: "release", resource });
+    return record(reply.result) && reply.result.state === "released";
+  }
+
+  async held(id: string, resource: string) {
+    const reply = await this.send(id, { action: "inspect", resource });
+    if (!record(reply.result) || (reply.result.state !== "reserved" && reply.result.state !== "not_held")) {
+      throw new Error("INVALID_RESPONSE");
+    }
+    return reply.result.state === "reserved";
   }
 }

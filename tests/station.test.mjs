@@ -215,6 +215,83 @@ test("绑定需稳定硬件标识和位置，状态只展示别名且不冒充�
   }
 });
 
+test("原生预留到期后查询得到终态，取消不会伪造释放结果", { timeout: 60000 }, async t => {
+  const device = await station(t);
+  await device.run("install", ...components);
+  const { exit } = await launch(device);
+  try {
+    await device.run("register", "--owner-name", "所有者", "--name", "工作站");
+    await bind(device, "channel", "uart", { identity: "fixture", location: "slot" });
+    const submit = () => device.run("submit", "--id", "one", "--task", "t", "--resource", "channel", "--ttl-ms", "20");
+    await submit();
+    await new Promise(done => setTimeout(done, 100));
+    const receipt = await device.run("operation", "--id", "one");
+    assert.equal(receipt.state, "succeeded");
+    assert.equal((await device.run("cancel", "--id", "one")).cancel, "finished");
+    assert.deepEqual(await submit(), receipt);
+  } finally {
+    await device.run("stop");
+    await exit;
+  }
+});
+
+test("取消回执独立于原操作，重复取消不会释放后来者", { timeout: 65000 }, async t => {
+  const device = await station(t);
+  await device.run("install", ...components);
+  const { exit } = await launch(device);
+  const submit = (id, ttl = "30000") => device.run("submit", "--id", id, "--task", "task-a", "--resource", "serial", "--ttl-ms", ttl);
+  try {
+    await device.run("register", "--owner-name", "所有者", "--name", "工作站");
+    await bind(device, "serial", "uart", { identity: "fixture", location: "slot" });
+    assert.equal((await submit("first")).state, "running");
+    assert.equal((await submit("second")).reason, "RESOURCE_BUSY");
+    await bind(device, "loader", "uart", { identity: "fixture", location: "slot" });
+    const alias = await device.run("submit", "--id", "alias", "--task", "task-a", "--resource", "loader", "--ttl-ms", "5000");
+    assert.equal(alias.reason, "RESOURCE_BUSY");
+    const receipt = await device.run("cancel", "--id", "first");
+    assert.equal(receipt.cancel, "released");
+    assert.equal((await device.run("operation", "--id", "first")).state, "cancelled");
+    assert.equal((await submit("third")).state, "running");
+    assert.deepEqual(await device.run("cancel", "--id", "first"), receipt);
+    assert.equal((await submit("fourth")).reason, "RESOURCE_BUSY");
+    await assert.rejects(submit("first", "10"), /OPERATION_CONFLICT/);
+  } finally {
+    await device.run("stop");
+    await exit;
+  }
+});
+
+test("设备站按原号查询通道预留，重启保留回执且不重放", { timeout: 95000 }, async t => {
+  const device = await station(t);
+  await device.run("install", ...components);
+  const id = "run-001";
+  const submit = () => device.run("submit", "--id", id, "--task", "task-a", "--resource", "console", "--ttl-ms", "30000");
+  const inspect = () => device.run("operation", "--id", id);
+  const first = await launch(device);
+  try {
+    await device.run("register", "--owner-name", "所有者", "--name", "工作站");
+    await bind(device, "console", "uart", { identity: "fixture", location: "slot" });
+    const receipt = await submit();
+    assert.equal(receipt.id, id);
+    assert.equal(receipt.state, "running");
+    assert.equal(receipt.taskId, "task-a");
+    assert.equal(receipt.action, "resource.reserve");
+    assert.deepEqual(await inspect(), receipt);
+  } finally {
+    await device.run("stop");
+    await first.exit;
+  }
+  const second = await launch(device);
+  try {
+    const recovered = await inspect();
+    assert.equal(recovered.state, "interrupted");
+    assert.deepEqual(await submit(), recovered);
+  } finally {
+    await device.run("stop");
+    await second.exit;
+  }
+});
+
 test("本机管理者可查询当前程序的委托，默认没有执行授权", { timeout: 60000 }, async t => {
   const device = await station(t);
   await device.run("install", ...components);

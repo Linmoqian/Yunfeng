@@ -211,3 +211,16 @@ fn ambiguous_binding_and_wrong_resource_cannot_bypass_a_reservation() {
     assert_eq!(replies[6]["error"], "INVALID_BINDINGS");
     assert_eq!(replies[7]["owner"], "capture");
 }
+
+#[test]
+fn query_distinguishes_a_current_reservation_from_an_expired_one() {
+    let mut service = Session::new("inspect");
+    let inspect = "{\"id\":\"owner\",\"action\":\"inspect\",\"resource\":\"loader\"}\n";
+    assert_eq!(
+        service.send(&reserve("owner", "serial-a", 300))["result"]["state"],
+        "reserved"
+    );
+    assert_eq!(service.send(inspect)["result"]["state"], "reserved");
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    assert_eq!(service.send(inspect)["result"]["state"], "not_held");
+}

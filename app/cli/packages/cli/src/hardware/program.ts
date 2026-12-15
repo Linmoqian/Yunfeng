@@ -98,7 +98,9 @@ export async function program(home: string, runtime: Runtime, refresh = false) {
 	if (refresh) {
 		const hardware = await request(runtime.server + '/api/hardware/status');
 		if (hardware.protocol !== 1 || !Array.isArray(hardware.capabilities)) throw new StationError('INCOMPATIBLE');
-		const capabilities = hardware.capabilities.map((id: unknown) => ({ id, effect: 'write', cancellable: false }));
+		const capabilities = hardware.capabilities.map((id: unknown) => ({
+			id, effect: id === 'resource.inspect' ? 'read' : 'write', cancellable: id === 'resource.reserve',
+		}));
 		await call({ action: 'publishProgram', catalog: { version: hardware.version, capabilities, resources: [] } });
 	}
 	const instances = await call({ action: 'programs' });

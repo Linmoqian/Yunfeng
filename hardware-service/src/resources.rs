@@ -51,9 +51,6 @@ impl Resources {
     }
 
     fn bind(&mut self, value: &Value) -> Result<usize, ()> {
-        if !self.aliases.is_empty() {
-            return Err(());
-        }
         let bindings: Vec<Binding> = serde_json::from_value(value.clone()).map_err(|_| ())?;
         if !(1..=128).contains(&bindings.len()) {
             return Err(());
@@ -67,6 +64,14 @@ impl Resources {
                 return Err(());
             }
         }
+        // 后续快照可增加别名，不能移除或重定向已登记的通道。
+        if self
+            .aliases
+            .iter()
+            .any(|(name, key)| aliases.get(name) != Some(key))
+        {
+            return Err(());
+        }
         self.aliases = aliases;
         Ok(self.aliases.len())
     }
@@ -78,7 +83,10 @@ impl Resources {
                 Err(()) => json!({"id":id,"error":"INVALID_BINDINGS"}),
             };
         }
-        if input["action"] != "reserve" && input["action"] != "release" {
+        if !matches!(
+            input["action"].as_str(),
+            Some("reserve" | "release" | "inspect")
+        ) {
             return json!({"id":id,"error":"UNSUPPORTED"});
         }
         let Some(key) = input["resource"]
@@ -88,6 +96,10 @@ impl Resources {
             return json!({"id":id,"error":"RESOURCE_UNKNOWN"});
         };
         let now = Instant::now();
+        if input["action"] == "inspect" {
+            let held = self.leases.get(key).is_some_and(|lease| lease.owner == id);
+            return json!({"id":id,"result":{"state":if held {"reserved"} else {"not_held"}}});
+        }
         if input["action"] == "release" {
             if self.leases.get(key).is_none_or(|lease| lease.owner != id) {
                 return json!({"id":id,"error":"NOT_OWNER"});

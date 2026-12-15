@@ -8,6 +8,7 @@ import { isAbsolute, join } from "node:path";
 import type { RouteResult } from "../routes.js";
 import type { HardwareHost } from "./host.js";
 import { StationLedger } from "./ledger.js";
+import { operations } from "./operations.js";
 
 function identify(home: string) {
   const data: unknown = JSON.parse(readFileSync(join(home, "program.json"), "utf8"));
@@ -41,6 +42,11 @@ export class HardwareAdmin {
       || host !== "127.0.0.1:" + req.socket.localPort
       || auth.length !== this.token.length || !timingSafeEqual(auth, this.token)) {
       return { status: 403, body: { error: "STATION_AUTH_REQUIRED" } };
+    }
+    if (route.startsWith("/hardware/operations")) {
+      try {
+        return await operations(req, route, identify(this.home), this.home, this.ledger, this.hardware);
+      } catch { return { status: 503, body: { error: "STATION_UNAVAILABLE" } }; }
     }
     if (route === "/hardware/delegations" && req.method === "GET") {
       try {

@@ -31,6 +31,7 @@ export async function request(url: string, init?: RequestInit) {
 		throw new StationError((url.endsWith('/v1/local') ? 'NODE_' : 'SERVER_') + code);
 	});
 	const result: unknown = await response.json();
+	if (!response.ok && record(result) && result.error === 'OPERATION_CONFLICT') throw new StationError('OPERATION_CONFLICT');
 	if (!response.ok || !record(result)) throw new StationError('STATION_UNAVAILABLE');
 	return result;
 }
@@ -59,12 +60,13 @@ export async function manage(home: string, action: string) {
 	return { stopping: result.stopping === true };
 }
 
-export async function delegations(home: string, runtime: Runtime) {
+export async function stationRequest(home: string, runtime: Runtime, path: string, body?: object) {
 	process.kill(runtime.serverPid, 0);
 	const secret = await readFile(join(home, 'station.token'), 'utf8');
-	const result = await request(runtime.server + '/api/hardware/delegations', {
-		headers: { Authorization: 'Bearer ' + secret },
+	const result = await request(runtime.server + '/api/hardware/' + path, {
+		method: body ? 'POST' : 'GET', body: body ? JSON.stringify(body) : undefined,
+		headers: { Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json' },
 	});
-	if (result.nodeId !== runtime.nodeId || !Array.isArray(result.delegations)) throw new StationError('NODE_CHANGED');
+	if (result.nodeId !== runtime.nodeId) throw new StationError('NODE_CHANGED');
 	return result;
 }

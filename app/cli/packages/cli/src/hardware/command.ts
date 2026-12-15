@@ -3,7 +3,7 @@
 // @author: https://github.com/Linmoqian
 import { isAbsolute } from 'node:path';
 import { doctor, install, StationError, uninstall } from './installation.js';
-import { delegations, manage, running } from './runtime.js';
+import { stationRequest, manage, running } from './runtime.js';
 import { start } from './start.js';
 import { program, register, setEnabled } from './program.js';
 import { network } from './network.js';
@@ -13,6 +13,7 @@ const optionsByAction: Record<string, string[]> = {
 	install: ['--server', '--node-bin', '--hardware-bin'],
 	register: ['--owner-name', '--name'],
 	bind: ['--resource', '--kind'],
+	submit: ['--id','--task','--resource','--ttl-ms'], operation: ['--id'], cancel: ['--id'],
 	pair: ['--address'], confirm: ['--session'], unpair: ['--peer'],
 };
 
@@ -23,6 +24,7 @@ async function execute([action, ...args]: string[]) {
 		network: 'network | pair --address <https-endpoint> | pairings | confirm --session <id> (stdin) | unpair --peer <id>',
 		program: 'register --owner-name <owner> --name <program> | enable | disable | delegations',
 		bind: '--resource <alias> --kind <board|uart|probe|pcan> (stdin JSON)',
+		operations: 'submit --id <id> --task <task> --resource <alias> --ttl-ms <milliseconds> | operation --id <id> | cancel --id <id>',
 	};
 	const options = new Map<string,string>();
 	for (let i = 0; i < args.length; i += 2) {
@@ -45,7 +47,16 @@ async function execute([action, ...args]: string[]) {
 	const runtime = await running(home);
 	if (action === 'status') return runtime ? { ...await manage(home, action), program: await program(home, runtime) } : { running: false };
 	if (!runtime) throw new StationError('NOT_RUNNING');
-	if (action === 'delegations') return delegations(home, runtime);
+	if (action === 'delegations') return stationRequest(home, runtime, 'delegations');
+	if (action === 'submit' || action === 'operation' || action === 'cancel') {
+		const id = options.get('--id');
+		if (!id || !/^[a-zA-Z0-9_-][a-zA-Z0-9_.:-]{0,95}$/.test(id)) throw new StationError('INVALID_ARGUMENT');
+		if (action === 'operation') return stationRequest(home, runtime, 'operations/' + id);
+		if (action === 'cancel') return stationRequest(home, runtime, 'operations/' + id + '/cancel', {});
+		if (!(await program(home, runtime))?.available) throw new StationError('PROGRAM_UNAVAILABLE');
+		return stationRequest(home, runtime, 'operations', { id, action: 'resource.reserve', taskId: options.get('--task'),
+			resource: options.get('--resource'), ttlMs: Number(options.get('--ttl-ms')) });
+	}
 	if (['network','pair','pairings','confirm','unpair'].includes(action)) return network(home, runtime, action, options);
 	if (action === 'register') return register(home, runtime, options);
 	if (action === 'bind') {

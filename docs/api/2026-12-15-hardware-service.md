@@ -36,9 +36,10 @@ Server 启动参数 `--hardware-bin` 接受受信安装位置的绝对可执行�
 
 | action | 请求字段 | 成功 result | 副作用 |
 | --- | --- | --- | --- |
-| bind | bindings 数组，每项为 resource 别名和 physical 物理通道键，均沿用 id 字符集 | bound 为绑定数 | 每个进程接受一份完整绑定，1–128 项，别名唯一。失败不留下部分绑定 |
+| bind | bindings 数组，每项为 resource 别名和 physical 物理通道键，均沿用 id 字符集 | bound 为绑定数 | 每次提交完整绑定，1–128 项，别名唯一。可重复或追加别名，拒绝删除和重定向。失败不留下部分绑定 |
 | reserve | resource、整数 ttlMs，1–300000 毫秒 | state 为 reserved | 按绑定的物理键独占，多个别名同锁。争用时不续期、不抢占 |
 | release | resource | state 为 released | 仅占用者可释放。到期、释放或进程退出后可重新申请 |
+| inspect | resource 和原预留 id | state 为 reserved 或 not_held | 查询本进程当前是否仍由该操作持有，无续期 |
 
 物理键由设备端本机绑定提供，区分大小写。不同进程必须使用相同规范键和临时目录。锁文件位于系统临时目录的 yunfeng-hardware-locks，文件名取键的 SHA-256。文件保持为空，操作系统持有的锁决定占用状态。超时使用单调时钟，输入空闲也能释放。此处只仲裁预留，设备适配器仍须校验实机身份并独占打开通道。后续长操作必须等到底层句柄安全释放。
 
@@ -59,6 +60,43 @@ CLI 使用 `--station-home` 传入所有者独占的本机绝对目录。这一�
 | delegations[].remaining | integer | 剩余可用次数，非负 |
 
 HTTP 200 返回当前实例摘要，403 STATION_AUTH_REQUIRED 表示来源或凭据不符，503 STATION_UNAVAILABLE 表示尚未登记或无法读取。普通任务、文件或插件路径在专用站点返回 404。委托和操作记录使用本机 station.sqlite 数据库，卸载保留。此接口只读取授权，不执行操作。
+
+### 本机通道预留与操作回执
+
+下列入口沿用设备站管理凭据。当前唯一可提交动作是预留本机通道，用于验证资源冲突与恢复。它只获取操作系统锁，不连接设备、写入数据或消费远端委托。taskId 在此阶段是由本机管理者指定的关联号，正式委派还须验证任务归属。
+
+| 方法与路径 | 调用效果 |
+| --- | --- |
+| POST /api/hardware/operations | JSON 正文最多 4096 字节。先持久化再尝试预留。返回操作回执 |
+| GET /api/hardware/operations/{id} | 查询本站当前程序的原始操作，运行中向原生进程核对是否仍持有锁 |
+| POST /api/hardware/operations/{id}/cancel | 以原操作号释放。返回独立的取消响应，重复取消不会重新释放 |
+
+提交必须给出全部五个字段，额外字段被拒绝。
+
+| 字段 | 类型 | 约束 |
+| --- | --- | --- |
+| id、taskId | string | 1–96 字符，首字符为 ASCII 字母、数字、短横线或下划线，其余还允许点和冒号 |
+| action | string | resource.reserve |
+| resource | string | 本机已登记别名，遵循[设备站 CLI](2026-12-15-hardware-cli.md) |
+| ttlMs | integer | 1 至 300000 毫秒，计时由原生服务负责 |
+
+```json
+{"id":"run-001","taskId":"task-a","action":"resource.reserve","resource":"console","ttlMs":5000}
+```
+
+HTTP 200 操作回执包含原五个字段，以及 nodeId、memberId、state、createdAt 和 expiresAt。时间均为 Unix 毫秒，expiresAt 为预计到期值。session 为进程代次，reason 为失败原因，cancel 为已请求的取消结果。三者按实际阶段返回。管理客户端按宿主、程序和操作号查询。相同请求重复提交返回原记录，同号不同参数返回 409 OPERATION_CONFLICT。
+
+| state | 可核对的含义 |
+| --- | --- |
+| dispatching | 本机已登记，原生结果未回填。重启时转为 unknown |
+| running | 已确认占用。进程代次变化或站点重启时转为 interrupted |
+| succeeded | 原生进程已确认预留期结束，仅适用于通道预留 |
+| cancelled | 已收到释放回执 |
+| failed | 原生进程拒绝预留，例如 RESOURCE_BUSY |
+| unknown | 结果无法确认，保留原号，不能自动重发 |
+| interrupted | 先前进程中持有的预留已中断，无自动重建 |
+
+取消响应为 nodeId、memberId、id 和 cancel。released 表示收到原生释放确认，pending 表示正在处理，finished 表示原操作已经结束，unknown 表示无法确认。400 INVALID_OPERATION 表示输入不合法，404 NOT_FOUND 或 RESOURCE_UNKNOWN 表示无此操作或别名，503 STATION_UNAVAILABLE 表示无法读取或保存站点记录。
 
 ## 权限与行为约束
 
@@ -88,7 +126,7 @@ HTTP 200 返回当前实例摘要，403 STATION_AUTH_REQUIRED 表示来源或凭
 ```
 
 ```json
-{"id":"op1","result":{"protocol":1,"version":"0.1.0","capabilities":["resource.reserve","resource.release"]}}
+{"id":"op1","result":{"protocol":1,"version":"0.1.0","capabilities":["resource.reserve","resource.release","resource.inspect"]}}
 ```
 
 ```jsonl

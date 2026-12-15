@@ -28,7 +28,7 @@ fn handle(input: Value, ready: &mut bool, resources: &mut Resources) -> Value {
             return json!({"id":id,"error":"PROTOCOL_MISMATCH","supported":1});
         }
         return json!({"id": id, "result": {
-            "protocol": 1, "version": env!("CARGO_PKG_VERSION"), "capabilities": ["resource.reserve","resource.release"]
+            "protocol": 1, "version": env!("CARGO_PKG_VERSION"), "capabilities": ["resource.reserve","resource.release","resource.inspect"]
         }});
     }
     if !*ready {
