@@ -1,6 +1,7 @@
 packages:
   - packages/*
   - app/desktop
+  - app/site
   - app/mobile
   - app/mobile/backend
   - server

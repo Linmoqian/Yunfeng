@@ -1,0 +1,385 @@
+/* 云枫官网跨设备交互演示
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
+
+.site {
+  font: 16px/1.6 var(--font-body);
+  color: var(--text-primary);
+  --ink: #775095;
+  text-align: center;
+}
+.site * {
+  box-sizing: border-box;
+}
+.site a,
+.site button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  color: inherit;
+  text-decoration: none;
+  border: none;
+  font: inherit;
+  background: none;
+}
+.site a:hover,
+.site button:hover {
+  color: var(--ink);
+}
+.site svg {
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: middle;
+}
+.site header,
+.site footer,
+.site nav,
+.actions,
+.caption,
+.switcher {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+}
+.site header,
+.site footer {
+  width: min(90%, 1160px);
+  margin: auto;
+  height: 76px;
+  font-size: 14px;
+}
+.site .brand {
+  font: 700 22px var(--font-display);
+  margin-right: auto;
+  gap: 6px;
+}
+.brand img {
+  width: 35px;
+  height: 35px;
+  object-fit: contain;
+}
+.brand span {
+  font: 600 18px var(--font-body);
+  letter-spacing: -0.7px;
+}
+.site nav a:last-child {
+  border: 1px solid #dedde2;
+  padding: 6px 16px;
+  border-radius: 24px;
+}
+.site h1,
+.site h2 {
+  font: 650 clamp(36px, 5.1vw, 80px) / 1.28 var(--font-display);
+  letter-spacing: -0.045em;
+  margin: 0;
+}
+.site h1 {
+  padding-left: 0.65em;
+}
+.site h2 {
+  font-size: clamp(30px, 3.6vw, 56px);
+}
+.site p {
+  color: #64626c;
+  margin: 16px auto 25px;
+  font-size: clamp(16px, 1.35vw, 21px);
+  line-height: 1.75;
+}
+.intro {
+  padding: clamp(32px, 4vw, 80px) 0 36px;
+}
+.actions {
+  gap: 26px;
+}
+.actions a,
+.guide a,
+.story a {
+  color: var(--ink);
+  font-weight: 550;
+}
+.actions a:first-child {
+  background: #805da2;
+  color: white;
+  border-radius: 36px;
+  padding: 12px 25px;
+}
+.actions a:first-child:hover {
+  background: #694786;
+  color: white;
+}
+.demo {
+  scroll-margin: 18px;
+}
+.toggle {
+  display: inline-flex;
+  padding: 4px;
+  background: #f2f1f5;
+  border-radius: 40px;
+  font-size: 15px;
+}
+.toggle button {
+  padding: 7px 23px;
+  border-radius: 24px;
+  color: #62616b;
+}
+.toggle button[aria-pressed="true"] {
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 1px 5px #31204522;
+}
+.stage {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  width: min(91%, 1170px);
+  margin: 32px auto 26px;
+}
+.pc {
+  width: 76.6%;
+  container-type: inline-size;
+}
+.cell {
+  width: 19.7%;
+  container-type: inline-size;
+}
+.caption {
+  font-size: 14px;
+  color: #66636b;
+  gap: 16px;
+  margin-bottom: 84px;
+}
+.caption button {
+  color: var(--ink);
+  padding: 10px;
+}
+.switcher,
+.site .zoom {
+  display: none;
+}
+.board,
+.modes {
+  background: #f7f7fa;
+  padding: 90px 4%;
+}
+.story {
+  display: flex;
+  justify-content: space-evenly;
+  align-items: center;
+  margin: 88px auto;
+  width: min(92%, 1060px);
+  text-align: left;
+}
+.story > div:first-child {
+  width: 40%;
+}
+.story > div:last-child {
+  width: 280px;
+  container-type: inline-size;
+}
+.guide {
+  max-width: 920px;
+  padding: 0 24px 96px;
+  margin: auto;
+}
+.guide h2 {
+  margin: 90px 0 40px;
+}
+.guide ol {
+  display: flex;
+  gap: 42px;
+  text-align: left;
+  padding-left: 22px;
+}
+.guide li {
+  flex: 1;
+}
+.guide p {
+  font-size: 16px;
+}
+.guide details {
+  text-align: left;
+  border-bottom: 1px solid #ddd;
+}
+.guide summary {
+  display: flex;
+  justify-content: space-between;
+  cursor: pointer;
+  padding: 20px 0;
+  font-weight: 600;
+}
+.guide details[open] svg {
+  transform: rotate(180deg);
+}
+.site footer {
+  border-top: 1px solid #eee;
+}
+@media (max-width: 1023px) {
+  .stage {
+    width: 97%;
+  }
+  .pc {
+    width: 74%;
+  }
+  .cell {
+    width: 23%;
+  }
+}
+@media (max-width: 767px) {
+  .site header,
+  .site footer,
+  .site nav {
+    gap: 14px;
+    font-size: 13px;
+    height: 60px;
+  }
+  .brand span,
+  .site nav a:nth-child(odd) {
+    display: none;
+  }
+  .site nav a:last-child {
+    padding: 5px 10px;
+  }
+  .site h1 {
+    font-size: 8vw;
+  }
+  .site p {
+    font-size: 15px;
+  }
+  .intro {
+    padding: 36px 0 25px;
+  }
+  .actions {
+    gap: 14px;
+    font-size: 14px;
+  }
+  .actions a:first-child {
+    padding: 10px 17px;
+  }
+  .switcher {
+    display: flex;
+    font-size: 14px;
+    gap: 10px;
+    margin: 6px auto;
+  }
+  .switcher button,
+  .site .zoom {
+    padding: 10px 16px;
+  }
+  .switcher button[aria-pressed="true"] {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 6px;
+  }
+  .stage {
+    width: 96%;
+    margin: 4px auto 14px;
+    justify-content: center;
+  }
+  .cell {
+    width: min(76vw, 290px);
+  }
+  .pc {
+    width: 100%;
+  }
+  .stage[data-pc="false"] .pc,
+  .stage[data-pc="true"] .cell {
+    display: none;
+  }
+  .site .zoom {
+    display: inline-flex;
+    color: var(--ink);
+  }
+  .caption {
+    margin-bottom: 42px;
+    font-size: 13px;
+  }
+  .story,
+  .guide ol {
+    flex-direction: column;
+    gap: 24px;
+  }
+  .story > div:first-child {
+    width: 85%;
+    text-align: center;
+  }
+  .story br {
+    display: none;
+  }
+  .board,
+  .modes {
+    padding: 58px 3%;
+  }
+  .guide ol {
+    gap: 0;
+  }
+  .site footer .brand {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global(html) {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (min-width: 768px) and (max-height: 850px) {
+  .intro {
+    padding: 20px 0 22px;
+  }
+  .intro p {
+    margin: 10px auto 18px;
+  }
+  .stage {
+    margin-top: 22px;
+    width: min(92%, 1020px);
+  }
+}
+.tree {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 36px 12px;
+  max-width: 490px;
+  margin: 32px auto;
+  position: relative;
+}
+.tree b,
+.tree span {
+  padding: 12px;
+  background: white;
+  border-radius: 13px;
+  border: 1px solid #e6e2ea;
+}
+.tree b {
+  grid-column: 1/-1;
+  justify-self: center;
+  padding-inline: 30px;
+  background: #ede7f6;
+  color: #63417f;
+}
+.tree small {
+  display: block;
+  color: #696570;
+}
+.tree:before,
+.tree:after {
+  content: "";
+  position: absolute;
+  left: 25%;
+  width: 50%;
+  top: 68px;
+  height: 18px;
+  border: 1px solid #af9fc3;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+}
+.tree:after {
+  left: 50%;
+  width: 0;
+  top: 51px;
+  border: 0;
+  border-left: 1px solid #af9fc3;
+}
