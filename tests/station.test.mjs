@@ -215,6 +215,27 @@ test("绑定需稳定硬件标识和位置，状态只展示别名且不冒充�
   }
 });
 
+test("本机串口枚举只返回端口名与可绑定状态，无稳定标识不能登记", {skip: process.platform !== "win32", timeout: 90000}, async t => {
+  const device = await station(t);
+  await device.run("install", ...components);
+  const { exit } = await launch(device);
+  try {
+    await device.run("register", "--owner-name", "设备所有者", "--name", "嵌入式工作站");
+    const scan = await device.run("ports");
+    assert.ok(Array.isArray(scan.ports));
+    for (const port of scan.ports) {
+      assert.deepEqual(Object.keys(port).sort(), ["bindable", "port"]);
+      assert.match(port.port, /^COM[0-9]+$/);
+      assert.equal(typeof port.bindable, "boolean");
+    }
+    await assert.rejects(device.run("bind", "--kind", "uart", "--resource", "console", "--port", "COM999999999"),
+      /PORT_UNVERIFIED/);
+  } finally {
+    await device.run("stop");
+    await exit;
+  }
+});
+
 test("原生预留到期后查询得到终态，取消不会伪造释放结果", { timeout: 60000 }, async t => {
   const device = await station(t);
   await device.run("install", ...components);

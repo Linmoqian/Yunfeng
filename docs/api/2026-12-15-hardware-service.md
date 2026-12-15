@@ -153,3 +153,17 @@ HW-08 引入实验性本机 JSON 接口，由普通任务 Server 提供。设备
 关联项只有 nodeId 和 memberId 字符串。每个任务最多 128 项，存于对应任务目录下的 `embedded/programs.json`，原子替换。删除关联保留历史证据。使用 `?task=<任务>&view=embedded&node=<宿主>&program=<成员>` 定位时，两项身份必须同时匹配，不按名称替换。
 
 错误体为 error 字符串。403 LOCAL_ONLY 表示来源、宿主或写入类型不符，设备站返回 403 STATION_AUTH_REQUIRED。404 WORKSPACE_NOT_FOUND 表示目标不存在、已归档或路径不合法。409 WORKSPACE_FULL 表示容量已满，409 WORKSPACE_UNAVAILABLE 表示存储不可用、记录损坏或版本未知。保留未知版本文件，禁止旧客户端覆盖。
+
+## Windows 串口识别与连接
+
+HW-09 在 Windows 声明 `uart.list` 和 `uart.open`。驱动能力与设备当前可用性分别核验。普通 HTTP 状态接口只返回能力名。程序登记、查看和建立工作台关联都不会打开串口。
+
+| 入口 | 请求与权限 | 响应和副作用 |
+| --- | --- | --- |
+| 私有标准流 uart.list | 握手后传 id、action | 返回 result.ports，最多 128 条。每项 port 为当前 COM 名称，fingerprint 为稳定身份和位置的 SHA-256 小写十六进制摘要，无法核验为 null。不打开设备 |
+| 设备站 GET `/api/hardware/ports` | 仅管理凭据，无 Origin，已登记实例 | 200 返回 nodeId、memberId、ports。将同名或重复摘要置为 null。认证失败 403 STATION_AUTH_REQUIRED，程序、平台或驱动不可用 503 UART_UNAVAILABLE |
+| 私有标准流 uart.open | id 必须是现有预留操作号，action、resource 别名、baud 整数 300–4000000，拒绝额外字段 | 先枚举比对，独占打开，设置 8N1 和波特率，再次核对。成功返回 result.state 为 connected 和 baud。release、预留到期或进程结束释放句柄。无写入命令 |
+
+绑定摘要使用 UTF-8 紧凑 JSON 数组 `[identity,location]`。identity 取有[唯一标识](https://learn.microsoft.com/en-us/windows-hardware/drivers/install/instance-ids)的设备实例，复合 USB 接口可用同 VID/PID 的直接父设备序列与接口标识组合。location 取[首个设备位置路径](https://learn.microsoft.com/en-us/windows-hardware/drivers/install/devpkey-device-locationpaths)。缺项拒绝。COM 号只供首次登记时选择，连接按摘要复查。打开端口可能影响驱动控制线，实机复核板卡复位行为后再验收。
+
+私有失败码包括 INVALID_REQUEST、RESOURCE_UNKNOWN、NOT_OWNER、LEASE_EXPIRED、RESOURCE_BUSY、DEVICE_ABSENT、DEVICE_MISMATCH、DEVICE_AMBIGUOUS、TOO_MANY_PORTS 和 UART_UNAVAILABLE。独占失败或系统拒绝访问均按 RESOURCE_BUSY 处理。清单非空却没有符合绑定的设备时报告 DEVICE_MISMATCH，不据此判断设备已被替换。

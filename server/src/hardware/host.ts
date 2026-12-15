@@ -117,6 +117,26 @@ export class HardwareHost {
     return "reserved";
   }
 
+  /** 仅供设备站管理者登记时枚举，歧义或缺少稳定身份时不允许绑定。 */
+  async ports() {
+    if (!this.handshake || !(await this.handshake).capabilities.includes("uart.list")) throw new Error("NOT_READY");
+    const reply = await this.send(randomUUID(), { action: "uart.list" });
+    if (!record(reply.result) || !Array.isArray(reply.result.ports) || reply.result.ports.length > 128) {
+      throw new Error("UART_UNAVAILABLE");
+    }
+    const ports = reply.result.ports.map((row: unknown) => {
+      if (!record(row) || typeof row.port !== "string" || !/^COM[0-9]+$/.test(row.port)
+        || (row.fingerprint !== null && (typeof row.fingerprint !== "string" || !/^[a-f0-9]{64}$/.test(row.fingerprint)))) {
+        throw new Error("INVALID_RESPONSE");
+      }
+      return { port: row.port, fingerprint: row.fingerprint };
+    });
+    return ports.map(({ port, fingerprint }) => ({
+      port, fingerprint: fingerprint && ports.filter(p => p.port === port || p.fingerprint === fingerprint).length === 1
+        ? fingerprint : null,
+    }));
+  }
+
   /** 关闭写端，让进程经 EOF 退出。超时才强制回收。 */
   close(): void {
     const child = this.child;

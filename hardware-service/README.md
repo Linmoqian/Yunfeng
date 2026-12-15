@@ -5,3 +5,5 @@
 在此目录运行 `cargo build --locked`、`cargo fmt --all --check`、`cargo clippy --locked --all-targets --all-features -- -D warnings` 和 `cargo test --locked --all-features`。构建目录由 Cargo 的 `CARGO_TARGET_DIR` 决定。运行[跨栈测试](../tests/README.md)时使用相同的绝对构建目录。
 
 握手只证明进程能应答，未检测到的设备能力不会展示。
+
+`lib.rs` 处理帧和租约，`uart.rs` 校验稳定身份，`windows_uart.rs` 访问 Windows 设备属性和串口。协议测试使用可控外设替身，Windows 枚举测试不会打开任何端口。

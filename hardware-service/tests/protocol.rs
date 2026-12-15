@@ -224,3 +224,33 @@ fn query_distinguishes_a_current_reservation_from_an_expired_one() {
     std::thread::sleep(std::time::Duration::from_millis(400));
     assert_eq!(service.send(inspect)["result"]["state"], "not_held");
 }
+
+#[test]
+fn uart_rejects_caller_port_even_for_lease_owner() {
+    let input = HELLO.to_owned() + &BINDINGS.replace("fixture","uart-port")
+        + &reserve("capture","serial-a",5000)
+        + "{\"action\":\"uart.open\",\"id\":\"capture\",\"resource\":\"serial-a\",\"baud\":115200,\"port\":\"COM5\"}\n";
+    assert_eq!(exchange(&input)[3]["error"], "INVALID_REQUEST");
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_lists_ports_without_opening_or_disclosing_devices() {
+    let replies = exchange(&(HELLO.to_owned() + "{\"id\":\"scan\",\"action\":\"uart.list\"}\n"));
+    let Some(ports) = replies[1]["result"]["ports"].as_array() else {
+        panic!("enumeration failed: {}", replies[1]["error"]);
+    };
+    assert!(ports.len() <= 128);
+    for port in ports {
+        assert!(port["port"].as_str().is_some_and(|v| v.starts_with("COM")));
+        assert!(
+            port["fingerprint"].is_null()
+                || port["fingerprint"].as_str().is_some_and(|v| v.len() == 64)
+        );
+    }
+    assert!(replies[0]["result"]["capabilities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| v == "uart.list"));
+}

@@ -16,6 +16,7 @@ struct Binding {
 }
 
 struct Lease {
+    uart: Option<Box<dyn std::io::Read>>,
     _lock: File,
     owner: String,
     expires: Instant,
@@ -37,13 +38,20 @@ fn lock_channel(key: &str) -> Result<File, TryLockError> {
     Ok(file)
 }
 
-#[derive(Default)]
 pub(crate) struct Resources {
+    driver: Box<dyn crate::uart::Driver>,
     aliases: HashMap<String, String>,
     leases: HashMap<String, Lease>,
 }
 
 impl Resources {
+    pub(crate) fn new(driver: impl crate::uart::Driver + 'static) -> Self {
+        Self {
+            driver: Box::new(driver),
+            aliases: HashMap::new(),
+            leases: HashMap::new(),
+        }
+    }
     pub(crate) fn expire(&mut self) -> Option<Duration> {
         let now = Instant::now();
         self.leases.retain(|_, lease| now < lease.expires);
@@ -77,6 +85,9 @@ impl Resources {
     }
 
     pub(crate) fn handle(&mut self, id: &str, input: &Value) -> Value {
+        if input["action"] == "uart.list" {
+            return crate::uart::list(self.driver.as_mut(), id);
+        }
         if input["action"] == "bind" {
             return match self.bind(&input["bindings"]) {
                 Ok(count) => json!({"id":id,"result":{"bound":count}}),
@@ -85,7 +96,7 @@ impl Resources {
         }
         if !matches!(
             input["action"].as_str(),
-            Some("reserve" | "release" | "inspect")
+            Some("reserve" | "release" | "inspect" | "uart.open")
         ) {
             return json!({"id":id,"error":"UNSUPPORTED"});
         }
@@ -96,6 +107,30 @@ impl Resources {
             return json!({"id":id,"error":"RESOURCE_UNKNOWN"});
         };
         let now = Instant::now();
+        if input["action"] == "uart.open" {
+            if input.as_object().is_none_or(|o| o.len() != 4)
+                || !input["baud"]
+                    .as_u64()
+                    .is_some_and(|rate| (300..=4_000_000).contains(&rate))
+            {
+                return json!({"id":id,"error":"INVALID_REQUEST"});
+            }
+            let Some(lease) = self.leases.get_mut(key).filter(|lease| lease.owner == id) else {
+                return json!({"id":id,"error":"NOT_OWNER"});
+            };
+            if lease.uart.is_some() {
+                return json!({"id":id,"error":"RESOURCE_BUSY"});
+            }
+            let baud = input["baud"].as_u64().unwrap_or_default() as u32;
+            return match crate::uart::connect(self.driver.as_mut(), key, baud) {
+                Ok(stream) if Instant::now() < lease.expires => {
+                    lease.uart = Some(stream);
+                    json!({"id":id,"result":{"state":"connected","baud":baud}})
+                }
+                Ok(_) => json!({"id":id,"error":"LEASE_EXPIRED"}),
+                Err(code) => json!({"id":id,"error":code}),
+            };
+        }
         if input["action"] == "inspect" {
             let held = self.leases.get(key).is_some_and(|lease| lease.owner == id);
             return json!({"id":id,"result":{"state":if held {"reserved"} else {"not_held"}}});
@@ -127,6 +162,7 @@ impl Resources {
         self.leases.insert(
             key.clone(),
             Lease {
+                uart: None,
                 _lock: lock,
                 owner: id.to_owned(),
                 expires: now + Duration::from_millis(ttl),

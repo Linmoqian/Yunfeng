@@ -79,3 +79,9 @@ node $cli hardware stop --home $station
 ## 兼容与变更
 
 2026-12-15 增加设备站生命周期、配对、程序登记和资源绑定命令。旧 CLI 交互入口继续使用。运行记录与控制凭据保存在本机，不能同步到团队或提交到仓库。当前未提供真实设备写入入口。
+
+## Windows 本机串口登记
+
+设备站启动、登记且启用程序后，`yunfeng hardware ports --home <绝对目录>` 返回 ports 数组。每项只有 port 和 bindable，枚举不连接设备。空列表表示当前没有可列出的串口。命令不向团队发布设备身份。
+
+`yunfeng hardware bind --home <绝对目录> --resource console --kind uart --port COM9` 以本次枚举选择端口，示例中的 COM9 应替换为本机已核对的端口。保存稳定身份和位置摘要，不保存 COM 号作为连接依据。不存在、身份不可靠或匹配歧义时返回 PORT_UNVERIFIED。其他资源仍通过标准输入提交描述。登记成功不表示已连接、已获授权或已验证板卡。

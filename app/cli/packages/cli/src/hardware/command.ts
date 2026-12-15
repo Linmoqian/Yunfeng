@@ -7,12 +7,12 @@ import { stationRequest, manage, running } from './runtime.js';
 import { start } from './start.js';
 import { program, register, setEnabled } from './program.js';
 import { network } from './network.js';
-import { bind } from './bindings.js';
+import { bind, ports } from './bindings.js';
 
 const optionsByAction: Record<string, string[]> = {
 	install: ['--server', '--node-bin', '--hardware-bin'],
 	register: ['--owner-name', '--name'],
-	bind: ['--resource', '--kind'],
+	bind: ['--resource', '--kind', '--port'],
 	submit: ['--id','--task','--resource','--ttl-ms'], operation: ['--id'], cancel: ['--id'],
 	pair: ['--address'], confirm: ['--session'], unpair: ['--peer'],
 };
@@ -23,7 +23,7 @@ async function execute([action, ...args]: string[]) {
 		install: '--server <index.js> --node-bin <yunfeng-team-node> --hardware-bin <yunfeng-hardware>',
 		network: 'network | pair --address <https-endpoint> | pairings | confirm --session <id> (stdin) | unpair --peer <id>',
 		program: 'register --owner-name <owner> --name <program> | enable | disable | delegations',
-		bind: '--resource <alias> --kind <board|uart|probe|pcan> (stdin JSON)',
+		bind: 'ports | bind --resource <alias> --kind <board|uart|probe|pcan> (stdin JSON or --port COMn for uart)',
 		operations: 'submit --id <id> --task <task> --resource <alias> --ttl-ms <milliseconds> | operation --id <id> | cancel --id <id>',
 	};
 	const options = new Map<string,string>();
@@ -59,10 +59,14 @@ async function execute([action, ...args]: string[]) {
 	}
 	if (['network','pair','pairings','confirm','unpair'].includes(action)) return network(home, runtime, action, options);
 	if (action === 'register') return register(home, runtime, options);
-	if (action === 'bind') {
+	if (action === 'bind' || action === 'ports') {
 		const instance = await program(home, runtime);
 		if (!instance?.available) throw new StationError('PROGRAM_UNAVAILABLE');
-		return bind(home, instance.memberId, options);
+		if (action === 'ports') {
+			const rows = await ports(home, runtime, instance.memberId);
+			return { ports: rows.map(row => ({ port: row.port, bindable: !!row.fingerprint })) };
+		}
+		return bind(home, instance.memberId, options, runtime);
 	}
 	if (action === 'enable' || action === 'disable') return setEnabled(home, runtime, action === 'enable');
 	throw new StationError('UNKNOWN_ACTION');
