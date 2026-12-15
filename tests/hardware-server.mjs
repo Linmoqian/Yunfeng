@@ -8,8 +8,8 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-export async function start(t, executable, station = false, seed = async () => {}, readStation) {
-  const home = await mkdtemp(join(tmpdir(), "yf-hardware-"));
+export async function start(t, executable, station = false, seed = async () => {}, readStation, reuseHome) {
+  const home = reuseHome ?? await mkdtemp(join(tmpdir(), "yf-hardware-"));
   const env = { ...process.env, HOME: home, USERPROFILE: home, YUNFENG_RUNTIME_HOME: home,
     YUNFENG_DATA_DIR: join(home, "data"), YUNFENG_AGENT_DIR: join(home, "agent") };
   await seed(env.YUNFENG_DATA_DIR);
@@ -23,7 +23,7 @@ export async function start(t, executable, station = false, seed = async () => {
   t.after(async () => {
     server.kill();
     await closed;
-    await rm(home, { recursive: true, force: true, maxRetries: 5 });
+    if (!reuseHome) await rm(home, { recursive: true, force: true, maxRetries: 5 });
   });
   server.stderr.resume();
   const port = await new Promise((done, fail) => {

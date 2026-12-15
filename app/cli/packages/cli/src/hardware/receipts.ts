@@ -15,8 +15,10 @@ export async function saveWrite(home:string,body:Record<string,unknown>) {
 	const temp=join(dir,randomUUID()+'.tmp');
 	const b=record(body.boot)?body.boot:undefined;
 	const boot=b && {state:b.state,resource:b.resource,clockId:b.clockId,timeUs:b.timeUs,seq:b.seq,at:b.at,digest:b.digest,reason:b.reason};
+	const g=record(body.gap)?body.gap:undefined;
+	const gap=g && {at:g.at,resumedAt:g.resumedAt,from:g.from,resumeId:g.resumeId};
 	const data=JSON.stringify({id,taskId,nodeId,memberId,resource,buildId,digest,board,stage,state,verified,reason,
-		createdAt,action,boot,gap:record(body.gap)?{at:body.gap.at,resumedAt:body.gap.resumedAt}:undefined});
+		createdAt,action,boot,gap});
 	if(Buffer.byteLength(data)>4096) throw new StationError('INVALID_RESPONSE');
 	try {
 		await mkdir(dir,{recursive:true,mode:0o700});

@@ -9,6 +9,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { start,seedTasks } from "./hardware-server.mjs";
 import { pair,tls } from "./station-pair.mjs";
+import { modelStub } from "./model-fixture.mjs";
 import { project } from "./firmware-fixture.mjs";
 
 async function setup(t,esp=false,baud=230400) {
@@ -62,7 +63,7 @@ for(let i=0;i<3;i++) writeFileSync(join(process.env.YUNFENG_BUILD_DIR,"part"+i+"
     return call("remote",g.delegation,"listen","--project","test","--resource","console","--action","uart.capture",
       "--baud","115200","--ttl-ms","120000");
   };
-  return {a,b,dest,flash,receive,write,publish,result,call,target,capture};
+  return {a,b,src,dest,flash,receive,write,publish,result,call,target,capture};
 }
 test("收件不能写板，烧录按独立授权扣次并复验存储内容",tls,async t=>{
   const {b,flash,receive,write,publish,result}=await setup(t);
@@ -137,4 +138,64 @@ test("自动迭代每轮重新构建并串联定向传输、写入和启动，�
     assert.ok(items[0].boot.clockId);
     assert.equal(items[0].delegationId,undefined);
   }
+});
+
+test("同一任务完成异常诊断、固件迭代及通信复核，重启后按原号追溯",tls,async t=>{
+  const {a,b,src,dest,call,target,receive,write,capture}=await setup(t,false,460800);
+  const {seed,requests}=await modelStub(t);
+  const home=join(a.home,"test-workspace");
+  const root="/hardware/workspaces/dev";
+  const path=root+"/"+dest.nodeId+"/"+dest.memberId;
+  const diagnosis=root+"/diagnosis";
+  const evidence=root+"/evidence/";
+  let result,receipt,can;
+  await t.test("串口选区授权问答与新构建回执",async session=>{
+    const get=await start(session,undefined,false,seed,a.home,home);
+    const post=async(url,body)=>{
+      const response=await get({method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)},url);
+      assert.ok(response.ok,url+" "+response.status);
+      return response.json();
+    };
+    await post(path,{});
+    assert.equal((await capture()).state,"running");
+    const range={from:1,to:1};
+    const fault=await post(path+"/uart/listen/clips",{...range,label:"启动故障"});
+    const input={...range,evidenceId:fault.id,question:"启动异常的证据是什么？"};
+    const preview=await post(diagnosis+"/preview",input);
+    result=await post(diagnosis+"/ask",{...input,ticket:preview.ticket,approved:true});
+    assert.match(result.answer.observed,/FAULT 07/);
+    assert.equal(result.citation.operation,"listen");
+    assert.equal(requests.length,1);
+    assert.match(JSON.stringify(requests),/FAULT 07/);
+    receipt=await call("iterate",write,"write-1",...target,"--build","fw-01","--receive",receive.id);
+    assert.equal(receipt.boot.state,"passed");
+    assert.equal(receipt.gap.from,result.citation.operation);
+    await b.run("bind","--kind","pcan","--device-id","42","--resource","bus");
+    const {delegation}=await b.run("delegate","--caller-node",src.nodeId,"--caller-member",src.ownerId,
+      "--project","test","--task","dev","--resource","bus","--action","can.capture","--bitrate","500000",
+      "--ttl-ms","120000","--max-ms","60000","--count","1");
+    await call("remote",delegation,"frames","--resource","bus","--project","test","--action","can.capture",
+      "--bitrate","500000","--ttl-ms","58000");
+    can=await post(path+"/uart/frames/clips",{...range,label:receipt.buildId+" 通信复核"});
+  });
+  if(!can) return;
+  const get=await start(t,undefined,false,undefined,a.home,home);
+  const read=async url=>(await get({},url)).json();
+  const {items:[saved]}=await read(diagnosis+"/history");
+  assert.deepEqual(saved,result);
+  assert.match((await read(evidence+saved.citation.evidenceId)).rows[0].text,/FAULT 07/);
+  const {items:[record]}=await read(path+"/operations");
+  assert.equal(record.id,"write-1");
+  assert.equal(record.buildId,"fw-01");
+  assert.equal(record.digest,receipt.digest);
+  assert.equal(record.gap.from,saved.citation.operation);
+  assert.ok(record.gap.resumeId);
+  assert.equal(record.gap.resumeId,receipt.gap.resumeId);
+  assert.equal(record.boot.state,"passed");
+  const frame=await read(evidence+can.id);
+  assert.equal(frame.operation,"frames");
+  assert.equal(frame.label,record.buildId+" 通信复核");
+  assert.equal(frame.rows[0].frame.canId,291);
+  assert.equal(frame.rows[0].hex,"feff");
+  assert.equal(requests.length,1);
 });
