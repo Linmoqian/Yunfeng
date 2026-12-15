@@ -2,7 +2,7 @@
  * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
-import { MoreHorizontal } from "lucide-react";
+import { Ellipsis } from "lucide-react";
 import type { TaskState } from "@/lib/types";
 import { BOARD_COLUMNS, groupTasksByStatus } from "@/lib/taskLabels";
 import { folderTitle } from "./TaskList";
@@ -15,7 +15,7 @@ interface TaskBoardProps {
   onMore: (task: TaskState) => void;
 }
 
-/** 任务看板：点击卡片回到对话，更多按钮打开操作单。 */
+/** 任务看板：点击任务回到对话，更多按钮打开操作单。 */
 export function TaskBoard({ tasks, owner, onPick, onMore }: TaskBoardProps) {
   const groups = groupTasksByStatus(tasks);
 
@@ -27,7 +27,7 @@ export function TaskBoard({ tasks, owner, onPick, onMore }: TaskBoardProps) {
           return (
             <section key={column.status} className="board-column">
               <header className="board-column-header">
-                <span className="board-column-dot" style={{ background: column.dotVar }} />
+                <i className={"task-dot " + column.status} style={{ backgroundColor: column.status === "running" ? undefined : column.dotVar }} />
                 {column.label}
                 <span className="board-column-count">{columnTasks.length}</span>
               </header>
@@ -54,11 +54,12 @@ export function TaskBoard({ tasks, owner, onPick, onMore }: TaskBoardProps) {
                     </button>
                     <button
                       type="button"
-                      className="board-card-more"
+                      className="icon-button"
                       title="任务操作"
+                      aria-label={task.title + "，任务操作"}
                       onClick={() => onMore(task)}
                     >
-                      <MoreHorizontal size={14} />
+                      <Ellipsis size={18} />
                     </button>
                   </div>
                 ))}

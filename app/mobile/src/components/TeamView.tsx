@@ -21,19 +21,21 @@ function MemberTasks({ member, team, tasks, onPick }: Props & { member?: Member 
   const Icon = !member ? UserRoundPlus : member.kind === "human" ? UserRound : Bot;
   return <section role="group" aria-label={name} className="member-group">
     <button className="member-heading" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-      <span className="member-icon"><Icon size={18} /></span>
-      <strong>{name}</strong>
-      <small>{member?.role}</small>
+      <span className="member-icon"><Icon size={16} /></span>
+      <span className="member-name">
+        <strong>{name}</strong>
+        {member && <small>{member.role}</small>}
+      </span>
       <span className="member-count">{tasks.length}</span>
       <ChevronDown size={16} />
     </button>
     {expanded && tasks.map(task => <div className="member-task" key={task.id}>
       <button className="member-open" onClick={() => onPick(task)}>
         <span>{task.title || "未命名任务"}</span>
-        <small>{folderTitle(task.cwd)}<TaskStatusCapsule task={task} /></small>
+        <small><span>{folderTitle(task.cwd)}</span><TaskStatusCapsule task={task} /></small>
       </button>
-      <label className="member-assign">
-        <UserRoundPlus size={17} />分配
+      <label className="icon-button member-assign" title="分配负责人">
+        <UserRoundPlus size={17} />
         <select aria-label={(task.title || "未命名任务") + "的负责人"} value={member?.name ?? ""}
           onChange={event => team.assign(task.id, event.target.value)}>
           <option value="">未分配</option>

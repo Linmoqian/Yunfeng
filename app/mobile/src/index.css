@@ -1,3 +1,7 @@
+/* 云枫移动端主题、基础组件和响应式布局
+ * Created on 2026-12-15
+ * @author: https://github.com/Linmoqian
+ */
 /* ============================================================
    Yunfeng Mobile — 与桌面端共用 Yunfeng Design Tokens
    - 颜色 / 圆角 / 阴影：@yunfeng/design-tokens/styles.css
@@ -439,7 +443,7 @@ a:focus-visible {
   gap: 3px;
 }
 
-.chat-title strong {
+.chat-title h1 {
   overflow: hidden;
   font-family: var(--font-display);
   font-size: 16px;
@@ -1671,114 +1675,60 @@ button:not(:disabled):active {
   box-shadow: 0 1px 4px rgb(0 0 0 / 8%);
 }
 
-.task-board {
-  display: flex;
-  height: 100%;
-  min-height: 0;
-  flex-direction: column;
-}
-.task-board-header {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 18px;
-  border-bottom: 1px solid var(--divider);
-}
-.task-board-title {
+/* 手机与项目列表共用轻量行，平板沿用桌面端的状态列。 */
+.task-board, .task-board-scroll {
   display: flex;
   flex: 1;
-  min-width: 0;
-  flex-direction: column;
-}
-.task-board-title strong {
-  font-size: 15px;
-}
-.task-board-title span {
-  color: var(--faint);
-  font-size: 11.5px;
+  min-height: 0;
 }
 .task-board-scroll {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  gap: 12px;
-  padding: 14px 18px 18px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x proximity;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 0 16px 16px;
 }
 .board-column {
-  display: flex;
-  width: min(78vw, 280px);
-  min-width: min(78vw, 280px);
-  flex: 0 0 auto;
-  flex-direction: column;
-  scroll-snap-align: start;
-  border: 1px solid var(--divider);
-  border-radius: 14px;
-  background: var(--surface-muted);
+  padding-block: 6px;
+}
+.board-column + .board-column {
+  border-top: 1px solid var(--divider);
 }
 .board-column-header {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 10px 12px;
-  font-size: 12.5px;
-  font-weight: 600;
+  gap: 9px;
+  padding-inline: 4px;
+  min-height: 36px;
+  font-size: 14px;
+  font-weight: 550;
 }
-.board-column-dot {
-  width: 8px;
-  height: 8px;
-  flex: 0 0 auto;
-  border-radius: 999px;
+.board-column-header .task-dot {
+  margin-inline: 3px;
 }
-.board-column-count {
-  margin-left: auto;
-  border-radius: 999px;
-  padding: 1px 7px;
-  color: var(--faint);
-  background: var(--surface);
-  font-size: 11px;
+.board-column-header .task-dot.running {
+  margin-inline: 0;
 }
-.board-column-body {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 8px 8px;
-  overflow-y: auto;
+.board-column-count, .board-column-empty {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
 }
 .board-column-empty {
-  border: 1px dashed var(--border);
-  border-radius: 10px;
-  padding: 14px 0;
-  color: var(--faint);
-  text-align: center;
-  font-size: 11.5px;
+  padding: 6px 0 10px 26px;
 }
 .board-card {
-  position: relative;
   display: flex;
-  align-items: stretch;
-  border: 1px solid var(--border);
-  border-radius: 11px;
-  background: var(--surface-solid);
-  box-shadow: var(--shadow-soft);
-  transition: 150ms ease;
-}
-.board-card:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  align-items: center;
+  min-width: 0;
+  border-radius: var(--yf-radius-sm);
 }
 .board-card-main {
   display: flex;
   flex: 1;
   min-width: 0;
   flex-direction: column;
-  gap: 4px;
-  border-radius: 11px;
-  padding: 10px 12px;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 7px 4px 9px 26px;
   text-align: left;
 }
 .board-card-title {
@@ -1786,29 +1736,68 @@ button:not(:disabled):active {
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.4;
-  word-break: break-word;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
-.board-card-main small {
-  color: var(--faint);
-  font-size: 10.5px;
+.board-meta {
+  display: flex;
+  width: 100%;
+  gap: 4px 10px;
+  font-size: 12px;
+  color: var(--muted-foreground);
 }
-.board-card-more {
-  display: grid;
-  width: 28px;
-  flex: 0 0 auto;
-  place-items: center;
-  margin: 4px 4px 4px 0;
-  border-radius: 8px;
-  color: var(--faint);
-  opacity: 0;
-  transition: 150ms ease;
+.board-meta span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.board-card:hover .board-card-more,
-.board-card-more:focus-visible {
-  opacity: 1;
+.board-meta time {
+  margin-left: auto;
+  white-space: nowrap;
+}
+@media (min-width: 761px) {
+  .task-board-scroll {
+    flex-direction: row;
+    padding: 10px 16px 16px;
+    gap: 12px;
+    overflow: auto hidden;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 16px;
+  }
+  .board-column {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 184px;
+    min-width: 184px;
+    padding: 0;
+    border: 1px solid var(--divider);
+    border-radius: var(--yf-radius-lg);
+    background: var(--surface-muted);
+    scroll-snap-align: start;
+  }
+  .board-column-header {
+    min-height: 44px;
+    padding-inline: 12px;
+    border-bottom: 1px solid var(--divider);
+  }
+  .board-column-body {
+    overflow-y: auto;
+    padding: 9px;
+  }
+  .board-card {
+    align-items: flex-start;
+    border: 1px solid var(--border);
+    border-radius: var(--yf-radius-md);
+    background: var(--surface-solid);
+    box-shadow: var(--yf-shadow-sm);
+  }
+  .board-card + .board-card { margin-top: 9px; }
+  .board-card-main { padding: 10px 0 10px 11px; }
+  .board-card-title { font-weight: 550; }
+  .board-meta { flex-direction: column; }
+  .board-meta time { margin-left: 0; }
+  .board-column-empty { padding: 12px; text-align: center; }
 }
 
 .action-sheet-backdrop {
@@ -1919,7 +1908,7 @@ button:not(:disabled):active {
   .chat-header-inner {
     gap: 8px;
   }
-  .chat-title strong {
+  .chat-title h1 {
     font-size: 15px;
   }
   .model-trigger {
@@ -1958,16 +1947,6 @@ button:not(:disabled):active {
     margin-right: 12px;
   }
   .task-more-button {
-    opacity: 0.9;
-  }
-  .task-board-header {
-    padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
-  }
-  .task-board-scroll {
-    gap: 10px;
-    padding: 10px 12px 14px;
-  }
-  .board-card-more {
     opacity: 0.9;
   }
   .settings-sheet {

@@ -136,12 +136,16 @@ it("从侧栏进入团队，分配任务后看板和会话保持同步", async (
   await user.click(screen.getByTitle("打开侧栏"));
   await user.click(screen.getByRole("button", { name: "团队" }));
   const panel = within(screen.getByRole("region", { name: "看板与团队" }));
+  expect(panel.getByRole("heading", { name: "团队成员" })).toBeTruthy();
+  expect(panel.getByText("演示数据 · 办公电脑")).toBeTruthy();
   const owner = panel.getByLabelText("调整移动端布局的负责人");
   await user.selectOptions(owner, "测试助手");
   const member = panel.getByRole("group", { name: "测试助手" });
   expect(within(member).getByText("调整移动端布局")).toBeTruthy();
   await user.click(panel.getByRole("button", { name: "看板" }));
-  const card = panel.getByRole("button", { name: /调整移动端布局/ });
+  expect(panel.getByRole("heading", { name: "任务看板" })).toBeTruthy();
+  expect(panel.getByRole("button", { name: "调整移动端布局，任务操作" })).toBeTruthy();
+  const card = panel.getByRole("button", { name: /调整移动端布局.*云枫/ });
   expect(card.textContent).toContain("测试助手");
   await user.click(card);
   expect(screen.getByDisplayValue("保留原草稿")).toBeTruthy();

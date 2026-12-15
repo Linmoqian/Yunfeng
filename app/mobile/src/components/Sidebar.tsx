@@ -1,4 +1,4 @@
-/* 设备、项目和会话导航，底部固定新会话与设置
+/* 设备、协作、项目和会话导航，底部固定新会话与设置
  * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
@@ -34,7 +34,7 @@ export function Sidebar(props: Props) {
       {props.demo && <small>演示数据</small>}
     </header>
     <div className="project-scroll">
-      <section className="drawer-devices">
+      <section className="drawer-devices drawer-nav">
         <h2>设备</h2>
         <button onClick={() => onPanel("computers")} title="选择电脑">
           <i className="device-dot" data-online={String(online)}
@@ -43,7 +43,7 @@ export function Sidebar(props: Props) {
         </button>
         <button onClick={() => onPanel("pair")}><Plus size={17} />配对设备</button>
       </section>
-      <nav className="drawer-views" aria-label="协作">
+      <nav className="drawer-views drawer-nav" aria-label="协作">
         <button onClick={() => onView("board")}><KanbanSquare size={17} />看板</button>
         <button onClick={() => onView("team")}><Users size={17} />团队</button>
       </nav>
