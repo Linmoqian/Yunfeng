@@ -29,6 +29,7 @@ export function relay(home: string, runtime: Runtime) {
 export async function remote(home: string, runtime: Runtime, command: string, options: Map<string,string>) {
 	if (command === 'remote-revoke') return revoke(home,runtime,options,deliver);
 	const taskId = options.get('--task'), id = options.get('--id'), delegationId = options.get('--delegation');
+	if (command === 'remote-sequence') return deliver(home,runtime,options,{method:'sequence',id,taskId,delegationId,digest:options.get('--digest')});
 	const request = command === 'remote' ? {
 		method:'invoke',id,taskId,delegationId,project:options.get('--project'),resource:options.get('--resource'),
 		action:options.get('--action'),ttlMs:Number(options.get('--ttl-ms')),

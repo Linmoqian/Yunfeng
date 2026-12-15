@@ -289,3 +289,9 @@ TLS 信封 op 为 program，含 v、method、id、caller、target、team、progr
 程序信封 request.method 为 revoke 时只接受 taskId、delegationId 和与 delegationId 相同的 id。要求原始调用成员、直接配对代次、目标程序、设备所有者及任务全部相符。重复请求保留首次撤销时间。成功返回原标识、callerNodeId、state=revoked 与 revokedAt。确认未到达前，发起端保留 pending 并拒绝继续提交。该请求仅撤销调用者自己的委托，不允许扩大授权。
 
 两端撤权共用设备站账本，先禁止新动作，再取消正在运行的预留与采集。处理中才发现撤权的操作在取得资源后立即释放。资源释放是否成功须按原操作号另查，不能根据撤权回执推定已停止。
+
+## 有序执行
+
+sequence 委托在设备站登记固定 id 与 steps。每步使用单独操作号，限定一个资源，继承委托中的任务及项目。当前只接收 resource.reserve、uart.capture。顺序即依赖关系，任一前置非成功时停止。设备站对规范化清单计算 SHA-256，返回 sequenceDigest。定向 request.method=sequence 仅接受 id、taskId、delegationId 和 digest。摘要错误、步骤不完整、超出预算、编号重复或授权不符均不得开始。
+
+受理回执包含 steps 编号数组、sequenceDigest 和当前执行的 current（启动前可缺省）。设备站在各步骤前复查本地直接信任、成员、物理绑定、授权、期限和可用次数。每步下发前单独记账扣次。同号复查不重新执行。撤权或取消停止后续步骤，设备站重启后原运行中清单为 interrupted，无法确定的单步下发保留 unknown。实际发起机掉线与设备站重启语义不同。

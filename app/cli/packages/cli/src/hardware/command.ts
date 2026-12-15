@@ -15,6 +15,7 @@ const target = ['--peer','--program','--id','--task','--delegation'];
 const optionsByAction: Record<string, string[]> = {
 	remote: [...target,'--project','--resource','--action','--baud','--ttl-ms'],
 	'remote-operation': target, 'remote-cancel': target,
+	'remote-sequence': [...target,'--digest'],
 	'remote-revoke': ['--peer','--program','--task','--delegation'],
 	install: ['--server', '--node-bin', '--hardware-bin'],
 	register: ['--owner-name', '--name'],
@@ -41,13 +42,14 @@ async function readTemplate() {
 	return JSON.parse(line) as unknown;
 }
 
-async function execute([action, ...args]: string[]) {
-	if (!action || action === 'help') return {
+function help() {
+	return {
 		usage: 'yunfeng hardware <install|doctor|start|status|stop|uninstall> --home <absolute-directory>',
 		install: '--server <index.js> --node-bin <yunfeng-team-node> --hardware-bin <yunfeng-hardware>',
 		network: 'network | pair --address <https-endpoint> | pairings | confirm --session <id> (stdin) | unpair --peer <id> | callers',
 		program: 'register --owner-name <owner> --name <program> | enable | disable | delegations',
 		withdraw: 'remote-revoke --peer <node> --program <member> --task <task> --delegation <grant>',
+		sequence: 'delegate --action sequence (stdin JSON) | remote-sequence --digest <approved sha256> (remote target)',
 		file: 'delegate --action artifact.receive --digest <sha256> --bytes <size> | transfer --file <absolute-file> [--part <index>] | transfer-status (remote target plus --resource and --project)',
 		remote: 'remote (invoke options) | remote-operation | remote-cancel --peer <node> --program <member> --id <id> --task <task> --delegation <grant>',
 		template: 'delegate --action <uart.send|can.send> (stdin JSON) | check-send --delegation <id> --action <uart.send|can.send> --resource <name> --task <task> --project <project> (stdin JSON, never writes)',
@@ -57,6 +59,10 @@ async function execute([action, ...args]: string[]) {
 		bind: 'ports | bind --resource <alias> --kind <board|uart|probe|pcan> (stdin JSON or --port COMn for uart)',
 		operations: 'submit --id <id> --task <task> --resource <alias> --ttl-ms <milliseconds> | operation --id <id> | cancel --id <id>',
 	};
+}
+
+async function execute([action, ...args]: string[]) {
+	if (!action || action === 'help') return help();
 	const options = new Map<string,string>();
 	for (let i = 0; i < args.length; i += 2) {
 		const key = args[i], value = args[i + 1];
@@ -79,7 +85,7 @@ async function execute([action, ...args]: string[]) {
 	if (action === 'status') return runtime ? { ...await manage(home, action), program: await program(home, runtime) } : { running: false };
 	if (!runtime) throw new StationError('NOT_RUNNING');
 	if (action === 'transfer' || action === 'transfer-status') return transfer(home,runtime,action,options);
-	if (['remote','remote-operation','remote-cancel','remote-revoke'].includes(action)) return remote(home,runtime,action,options);
+	if (['remote','remote-operation','remote-cancel','remote-revoke','remote-sequence'].includes(action)) return remote(home,runtime,action,options);
 	if (action === 'delegations') return stationRequest(home, runtime, 'delegations');
 	if (action === 'check-send') return stationRequest(home,runtime,'check-send',{
 		delegationId: options.get('--delegation'), taskId: options.get('--task'), project: options.get('--project'),
@@ -106,6 +112,7 @@ async function execute([action, ...args]: string[]) {
 			action: options.get('--action'), ttlMs: Number(options.get('--ttl-ms')), maxMs: Number(options.get('--max-ms')),
 			count: Number(options.get('--count')), ...(options.has('--baud') ? { baud: Number(options.get('--baud')) } : {}),
 			...(options.get('--action') === 'artifact.receive' ? {digest:options.get('--digest'),bytes:Number(options.get('--bytes'))} : {}),
+			...(options.get('--action') === 'sequence' ? {sequence:await readTemplate()} : {}),
 			...(['uart.send','can.send'].includes(options.get('--action') ?? '') ? { template:await readTemplate() } : {}),
 		});
 	}

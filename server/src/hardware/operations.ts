@@ -55,7 +55,7 @@ export function parseOperation(data: unknown): Reservation | undefined {
 
 export async function refresh(receipt: Receipt, ledger: StationLedger, hardware: HardwareHost): Promise<Receipt> {
   receipt = ledger.get(receipt, receipt.id) ?? receipt;
-  if (receipt.state !== "running" || receipt.cancel) return receipt;
+  if (receipt.action === "sequence" || receipt.state !== "running" || receipt.cancel) return receipt;
   if (receipt.session !== hardware.session) return ledger.save({ ...receipt, state: "interrupted" });
   let held: boolean;
   try { held = await hardware.held(receipt.id, receipt.resource); }
@@ -72,12 +72,20 @@ export async function refresh(receipt: Receipt, ledger: StationLedger, hardware:
 export async function cancel(receipt: Receipt, ledger: StationLedger, hardware: HardwareHost) {
   receipt = ledger.get(receipt, receipt.id) ?? receipt;
   if (!receipt.cancel && receipt.state === "running") {
-    receipt.cancel = "pending";
-    ledger.save(receipt);
-    const released = await hardware.release(receipt.id, receipt.resource).catch(() => false);
-    receipt.cancel = released ? "released" : "unknown";
-    receipt.state = released ? "cancelled" : "unknown";
-    ledger.save(receipt);
+    if (receipt.action === "sequence") {
+      receipt.state="cancelled";
+      receipt.cancel="finished";
+      ledger.save(receipt);
+      const step=receipt.current && ledger.get(receipt,receipt.current);
+      if (step && step.delegationId===receipt.delegationId) await cancel(step,ledger,hardware);
+    } else {
+      receipt.cancel = "pending";
+      ledger.save(receipt);
+      const released = await hardware.release(receipt.id, receipt.resource).catch(() => false);
+      receipt.cancel = released ? "released" : "unknown";
+      receipt.state = released ? "cancelled" : "unknown";
+      ledger.save(receipt);
+    }
   }
   const { nodeId, memberId, id, state } = receipt;
   const result = receipt.cancel ?? (state === "unknown" || state === "dispatching" ? "unknown" : "finished");
@@ -133,7 +141,7 @@ export async function operations(req: IncomingMessage, route: string, ids: Insta
 }
 
 export async function dispatch(receipt: Receipt, resources: ReturnType<typeof bindings>, ledger: StationLedger, hardware: HardwareHost) {
-  if (receipt.action === "artifact.receive") throw Error("INVALID_OPERATION");
+  if (receipt.action === "artifact.receive" || receipt.action === "sequence") throw Error("INVALID_OPERATION");
   const request = receipt;
   try {
     const result = await hardware.reserve(request.id, request.resource, request.ttlMs,

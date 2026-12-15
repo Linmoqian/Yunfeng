@@ -138,3 +138,13 @@ REMOTE_UNAVAILABLE 表示无法建立或保持定向通信，REMOTE_RESULT_UNKNO
 ## 远端撤权
 
 发起站运行 `yunfeng hardware remote-revoke --home <发起站目录> --peer <节点ID> --program <程序ID> --task dev --delegation <委托ID>`。本机先把撤权意图写入 revocations.sqlite，立即阻止该授权用于新的委派或分块。返回 pending 表示待送达，设备站尚可能按原授权执行。发起站运行期间依次重试，重启保留请求。同一命令再次运行可核对 revoked 和设备站的 revokedAt。旧信任代次失效时不能确认，设备站所有者仍可在当地运行 revoke。
+
+## 设备端批准固定清单
+
+在 delegate 中指定 `--action sequence`，次数等于步骤数（1 至 8），max-ms 为整份清单的运行预算，需要留出检查和调度时间。使用单行标准输入登记，示例为同一台架先预留再被动采集。
+
+```json
+{"id":"planned","steps":[{"id":"planned-1","action":"resource.reserve","ttlMs":4000},{"id":"planned-2","action":"uart.capture","baud":115200,"ttlMs":1000}]}
+```
+
+取得 sequenceDigest 后，发起站用上文定向委派的目标参数加 `remote-sequence --digest <sequenceDigest>`，id 为 planned。逐步查询使用各步编号和原委托。需要停止后续步骤时可取消清单或撤销授权。已批准的设备站本地清单可以在发起机离线时继续，设备站重启不会自动重放。

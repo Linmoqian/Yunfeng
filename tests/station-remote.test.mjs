@@ -63,6 +63,11 @@ async function pair(t) {
   }
   assert.ok(ready);
   const src=await a.run("register","--owner-name","发起者","--name","研发站");
+  for(let n=0;n<20;n++) {
+    if ((await b.run("callers")).callers.some(p=>p.memberId===src.ownerId && p.nodeId===src.nodeId)) break;
+    if (n===19) assert.fail("设备站未同步到发起成员");
+    await delay(250);
+  }
   const grant=async()=>{
     for(let i=0;i<12;i++){
       try {
@@ -250,4 +255,55 @@ test("离线撤权先阻止本机提交，设备站恢复后自动送达并在�
   assert.equal(result.state,"revoked");
   assert.equal(result.revokedAt,revoked);
   await assert.rejects(submit(),/DELEGATION_DENIED/);
+});
+
+function sequenceGrant(device,src,manifest) {
+  return new Promise((done,fail)=>{
+    const proc=execFile(process.execPath,[...device.args("delegate"),"--caller-node",src.nodeId,"--caller-member",src.ownerId,
+      "--project","monitor","--task","dev","--resource","console","--action","sequence",
+      "--ttl-ms","120000","--max-ms","30000","--count",String(manifest.steps.length)],
+    {windowsHide:true,timeout:15000},(err,out)=>err?fail(err):done(JSON.parse(out).delegation));
+    proc.stdin.end(JSON.stringify(manifest)+"\n");
+  });
+}
+
+test("已批准清单在发起站离线后续跑，重连原号只查结果，撤权阻止下一步",tls,async t=>{
+  const {a,b,src,dest,running}=await pair(t);
+  const plan=id=>({id,steps:[{id:id+"-1",action:"resource.reserve",ttlMs:4000},
+    {id:id+"-2",action:"uart.capture",baud:115200,ttlMs:1000}]});
+  const grant=await sequenceGrant(b,src,plan("planned"));
+  const call=(grant,id,digest=grant.sequenceDigest)=>a.run("remote-sequence","--peer",dest.nodeId,"--program",dest.memberId,
+    "--task","dev","--delegation",grant.id,"--id",id,"--digest",digest);
+  assert.match(grant.sequenceDigest,/^[0-9a-f]{64}$/);
+  await assert.rejects(call(grant,"planned","0".repeat(64)),/DELEGATION_DENIED/);
+  assert.equal((await call(grant,"planned")).state,"running");
+  const [,live]=running.shift();
+  await a.run("stop");
+  await live.exit;
+  const query=id=>b.run("operation","--id",id);
+  for(let i=0;i<20 && (await query("planned")).state==="running";i++) await delay(400);
+  const completed=await query("planned");
+  assert.equal(completed.state,"succeeded");
+  assert.equal((await query("planned-2")).state,"succeeded");
+  running.push([a,await launch(a)]);
+  assert.deepEqual(await call(grant,"planned"),completed);
+  assert.equal((await b.run("delegations")).delegations[0].remaining,0);
+  const second=await sequenceGrant(b,src,plan("withdrawn"));
+  await call(second,"withdrawn");
+  await b.run("revoke","--id",second.id);
+  await delay(4200);
+  assert.equal((await query("withdrawn")).state,"cancelled");
+  await assert.rejects(query("withdrawn-2"),/STATION_UNAVAILABLE/);
+  assert.equal((await b.run("delegations")).delegations[0].remaining,1);
+  const last=await sequenceGrant(b,src,plan("reboot"));
+  const bind=new URL((await b.run("network")).address).host;
+  await call(last,"reboot");
+  const [,receiver]=running.shift();
+  await b.run("stop");
+  await receiver.exit;
+  running.push([b,await launch(b,bind)]);
+  assert.equal((await call(last,"reboot")).state,"interrupted");
+  assert.equal((await query("reboot-1")).state,"interrupted");
+  await assert.rejects(query("reboot-2"),/STATION_UNAVAILABLE/);
+  assert.equal((await b.run("delegations")).delegations[0].remaining,1);
 });

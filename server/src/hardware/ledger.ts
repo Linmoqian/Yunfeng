@@ -18,7 +18,9 @@ export type Reservation = { id: string; taskId: string; resource: string; ttlMs:
 );
 export type Upload = {action:"artifact.receive";id:string;taskId:string;resource:string;ttlMs:number;baud?:never;
   bytes:number;digest:string;missing:number[]};
-export type Receipt = (Reservation | Upload) & Instance & {
+type Sequence = {action:"sequence"; id:string;taskId:string;resource:string;ttlMs:number;baud?:never;
+  sequenceDigest:string; steps:string[]; current?:string};
+export type Receipt = (Reservation | Upload | Sequence) & Instance & {
   delegationId?: string; callerNodeId?: string; callerMemberId?: string; project?: string;
   state: "dispatching" | "running" | "unknown" | "interrupted" | "failed" | "succeeded" | "cancelled" | "receiving";
   createdAt: number; expiresAt: number; reason?: string; session?: number;
@@ -127,7 +129,7 @@ export class StationLedger {
       .map(row=>JSON.parse(String(row.receipt)) as Receipt));
   }
 
-  begin(instance: Instance, request: Reservation): Receipt {
+  begin(instance: Instance, request: Reservation | (Sequence & Pick<Receipt,"delegationId"|"callerNodeId"|"callerMemberId"|"project">)): Receipt {
     const createdAt = Date.now();
     const receipt: Receipt = { ...instance, ...request, createdAt, expiresAt: createdAt + request.ttlMs, state: "dispatching" };
     this.use(db => db.prepare("INSERT INTO operation(node, member, id, receipt) VALUES (?,?,?,?)")

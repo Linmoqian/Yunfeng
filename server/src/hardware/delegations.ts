@@ -10,12 +10,14 @@ import { requestFields } from "./evidence.js";
 import { bindings, dispatch, parseOperation, refresh, revokeGrant } from "./operations.js";
 import type { HardwareHost } from "./host.js";
 import { templateDigest } from "./templates.js";
+import { parseSequence, type Approved } from "./sequence.js";
 
 export type Program = Instance & { ownerId: string };
 export type Scope = {
   ownerId: string; callerNodeId: string; callerMemberId: string; project: string;
   resource: string; physical: string; trust: string; maxMs: number;
-  action: "uart.capture" | "resource.reserve" | "uart.send" | "can.send" | "artifact.receive";
+  action: "uart.capture" | "resource.reserve" | "uart.send" | "can.send" | "artifact.receive" | "sequence";
+  sequence?:Approved; sequenceDigest?:string;
   baud?: number; templateDigest?: string; artifact?: {digest:string;bytes:number};
 };
 export type Delegation = {
@@ -75,7 +77,7 @@ export function summary({scope,...rest}: Delegation) {
 async function issue(home: string, program: Program, data: Record<string,unknown>): Promise<Delegation | undefined> {
   const {callerNodeId,callerMemberId,project,taskId,resource,action,baud,ttlMs,maxMs,count} = data;
   if (!id(callerNodeId) || !id(callerMemberId) || !name(project) || !name(taskId) || !name(resource)
-    || (action !== "resource.reserve" && action !== "uart.capture" && action !== "uart.send" && action !== "can.send" && action !== "artifact.receive")
+    || (action !== "resource.reserve" && action !== "uart.capture" && action !== "uart.send" && action !== "can.send" && action !== "artifact.receive" && action !== "sequence")
     || !integer(ttlMs,1,86400000) || !integer(maxMs,1,Math.min(ttlMs,300000)) || !integer(count,1,1000)) return;
   const digest = templateDigest(action,data.template);
   if (Object.keys(data).length !== (action === "artifact.receive" ? 11 : action === "resource.reserve" ? 9 : 10)) return;
@@ -90,10 +92,14 @@ async function issue(home: string, program: Program, data: Record<string,unknown
   if (!trust) return;
   const binding = bindings(home,program.memberId).find(item => item.resource === resource);
   if (!binding || (action.startsWith("uart.") && !binding.uart) || (action === "can.send" && !binding.pcan)) return;
+  const sequence = action === "sequence" ? parseSequence(data.sequence,taskId,resource,maxMs,count,binding.uart) : undefined;
+  if (action === "sequence" && !sequence) return;
   const createdAt = Date.now();
   return {id:randomUUID(),taskId,createdAt,expiresAt:createdAt+ttlMs,remaining:count,revokedAt:null,
     scope:{ownerId:program.ownerId,callerNodeId,callerMemberId,project,resource,physical:binding.physical,trust,
-      maxMs,action,...(typeof baud === "number" ? {baud} : {}),...(digest ? {templateDigest:digest} : {}),...(artifact ? {artifact} : {})}};
+      maxMs,action,...(typeof baud === "number" ? {baud} : {}),...(digest ? {templateDigest:digest} : {}),
+      ...(sequence ? {sequence,sequenceDigest:createHash("sha256").update(JSON.stringify(sequence)).digest("hex")} : {}),
+      ...(artifact ? {artifact} : {})}};
 }
 
 export async function checkSend(home: string, program: Program, data: Record<string,unknown>, ledger: StationLedger) {
