@@ -313,3 +313,12 @@ HARDWARE_FORBIDDEN 拒绝新增操作，HARDWARE_RESULT_UNKNOWN 表示未取得�
 firmware.receive 授权限定 board、recipeDigest 和已绑定的板卡资源，可按不同构建号多次使用。put 在原有分块字段上增加 manifest，含 version=1、id、taskId、project、board、recipeDigest、revision、changes、marker、toolDigest、files。files 每项只有 name、address、bytes 和 digest。按地址升序连续拼接产物字节，分块序号沿用定向文件协议。设备站复核板型、范围、不重叠地址、构建号、配方及摘要，完成后按每个镜像的长度和摘要再校验。工作目录、命令及其他工程文件不发送。
 
 首个合法块按构建扣一次，后续同号须匹配已受理的整份清单和摘要。歧义或内容不符返回 403 或 409，最终分件不符标记 failed。成功只代表传输完成。配方来源依赖受信发起站，不能防止该电脑上本身拥有管理权限的人伪造构建。实际写入需要独立授权。
+
+## 独立烧录进程
+
+设备站专用 yunfeng-hardware --program 从私有标准输入读取一份不超过 64 KiB 的 JSON，标准输出只回传状态。必须使用独立可信目录，工具、工作目录和物理标识来自设备站本机配置。调用者不得转发任意程序路径。作业含 tool、toolDigest、locks（板和接口指纹）与 profile。进程持有跨进程独占锁，Windows 下保持镜像及工具的只读文件句柄，写入前重算摘要。目录内以 image-0.bin 起的连续编号提供镜像。工具输出不回传，单次调用监控 180 秒或 4 MiB 上限，中断后写入结果按未知处理。
+
+profile 包含 board、serial、uid、capacity（字节）、files（按地址排序的 address、bytes、digest）。输出 state 为 succeeded、failed 或 unknown，附 stage、失败时的 reason 及成功时的 verified。prepare、identify、write、verify、reset、restore 分别表示准备、识别、写入、校验、复位和端口恢复。工具复位完成仍须另取启动证据。
+
+- STM32F407 参考板固定 ST-Link/SWD、512 KiB 或 1 MiB，单个起始地址 0x08000000 的镜像。serial 为 ST-Link 序列号，uid 为按地址升序读出的三个 32 位十六进制字拼接。按 [ST 的 RM0090](https://www.st.com/resource/en/reference_manual/rm0090-stm32f407-advanced-armbased-32bit-mcus-stmicroelectronics.pdf) 检查设备族、容量和 UID。同一族可能包含多个型号，确切板型由所有者登记。按 [OpenOCD 适配器配置](https://openocd.org/doc/html/Debug-Adapter-Configuration.html) 和 [写入及校验](https://openocd.org/doc/html/Flash-Programming.html) 在同一工具会话重新检查身份，拒绝缺失阶段标记。
+- ESP32-S3 使用 [esptool 命令](https://docs.espressif.com/projects/esptool/en/latest/esp32s3/esptool/basic-commands.html)。serial 为登记串口指纹，uid 为芯片 MAC。使用布局固定的 3 至 8 个镜像，从地址 0 开始，按 4 KiB 对齐。执行 read-mac 后分别 write-flash 和 verify-flash，阶段间重新枚举。换口或身份不确定时拒绝继续。

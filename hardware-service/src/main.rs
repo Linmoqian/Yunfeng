@@ -4,6 +4,9 @@
 use std::io::{self, BufReader};
 
 fn main() -> io::Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("--program") {
+        return yunfeng_hardware::programmer::serve();
+    }
     yunfeng_hardware::serve(
         BufReader::new(io::stdin()),
         io::stdout().lock(),

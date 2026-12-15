@@ -23,7 +23,7 @@ struct Lease {
     expires: Instant,
 }
 
-fn lock_channel(key: &str) -> Result<File, TryLockError> {
+pub(crate) fn lock_channel(key: &str) -> Result<File, TryLockError> {
     let dir = std::env::temp_dir().join("yunfeng-hardware-locks");
     fs::create_dir_all(&dir).map_err(TryLockError::Error)?;
     let name = format!("{:x}.lock", Sha256::digest(key.as_bytes()));

@@ -73,7 +73,7 @@ pub(crate) fn connect(
     Ok(handle)
 }
 
-fn resolve<'a>(ports: &'a [Port], key: &str) -> Result<&'a Port, &'static str> {
+pub(crate) fn resolve<'a>(ports: &'a [Port], key: &str) -> Result<&'a Port, &'static str> {
     if ports.is_empty() {
         return Err("DEVICE_ABSENT");
     }

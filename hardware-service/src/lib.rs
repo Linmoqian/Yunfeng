@@ -2,6 +2,8 @@
 //! Created on 2026-12-15
 //! @author: https://github.com/Linmoqian
 mod capture;
+pub mod flash;
+pub mod programmer;
 mod resources;
 pub mod uart;
 #[cfg(windows)]
