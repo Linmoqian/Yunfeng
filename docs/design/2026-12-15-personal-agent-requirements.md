@@ -78,7 +78,7 @@
 
 ## 首轮开发与后续范围
 
-首轮建议从 PA-01 的跨会话报告排序开始，结合 PA-02、PA-03、PA-09 验证保存、纠正、撤销与项目隔离，用 PA-10 记录结果。至少在全新会话中检查实际报告顺序，避免同一对话中的历史消息影响判断。
+首轮从 PA-01 的跨会话报告排序开始，结合 PA-02、PA-03、PA-09 验证保存、纠正、撤销与项目隔离，用 PA-10 记录结果。必须通过 Pi SDK 调用真实模型，在全新会话中检查实际报告顺序。具体对照场景与后续交付顺序见[个人智能体开发规格](2026-12-15-personal-agent-spec.md)。
 
 开发模式可从[任务启动时的上下文注入](../../server/src/task/task-runtime.ts)和[记忆插件](../../server/src/plugins/memory/index.ts)入手，科研模式对照[决策上下文与经验记录](../../server/src/research/core.ts)。任务恢复沿用 [TaskStore](../../server/src/task/task-store.ts)。具体执行权限和验收沿用[科研任务契约](../api/2026-10-15-research-runtime.md)中适用于科研模式的规则。
 
