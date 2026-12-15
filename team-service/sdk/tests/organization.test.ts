@@ -1,10 +1,11 @@
 /* 真实节点的组织隔离回归；验证下行可见、猜测文件 ID、关系调整与重启。
- * Created on 2026-10-17
+ * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,7 +24,7 @@ test("组织关系仅向下暴露一级，写入响应、报告和文件不泄�
     return value;
   };
   const start = async () => {
-    child = spawn(new URL("../../target/debug/yunfeng-team-node", import.meta.url).pathname, ["--data-dir", directory, "--name", "组织隔离验收"]);
+    child = spawn(fileURLToPath(new URL("../../target/debug/yunfeng-team-node", import.meta.url)), ["--data-dir", directory, "--name", "组织隔离验收"], { windowsHide: true });
     lines = createInterface({ input: child.stdout! });
     const [line] = await once(lines, "line", { signal: AbortSignal.timeout(10_000) });
     address = JSON.parse(line).address;

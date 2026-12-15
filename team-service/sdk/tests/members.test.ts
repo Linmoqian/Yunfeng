@@ -1,10 +1,11 @@
 /* 核心继承与授权闭环；真实节点验证成员身份，测试适配器仅核对硬件边界。
- * Created on 2026-10-17
+ * Created on 2026-12-15
  * @author: https://github.com/Linmoqian
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,7 +19,7 @@ import type { VehicleCommand as Drive } from "../src/robots.ts";
 test("真实节点为四种身份固定作者并即时执行权限、停用与凭据轮换", async () => {
   const directory = await mkdtemp(join(tmpdir(), "yf-member-sdk-"));
   const binary = new URL("../../target/debug/yunfeng-team-node", import.meta.url);
-  const child = spawn(binary.pathname, ["--data-dir", directory, "--name", "SDK 验收节点"]);
+  const child = spawn(fileURLToPath(binary), ["--data-dir", directory, "--name", "SDK 验收节点"], { windowsHide: true });
   let address = "", control = "";
   const lines = createInterface({ input: child.stdout });
   const call = async <T = any>(input: unknown, token = control, route = "/v1/local"): Promise<T> => {
