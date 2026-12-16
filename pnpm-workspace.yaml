@@ -1,9 +1,10 @@
 packages:
   - packages/*
-  - app/desktop
-  - app/site
-  - app/mobile
-  - app/mobile/backend
+  - yunfeng/desktop
+  - yunfeng/web
+  - site
+  - yunfeng/moblie
+  - yunfeng/moblie/backend
   - server
   - server-rpc
   - gateway

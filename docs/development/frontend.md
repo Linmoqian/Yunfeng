@@ -31,7 +31,7 @@
 前端代码按以下职责组织；仅在实际需要时创建对应目录：
 
 ```text
-app/desktop/src/
+yunfeng/web/src/
 ├── components/
 │   └── common/
 ├── features/

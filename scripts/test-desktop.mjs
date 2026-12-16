@@ -1,5 +1,5 @@
 // 桌面测试按实际运行器分组，Node 用 tsx 解析无扩展名引用，Vitest 加载 jsdom。
-// Created on 2026-12-15
+// Created on 2026-12-16
 // @author: https://github.com/Linmoqian
 import { spawnSync } from 'node:child_process';
 import { globSync, readFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const cwd = fileURLToPath(new URL('../app/desktop/', import.meta.url));
+const cwd = fileURLToPath(new URL('../yunfeng/web/', import.meta.url));
 const tsx = createRequire(new URL('../server/package.json', import.meta.url)).resolve('tsx/cli');
 const vitest = createRequire(join(cwd, 'package.json')).resolve('vitest/package.json');
 const nodeTests = [];

@@ -1,0 +1,49 @@
+{
+  "name": "yunfeng-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "node --experimental-strip-types --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@lobehub/icons-static-svg": "^1.94.0",
+    "@reduxjs/toolkit": "^2.12.0",
+    "@tauri-apps/api": "^2.11.1",
+    "@xterm/addon-fit": "^0.10.0",
+    "@xterm/addon-unicode11": "^0.8.0",
+    "@xterm/xterm": "^5.5.0",
+    "@xyflow/react": "^12.11.2",
+    "antd": "^6.5.4",
+    "dhtmlx-gantt": "^10.0.1",
+    "lucide-react": "^1.29.0",
+    "motion": "^13.0.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-markdown": "^10.1.0",
+    "react-redux": "^9.3.0",
+    "react-router-dom": "^7.18.2",
+    "sculta-3d": "0.4.7",
+    "remark-gfm": "^4.0.1",
+    "@yunfeng/ui": "workspace:*",
+    "@yunfeng/design-tokens": "workspace:*",
+    "@jbrowse/react-linear-genome-view2": "^4.3.0",
+    "@rcsb/rcsb-saguaro": "^3.3.0",
+    "molstar": "^5.14.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "@vitejs/plugin-react": "^6.0.2",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.16",
+    "sass": "^1.109.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.8",
+    "vitest": "^3.2.7",
+    "jsdom": "^26.1.0"
+  }
+}

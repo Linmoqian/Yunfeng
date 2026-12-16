@@ -57,9 +57,9 @@ jobs:
       - run: node --test tests/hardware.test.mjs
       - run: pnpm --dir server exec tsx --test --test-concurrency=1 "test/*.test.ts"
       - run: pnpm test:workspace
-      - run: pnpm --dir app/cli install --frozen-lockfile
-      - run: pnpm --dir app/cli build
-      - run: pnpm --dir app/cli test
+      - run: pnpm --dir cli install --frozen-lockfile
+      - run: pnpm --dir cli build
+      - run: pnpm --dir cli test
       - run: pnpm --dir server build
       - run: cargo build --locked --manifest-path team-service/Cargo.toml --features node --bin yunfeng-team-node
       - run: node --test tests/station.test.mjs
@@ -81,7 +81,7 @@ jobs:
         with:
           version: 10.34.5
       - run: pnpm --filter yunfeng-mobile-backend install --frozen-lockfile
-      - run: pnpm --dir app/mobile/backend test
+      - run: pnpm --dir yunfeng/moblie/backend test
 
   rust:
     runs-on: windows-latest
@@ -89,7 +89,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        crate: [app/desktop/src-tauri, app/desktop/src-tauri/research-kernel, app/mobile/src-tauri, team-service, hardware-service]
+        crate: [yunfeng/desktop/src-tauri, yunfeng/desktop/src-tauri/research-kernel, yunfeng/moblie/src-tauri, team-service, hardware-service]
     defaults:
       run:
         working-directory: ${{ matrix.crate }}

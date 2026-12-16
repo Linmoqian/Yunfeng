@@ -110,7 +110,7 @@
 | 范围 | 验证方式 |
 | --- | --- |
 | 文档 | 根目录执行 `pnpm check:docs`，对照既有问题，另核对决定映射、前置依赖、脱敏及外部引用 |
-| 工作台 | `pnpm --dir app/desktop exec vitest run --environment jsdom` 加具体测试路径，使用 Testing Library 和 user-event。内置浏览器保留截图，Tauri 窗口另验 |
+| 工作台 | `pnpm --dir yunfeng/web exec vitest run --environment jsdom` 加具体测试路径，使用 Testing Library 和 user-event。内置浏览器保留截图，Tauri 窗口另验 |
 | Server、Gateway、SDK | 先运行相关单个公开用例，再按影响执行 `pnpm --dir server test`、`pnpm --dir gateway test`、`pnpm --dir team-service/sdk test` |
 | Rust | 在受影响的 crate 内依次执行 `cargo fmt --all --check`、`cargo clippy --locked --all-targets --all-features -- -D warnings`、`cargo test --locked --all-features` |
 | 跨栈及现场 | 跨栈用例遵循项目根目录 tests 约定。执行 `pnpm check:quality`，按实际场景补双机、原生窗口、真实模型与实板证据 |
@@ -155,11 +155,11 @@ P1 使用临时目录和独立节点进程。先运行 `cargo build --locked --m
 | HW-06 取消 | 同上 | P2 cancel 返回 INVALID_ARGUMENT | 独立取消结果、原号核对 | P2 后来者保持占用，同号改参拒绝 | first、third，取消回执用例 | 本机预留通过 |
 | HW-06 到期复核 | 同上 | R1 inspect 无状态，P2 到期后仍 running | 原生查询与终态回填 | R1 共 9 项通过，P2 原号复查 succeeded | one，原生预留到期用例 | 非物理操作 |
 | HW-06 运行中绑定 | 同上 | P2 新增别名误报 RESERVATION_FAILED | 快照只允许保留和新增绑定 | P2 返回 RESOURCE_BUSY | alias，取消回执用例 | 通过 |
-| HW-07 入口与分栏 | 12-15 U | 依次缺少开发深链接、科研入口、分栏开关、未配置提示和前进后退恢复 | 保留原对话，按任务显示工作台并查询真实握手状态 | embedded 5 项、生物工作台 9 项 | app/desktop/tests/embedded.test.tsx | 仪表只显示未选设备的状态 |
+| HW-07 入口与分栏 | 12-15 U | 依次缺少开发深链接、科研入口、分栏开关、未配置提示和前进后退恢复 | 保留原对话，按任务显示工作台并查询真实握手状态 | embedded 5 项、生物工作台 9 项 | yunfeng/web/tests/embedded.test.tsx | 仪表只显示未选设备的状态 |
 | HW-07 窄屏 | 12-15 U | 浏览器 880 × 680 的 CAN 选中但内容零宽 | 单栏占满一行 | 880 × 680、1280 × 720 截图复查，恢复三栏及科研双入口 | 本次浏览器截图 | 未接设备 |
 | HW-08 关联 | 12-15 S | 普通 Server 查询返回 403 | 按任务落盘，按宿主和成员反查 | 重复关联、同名隔离、解除关联通过 | tests/hardware.test.mjs | 不授予执行权 |
 | HW-08 版本 | 同上 | 一个未知版本导致整个反查失败 | 保留原记录并标明部分结果 | 未知版本、已归档、不存在、跨域拒绝，S 共 5 项通过 | 未知版本的工作台用例 | 本机通过 |
-| HW-08 跳转 | 12-15 U | 缺关联入口、目标定位和失效提示 | 成员详情按可见任务过滤，恢复完整宿主和成员 ID | program-tasks 4 项、embedded 5 项、bio 9 项通过，浏览器复查未关联提示 | app/desktop/tests/program-tasks.test.tsx | 原生团队和真实设备另验 |
+| HW-08 跳转 | 12-15 U | 缺关联入口、目标定位和失效提示 | 成员详情按可见任务过滤，恢复完整宿主和成员 ID | program-tasks 4 项、embedded 5 项、bio 9 项通过，浏览器复查未关联提示 | yunfeng/web/tests/program-tasks.test.tsx | 原生团队和真实设备另验 |
 | HW-09 身份 | 12-15 R | 端口参数未识别，重枚举后连接返回 UART_UNAVAILABLE，重复身份误连 | 锁内按摘要匹配，打开前后复查，释放时关闭句柄 | 替换、缺失、歧义、占用、原设备换端口通过 | hardware-service/tests/uart.rs | 外设替身 |
 | HW-09 枚举 | 12-15 R、P | 私有枚举未实现，Windows 枚举不可用，CLI ports 返回 UNKNOWN_ACTION | Windows 设备属性和位置核验，管理端仅展示端口与可绑定性 | R 共 14 项、CLI 枚举与不存在端口拒绝通过 | windows_lists_ports、tests/station.test.mjs | Windows 本机只读枚举，未打开真实串口 |
 | HW-10 分段字符 | 12-15 R | uart.read 无游标，分批中文无法读取 | 增量 UTF-8，按批保存原始十六进制和进程内时间 | 分段“启动”、非法字节和相同游标回放通过 | split_utf8_keeps_raw_evidence_and_replays_without_decoding_twice | 外设替身 |
@@ -203,7 +203,7 @@ P1 使用临时目录和独立节点进程。先运行 `cargo build --locked --m
 | HW-33 网关 | 12-15 S | 通配模式将工作台请求发往上游 | 在路径放行前排除硬件服务 | 两种模式均返回 404，模拟上游无请求 | gateway/test/gateway.test.ts | 不影响本机直连 |
 | HW-06、33 恢复 | 12-15 P、R | 模拟串口原本只返回普通打开错误 | 示例进程在动作受理后、首次响应前退出 | 原号查询为未知，重启后旧凭据返回 403，同号仍未重放 | tests/station-recovery.test.mjs | 仅驱动进程故障注入 |
 | HW-33 回归 | 12-15 S、P、R | Server 并发运行时 Git 用例失败、路由启动超时 | 改用非构建临时目录和两路并发，无需修改被测规则 | Server 174 项、网关 11 项、团队 SDK 13 项、硬件 Rust 23 项、跨栈 46 项通过 | [复测命令](../../tests/README.md#windows-综合回归) | 独立回归数据，不与后续复测相加 |
-| HW-34 工作台 | 12-15 U | 核对工作台切换与历史引用 | 复测程序关联、嵌入式、CAN 与生物工作台 | 4 组 28 项、桌面类型检查通过，已检查浏览器 1280 和 880 宽画面 | app/desktop/tests | 无可用原生窗口画面 |
+| HW-34 工作台 | 12-15 U | 核对工作台切换与历史引用 | 复测程序关联、嵌入式、CAN 与生物工作台 | 4 组 28 项、桌面类型检查通过，已检查浏览器 1280 和 880 宽画面 | yunfeng/web/tests | 无可用原生窗口画面 |
 | HW-38 至 40 联合复测 | 12-15 P、R、S | 重启后 gap.from 丢失，无法从回执直接对照诊断引用 | 保留同任务交接前后原号 | 复跑 station-flash 含子用例 6 项和模型替身 3 项通过 | dev 任务，listen 片段，fw-01 构建，write-1 回执，frames 标准帧 291，原始 feff | 按构建号人工标记通信复核帧，未证明实物因果关系 |
 
 ## 本轮交付与待验边界

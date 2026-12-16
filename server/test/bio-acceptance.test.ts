@@ -1,5 +1,5 @@
 // 从冻结样例验证跨任务恢复、标记以及植物记录的逐残基坐标往返。
-// Created on 2026-12-15
+// Created on 2026-12-16
 // @author: https://github.com/Linmoqian
 import { test } from "node:test"
 import assert from "node:assert/strict"
@@ -11,7 +11,7 @@ import { BioWorkspace } from "../src/research/bio/workspace.js"
 import { fromProtein, project } from "../src/research/bio/map.js"
 import { confidence, type Entry } from "../src/research/bio/records.js"
 
-const read = (file:string) => readFileSync(new URL("../../app/desktop/public/bio/"+file,import.meta.url),"utf8")
+const read = (file:string) => readFileSync(new URL("../../yunfeng/web/public/bio/"+file,import.meta.url),"utf8")
 const samples:Entry[] = JSON.parse(read("samples.json"))
 
 test("五物种逐个切换、标记、重开并撤销，未激活对象保持原样",async t=>{

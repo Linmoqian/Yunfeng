@@ -1,12 +1,12 @@
 /* 验证跨宿主事实更新、详情保留及移动端重连恢复，不调用真实网络。
- * Created on 2026-10-19
+ * Created on 2026-12-16
  * @author: https://github.com/Linmoqian
  */
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import { Capsule, ProgressCapsule } from "../src";
 import { Details } from "../src/Details";
-import { ConnectionBanner } from "../../../app/mobile/src/components/ConnectionBanner";
+import { ConnectionBanner } from "../../../yunfeng/moblie/src/components/ConnectionBanner";
 
 beforeAll(() => {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({

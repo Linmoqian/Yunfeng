@@ -1,5 +1,5 @@
 // 比较 Git 基线与工作树，报告新引入的代码质量问题。
-// Created on 2026-12-15
+// Created on 2026-12-16
 // @author: https://github.com/Linmoqian
 import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync } from 'node:fs';
@@ -23,18 +23,30 @@ const staged = process.argv[2] === '--staged';
 const revision = staged ? 'HEAD' : (process.argv[2] ?? 'HEAD');
 const base = git('rev-parse', '--verify', '--end-of-options', revision + '^{tree}').trim();
 const previous = new Set(git('ls-tree', '-rz', '--name-only', base).split('\0'));
-const changed = git('diff', ...(staged ? ['--cached'] : []), '--no-renames', '--diff-filter=ACMT', '--name-only', '-z', base, '--');
-const untracked = staged ? '' : git('ls-files', '-z', '--others', '--exclude-standard');
-const files = new Set((changed + untracked).split('\0').filter(source));
+// 以 Git 识别的原路径比较迁移文件。新增文件、复制和从忽略目录移入的文件仍按新增检查。
+const changes = git('diff', ...(staged ? ['--cached'] : []), '--find-renames', '--diff-filter=AMRT',
+  '--name-status', '-z', base, '--').split('\0');
+const files = new Map();
+for (let i = 0; changes[i];) {
+  const status = changes[i++];
+  const original = changes[i++];
+  const file = status.startsWith('R') ? changes[i++] : original;
+  if (source(file)) files.set(file, original);
+}
+if (!staged) {
+  for (const file of git('ls-files', '-z', '--others', '--exclude-standard').split('\0').filter(source)) {
+    files.set(file, file);
+  }
+}
 const failures = [];
-for (const file of files) {
+for (const [file, original] of files) {
   if (!staged && !lstatSync(file).isFile()) continue;
-  const before = previous.has(file) ? git('show', base + ':' + file) : '';
+  const before = previous.has(original) && source(original) ? git('show', base + ':' + original) : '';
   const after = staged ? git('show', ':' + file) : readFileSync(file, 'utf8');
   const limit = Math.max(400, lines(before));
   if (lines(after) > limit) failures.push(`${file} 共有 ${lines(after)} 行，当前上限 ${limit} 行。请按职责拆分模块。`);
   const budget = new Map();
-  for (const { rule, size } of inspectSource(file, before)) {
+  for (const { rule, size } of inspectSource(original, before)) {
     if (!budget.has(rule)) budget.set(rule, []);
     budget.get(rule).push(size);
   }

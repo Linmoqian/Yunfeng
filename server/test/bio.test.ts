@@ -1,5 +1,5 @@
 /** bio · 科研工作台 · 公开导入接口的坐标和溯源
- * Created on 2026-12-15
+ * Created on 2026-12-16
  * @author: https://github.com/Linmoqian
  */
 import test from "node:test"
@@ -37,7 +37,7 @@ test("第三方轨道按目标和版本注册，BED 与 GFF3 对齐且可卸载"
 import {confidence, uniprot} from "../src/research/bio/records.js"
 test("区分预测置信度和实验温度因子，五物种样例有可核验来源",async()=>{
  const {readFileSync}=await import("node:fs")
- const read=(id:string)=>readFileSync("../app/desktop/public/bio/"+id,"utf8")
+ const read=(id:string)=>readFileSync("../yunfeng/web/public/bio/"+id,"utf8")
  const records=JSON.parse(read("samples.json"))
  assert.deepEqual(records.map((x:any)=>x.id),["A6BM07","Q9SXZ2","P0C512","P69905","P01942"])
  assert.equal(records[0].target,"A6BM07.1")

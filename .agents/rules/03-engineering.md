@@ -2,7 +2,7 @@
 
 ## 项目布局
 
-- 项目使用 pnpm workspace，命令以实际宿主和项目脚本为准。[客户端](../../app/README.md)统一放在 `app/`。桌面端位于 `desktop/`，移动端位于 `mobile/`，独立 CLI 位于 `cli/`。移动后端与历史原型分别位于 `app/mobile/backend/` 和 `app/mobile/legacy/`。共享服务继续位于项目根目录下的各自模块。
+- 项目使用 pnpm workspace，命令以实际宿主和项目脚本为准。[客户端](../../yunfeng/README.md)统一放在 `yunfeng/`。桌面端位于 `desktop/`，Web 前端位于 `web/`，官网位于根目录 `site/`，移动端位于 `moblie/`，独立 CLI 位于仓库根目录的 `cli/`。移动后端与历史原型分别位于 `yunfeng/moblie/backend/` 和 `yunfeng/moblie/legacy/`。共享服务继续位于项目根目录下的各自模块。
 - 新建 Tauri 外壳时使用官方生成器 `npm create tauri-app@latest`，选择 React + TypeScript + Vite 模板。已有应用复用现有入口和组件。
 
 ## 代码注释

@@ -1,5 +1,5 @@
 // 复用 Server 的 TypeScript 编译器，按语法节点识别类型逃逸与依赖越界。
-// Created on 2026-12-15
+// Created on 2026-12-16
 // @author: https://github.com/Linmoqian
 import { createRequire } from 'node:module';
 
@@ -16,7 +16,7 @@ function dependency(node) {
 export function inspectSource(file, text) {
   if (!text || file.endsWith('.rs')) return [];
   const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-  const shared = /^(?:packages\/(?:ui|design-tokens)|app\/(?:desktop|mobile)\/src\/(?:components\/common|shared))\//.test(file);
+  const shared = /^(?:packages\/(?:ui|design-tokens)|yunfeng\/(?:web|moblie)\/src\/(?:components\/common|shared))\//.test(file);
   const issues = [];
   const seen = new Set();
   function report(position, rule, message, size = 1) {

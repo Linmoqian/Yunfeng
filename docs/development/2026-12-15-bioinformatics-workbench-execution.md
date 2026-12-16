@@ -23,8 +23,8 @@
 
 ## 复测与留证
 
-- B 在 app/desktop 运行 `pnpm build`，比对依赖接入前后 dist 体积和实际加载的资源。普通任务不得初始化引擎。
-- U 在 app/desktop 运行 `pnpm exec vitest run --environment jsdom tests/bio.test.tsx`。检验用户可见结果，不能推断 GPU 行为。
+- B 在 yunfeng/desktop 运行 `pnpm build`，比对依赖接入前后 dist 体积和实际加载的资源。普通任务不得初始化引擎。
+- U 在 yunfeng/desktop 运行 `pnpm exec vitest run --environment jsdom tests/bio.test.tsx`。检验用户可见结果，不能推断 GPU 行为。
 - D、T、S 在 server 运行 `pnpm exec tsx --test test/bio*.test.ts` 与 `pnpm exec tsc --noEmit`。分别覆盖公开数据查询、第三方轨道契约、任务组件与事件。记录真实失败和通过结果。
 - N 复用或运行 `pnpm tauri dev`，留存 Windows 原生画面、实际 WebView2 适配器、键盘与重启结果。常规联动 P95 ≤100 ms、旋转中位 ≥30 FPS。整条染色体、1 Mb 和 10 万原子分记冷启动、热切换、首帧、帧率、内存峰值及网络时间。
 - M 对真实服务商仅使用公开样例，核对选区引用、实际动作回执、用户优先和研究目标。缺少授权或模型配置时记录阻塞，不用模拟通过。
@@ -53,7 +53,7 @@
 
 - 运行 `pnpm --dir server exec tsx scripts/bio-benchmark.ts`，在 Windows 的单个 Node 进程内以 100 万个合成碱基测试。16 块写入 74.86 ms，新客户端读取 16 块 118.81 ms。单字段清单 93 字节。100 次缓存读取 P95 为 0.035 ms，80 位窗口计算 P95 为 0.029 ms，无新增读块，进程峰值 RSS 为 128396 KiB。冷读写各测一次，未计 HTTP、布局或 GPU 时间。
 - 本机 Pi DeepSeek 仅收到公开编号 A6BM07、类型、1–6 坐标及问题，回答注明缺少额外证据。内置浏览器重新打开后显示这条回答，随后请求高亮 2–4，页面和 Server 历史均显示 structure、genome、sequence、tracks 确认。genome 确认的是核苷酸窗口定位。未验证 JBrowse 画布和 GPU 逐帧输出。
-- Server 全量首次通过 164 项，Windows 特殊文件名和两个服务启动超时失败。重测任务恢复通过。桌面 Node 52 项通过，Vitest 93 项通过，另一个会话历史套件读取异常，单独与工作台一起复测通过。生产构建通过，有大包警告。工作台专项入口为 `pnpm --dir server exec tsx --test test/bio*.test.ts` 和 `pnpm --dir app/desktop exec vitest run --environment jsdom tests/bio.test.tsx`。
+- Server 全量首次通过 164 项，Windows 特殊文件名和两个服务启动超时失败。重测任务恢复通过。桌面 Node 52 项通过，Vitest 93 项通过，另一个会话历史套件读取异常，单独与工作台一起复测通过。生产构建通过，有大包警告。工作台专项入口为 `pnpm --dir server exec tsx --test test/bio*.test.ts` 和 `pnpm --dir yunfeng/web exec vitest run --environment jsdom tests/bio.test.tsx`。
 - 仍需原生 WebView2 的常规联动 P95、旋转帧率、整条染色体与十万原子首帧及显存基线。当前只对已载入区间计算窗口，未实现整条染色体远端区间按需拉取。首版统一验收保持开放。
 
 最终专项复核通过 Server 16 项、桌面 9 项与严格类型检查。独立重跑 http-routes.test.ts 通过（6.21 秒）。git-changes.test.ts 在 Windows 创建 `:(glob)*` 文件时失败，保留该失败记录。模型命令限定在定位、高亮、标记、撤销和图层显隐，禁止借问答注册插件轨道。用户重新定位后，旧的临时焦点失效。

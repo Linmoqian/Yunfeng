@@ -52,7 +52,7 @@
 
 ```powershell
 $station = Join-Path $env:LOCALAPPDATA 'Yunfeng\Station'
-$cli = 'app/cli/packages/cli/dist/index.js'
+$cli = 'cli/packages/cli/dist/index.js'
 node $cli hardware install --home $station --server (Resolve-Path 'server/dist/index.js') --node-bin (Resolve-Path 'team-service/target/debug/yunfeng-team-node.exe') --hardware-bin (Resolve-Path 'hardware-service/target/debug/yunfeng-hardware.exe')
 node $cli hardware doctor --home $station
 node $cli hardware start --home $station
@@ -60,7 +60,7 @@ node $cli hardware start --home $station
 
 ```powershell
 $station = Join-Path $env:LOCALAPPDATA 'Yunfeng\Station'
-$cli = 'app/cli/packages/cli/dist/index.js'
+$cli = 'cli/packages/cli/dist/index.js'
 node $cli hardware status --home $station
 node $cli hardware stop --home $station
 ```

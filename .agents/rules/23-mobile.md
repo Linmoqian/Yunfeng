@@ -1,23 +1,23 @@
 # 移动薄客户端补充规则
 
-适用于 `app/mobile/`。通用约定见[规则索引](README.md)，目录与命令见[项目说明](../../README.md)。
+适用于 `yunfeng/moblie/`。通用约定见[规则索引](README.md)，目录与命令见[项目说明](../../README.md)。
 
 ## 界面风格与组件复用
 
-- 外部参考图用于确定布局、信息层次和交互顺序。字体、配色、圆角、间距和图标沿用云枫。改动前先对照[现有工作区样式](../../app/mobile/src/workspace.css)、[项目列表](../../app/mobile/src/components/TaskList.tsx)和会话页。
+- 外部参考图用于确定布局、信息层次和交互顺序。字体、配色、圆角、间距和图标沿用云枫。改动前先对照[现有工作区样式](../../yunfeng/moblie/src/workspace.css)、[项目列表](../../yunfeng/moblie/src/components/TaskList.tsx)和会话页。
 - 浅色主题使用白底、中性灰分层和深色文字，保留枫叶标识与语义状态色。不要给页面、选中行或按钮铺浅紫色。沿用 `@yunfeng/design-tokens` 和现有深色主题，避免在组件中写死浅色值。
-- 对话、新会话、看板、团队共用 [WorkspaceHeader](../../app/mobile/src/components/SessionBar.tsx)。左侧按需显示圆形菜单或返回按钮，中间上行显示标题，下行显示当前电脑、演示标记和适用的任务状态，右侧用胶囊操作区。看板与团队从右侧直接互切，不再另设居中的切换栏。
-- 沿用现有 Lucide 图标、任务状态点、运行中动画和 [TaskStatusCapsule](../../app/mobile/src/components/TaskStatusCapsule.tsx)。同一状态在列表、看板和团队中含义一致。图标按钮遵循[工具栏与图标](21-ui-toolbar.md)，触屏操作不依赖悬停。
+- 对话、新会话、看板、团队共用 [WorkspaceHeader](../../yunfeng/moblie/src/components/SessionBar.tsx)。左侧按需显示圆形菜单或返回按钮，中间上行显示标题，下行显示当前电脑、演示标记和适用的任务状态，右侧用胶囊操作区。看板与团队从右侧直接互切，不再另设居中的切换栏。
+- 沿用现有 Lucide 图标、任务状态点、运行中动画和 [TaskStatusCapsule](../../yunfeng/moblie/src/components/TaskStatusCapsule.tsx)。同一状态在列表、看板和团队中含义一致。图标按钮遵循[工具栏与图标](21-ui-toolbar.md)，触屏操作不依赖悬停。
 
 ## 手机与平板工作区
 
 - **首屏**　未配置电脑时展示连接引导，用户点「体验演示」后才进入样例。已连接时优先显示最近更新的对话，无任务时显示新会话，首次发送消息才创建任务。断线时保留真实电脑并提示重连。
 - **侧栏**　窗口宽度不超过 760px 时以对话为主屏。点左上角菜单或从左边缘右滑，当前对话向右移动并保留一部分可见区域。左滑或点露出的对话收起侧栏，保留会话、滚动位置、草稿和待审批内容。超过 760px 时左侧常驻导航，右侧展示对话或新会话。
-- **导航**　[侧栏](../../app/mobile/src/components/Sidebar.tsx)从上到下放品牌、当前设备与配对、看板、团队、项目与会话。看板和团队与设备共用左对齐的图标文字行，不做并排描边按钮，也不藏进「更多」。项目可折叠，组内会话按最近更新排序并缩进。底部固定「新会话」和设置。
+- **导航**　[侧栏](../../yunfeng/moblie/src/components/Sidebar.tsx)从上到下放品牌、当前设备与配对、看板、团队、项目与会话。看板和团队与设备共用左对齐的图标文字行，不做并排描边按钮，也不藏进「更多」。项目可折叠，组内会话按最近更新排序并缩进。底部固定「新会话」和设置。
 - **对话**　用户消息靠右，助手回复直接排版。文件和更多操作放在顶栏，审批紧贴输入框上方，模型选择和终端从输入区展开。项目旁的新建入口自动选中该项目。
 - **看板与团队**　两者占满工作区，共用当前电脑的任务、搜索条件和分页。点任务进入对应对话，返回侧栏时保留原来的会话与草稿。
-  - [看板](../../app/mobile/src/components/TaskBoard.tsx)按运行中、待审批、待输入、失败、已完成分组。手机用纵向列表、状态点、数量和细分隔线，避免卡片套卡片。平板横向分列。任务行展示标题、项目、可用的负责人和更新时间。
-  - [团队](../../app/mobile/src/components/TeamView.tsx)沿用[桌面端成员铭牌](../../app/desktop/src/features/workbench/components/TeamNameplate.tsx)的图标与双行排版，姓名在上、职责在下。成员行显示任务数并可折叠，展开后显示任务、项目、状态和分配入口。改派后看板与团队同步显示负责人。
+  - [看板](../../yunfeng/moblie/src/components/TaskBoard.tsx)按运行中、待审批、待输入、失败、已完成分组。手机用纵向列表、状态点、数量和细分隔线，避免卡片套卡片。平板横向分列。任务行展示标题、项目、可用的负责人和更新时间。
+  - [团队](../../yunfeng/moblie/src/components/TeamView.tsx)沿用[桌面端成员铭牌](../../yunfeng/web/src/features/workbench/components/TeamNameplate.tsx)的图标与双行排版，姓名在上、职责在下。成员行显示任务数并可折叠，展开后显示任务、项目、状态和分配入口。改派后看板与团队同步显示负责人。
 
 ## 数据与模块
 
@@ -25,13 +25,13 @@
 - 任务与对话经 Gateway 访问 Server；设备配对和远程屏幕访问移动后端。
 - 任务事实来源在电脑侧。SSE 重连通过事件编号恢复，移动端只保存界面临时状态和连接配置。
 - 真实看板使用当前电脑的任务。团队、文件和终端在真实接口开放前仅供演示，从真实电脑进入时先提示并让用户明确选择演示电脑。演示界面常显「演示数据」，各电脑的分工和操作记录相互隔离，只在内存中保留，不访问真实文件、执行命令或写入真实任务。
-- 请求与 SSE 解析集中在 `app/mobile/src/lib/gateway.ts`，页面通过 Hooks 消费；共享契约在 `app/mobile/src/lib/types.ts`。
+- 请求与 SSE 解析集中在 `yunfeng/moblie/src/lib/gateway.ts`，页面通过 Hooks 消费；共享契约在 `yunfeng/moblie/src/lib/types.ts`。
 - 接口变更同步更新实现、类型、测试与 [Gateway 契约](../../docs/api/gateway.md)。
 
 ## 验证与权限
 
-- 在 `app/mobile/` 执行 `pnpm test` 和 `pnpm build`；真实联通检查执行 `pnpm check:api`。
+- 在 `yunfeng/moblie/` 执行 `pnpm test` 和 `pnpm build`；真实联通检查执行 `pnpm check:api`。
 - 浏览器预览与原生权限、通知及真实设备验收分别报告。
 - 网关使用 Bearer token 和路径白名单；设备 token 只存哈希；凭据不得进入仓库或文档示例。
-- 移动端沿用现有样式栈。参考桌面排版时保留移动端组件，桌面 `app/desktop/` 继续使用 Ant Design Token + CSS Modules。
+- 移动端沿用现有样式栈。参考桌面排版时保留移动端组件，桌面 `yunfeng/desktop/` 继续使用 Ant Design Token + CSS Modules。
 - 界面变更按[测试与验收](05-verification.md)保留受影响页面的手机和平板截图，核对浅色与深色、760px 分界两侧、长标题和触控区域。涉及导航或分工时，验证侧滑与正文滚动互不干扰、返回后草稿和审批保留、改派后看板更新，以及取消演示切换后仍停留在真实电脑。

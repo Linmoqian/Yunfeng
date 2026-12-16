@@ -1,5 +1,5 @@
 // 文档检查核心回归：项目规则、模块覆盖、错误汇总与历史链接边界。
-// Created on 2026-12-15
+// Created on 2026-12-16
 // @author: https://github.com/Linmoqian
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,9 +20,11 @@ function fixture(t, documents) {
 
 test('检查模块 README 并避开依赖与构建产物', (t) => {
   const root = fixture(t, { 'docs/index.md': '', 'server/src/research/README.md': '[坏链接](missing.md)',
-    'app/node_modules/dependency/README.md': '[忽略](missing.md)', 'team-service/target/README.md': '',
+    'yunfeng/web/README.md': '', 'cli/README.md': '', 'yunfeng/node_modules/dependency/README.md': '[忽略](missing.md)', 'team-service/target/README.md': '',
     'hardware-service/README.md': '', 'hardware-service/target/README.md': '' });
   const files = collectDocuments(root);
+  assert.ok(files.includes(join(root, 'yunfeng/web/README.md')));
+  assert.ok(files.includes(join(root, 'cli/README.md')));
   assert.ok(files.includes(join(root, 'hardware-service/README.md')));
   assert.ok(files.includes(join(root, 'server/src/research/README.md')));
   assert.ok(!files.some((file) => relative(root, file).split(sep).some((name) => ['node_modules', 'target'].includes(name))));

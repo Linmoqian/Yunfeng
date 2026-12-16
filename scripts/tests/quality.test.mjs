@@ -1,5 +1,5 @@
 // 在独立 Git 仓库中从命令行验证质量门禁和存量基线。
-// Created on 2026-12-15
+// Created on 2026-12-16
 // @author: https://github.com/Linmoqian
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -22,6 +22,7 @@ function project(t) {
       mkdirSync(dirname(join(cwd, file)), { recursive: true });
       writeFileSync(join(cwd, file), text);
     },
+    move(from, to) { git('mv', from, to); },
     stage(file) { git('add', '--', file); },
     commit() {
       git('add', '--', '.');
@@ -41,14 +42,14 @@ test('阻止新增超长文件和旧文件膨胀，允许逐步拆分', t => {
   repo.write('server/src/old.ts', lines(450));
   const base = repo.commit();
   repo.write('server/src/old.ts', lines(451));
-  repo.write('app/desktop/src-tauri/src/main.rs', lines(401));
+  repo.write('yunfeng/desktop/src-tauri/src/main.rs', lines(401));
   repo.commit();
   const failed = repo.check(base);
   assert.equal(failed.status, 1);
   assert.match(failed.output, /old\.ts.*451.*450/);
   assert.match(failed.output, /main\.rs.*401.*400/);
   repo.write('server/src/old.ts', lines(449));
-  repo.write('app/desktop/src-tauri/src/main.rs', lines(400));
+  repo.write('yunfeng/desktop/src-tauri/src/main.rs', lines(400));
   assert.equal(repo.check(base).status, 0);
 });
 
@@ -69,19 +70,19 @@ test('检查未跟踪的类型逃逸，忽略注释、普通字符串和未增�
 test('公共层禁止通过相对路径、别名或动态导入依赖业务功能', t => {
   const repo = project(t);
   repo.commit();
-  const shared = 'app/desktop/src/components/common/Item.tsx';
+  const shared = 'yunfeng/web/src/components/common/Item.tsx';
   repo.write(shared, 'export { Panel } from "../../features/workbench";');
-  repo.write('app/mobile/src/shared/item.ts', 'void import("@/features/home");');
-  repo.write('packages/ui/src/Item.ts', 'import "../../../app/desktop/src/features/home";');
+  repo.write('yunfeng/moblie/src/shared/item.ts', 'void import("@/features/home");');
+  repo.write('packages/ui/src/Item.ts', 'import "../../../yunfeng/web/src/features/home";');
   const failed = repo.check();
   assert.equal(failed.status, 1);
   assert.match(failed.output, /common\/Item\.tsx:1.*features/);
   assert.match(failed.output, /shared\/item\.ts:1.*features/);
   assert.match(failed.output, /ui\/src\/Item\.ts:1.*features/);
   repo.write(shared, 'export { Item } from "@yunfeng/ui";');
-  repo.write('app/mobile/src/shared/item.ts', 'import "./icons";');
+  repo.write('yunfeng/moblie/src/shared/item.ts', 'import "./icons";');
   repo.write('packages/ui/src/Item.ts', 'import "./styles.css";');
-  repo.write('app/desktop/src/features/workbench.ts', 'import "../components/common/Item";');
+  repo.write('yunfeng/web/src/features/workbench.ts', 'import "../components/common/Item";');
   assert.equal(repo.check().status, 0);
 });
 
@@ -111,4 +112,16 @@ test('提交前只检查暂存内容，工作树修复未暂存时仍拦截错�
   repo.stage('src/entry.ts');
   repo.write('src/unrelated.ts', 'const data: any = input;');
   assert.equal(repo.check('--staged').status, 0);
+});
+
+test('重命名保留原文件基线，同时拦截迁移时新增的超限', t => {
+  const repo = project(t);
+  const lines = n => 'work();\n'.repeat(n);
+  repo.write('old.ts', lines(410));
+  repo.commit();
+  repo.move('old.ts', 'new.ts');
+  assert.equal(repo.check('--staged').status, 0);
+  repo.write('new.ts', lines(411));
+  repo.stage('new.ts');
+  assert.match(repo.check('--staged').output, /new\.ts.*411.*410/);
 });

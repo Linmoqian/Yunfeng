@@ -48,7 +48,7 @@
 | Positive（完成） | `#55705A` | `#86AD8E` | `--positive`, `colorSuccess` |
 
 ```css
-/* 现有 app/src/styles/tokens.css 为唯一色权威源；Ant Design token 从这些变量同步。
+/* 现有 yunfeng/web/src/styles/tokens.css 为唯一色权威源；Ant Design token 从这些变量同步。
    MASTER 不重复定义十六进制，改用变量名引用，避免两处漂移。 */
 ```
 

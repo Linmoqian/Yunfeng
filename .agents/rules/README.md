@@ -19,10 +19,10 @@
 | --- | --- | --- |
 | [10 接口契约](10-api.md) | Server、Gateway、IPC | [接口索引](../../docs/README.md)、[文档模板](../../docs/development/api-documentation.md) |
 | [11 Agent 与科研运行时](11-agent-runtime.md) | server/src/agent、server/src/research | [运行架构](../../docs/development/2026-10-15-runtime-architecture.md)、[科研架构](../../docs/development/2026-10-18-research-architecture.md) |
-| [20 前端与界面](20-frontend.md) | app/desktop/src、packages/ui | [前端分层](../../docs/development/frontend.md) |
+| [20 前端与界面](20-frontend.md) | yunfeng/web/src、packages/ui | [前端分层](../../docs/development/frontend.md) |
 | [21 工具栏与图标](21-ui-toolbar.md) | 各端操作区、菜单和布局 | [组件库](../../docs/development/2026-10-17-ui-library.md) |
-| [22 桌面薄壳与调试](22-desktop.md) | app/desktop/src-tauri、WebView | [桌面外壳](../../docs/development/desktop-shell.md)、[热加载](../../docs/development/hot-reload.md) |
-| [23 移动薄客户端](23-mobile.md) | app/mobile、gateway，含手机与平板的导航、看板和团队样式 | [移动工作区](../../app/mobile/README.md)、[移动后端设计](../../docs/design/yunfeng-mobile-backend.md)、[Gateway 契约](../../docs/api/gateway.md) |
+| [22 桌面薄壳与调试](22-desktop.md) | yunfeng/desktop/src-tauri、WebView | [桌面外壳](../../docs/development/desktop-shell.md)、[热加载](../../docs/development/hot-reload.md) |
+| [23 移动薄客户端](23-mobile.md) | yunfeng/moblie、gateway，含手机与平板的导航、看板和团队样式 | [移动工作区](../../yunfeng/moblie/README.md)、[移动后端设计](../../docs/design/yunfeng-mobile-backend.md)、[Gateway 契约](../../docs/api/gateway.md) |
 
 ## 维护与技能
 

@@ -9,10 +9,10 @@ node --test tests/hardware.test.mjs
 
 如覆盖 Cargo 的构建位置，两条命令应使用相同的绝对路径 `CARGO_TARGET_DIR`。测试使用真实子进程和回环 HTTP，无需连接板卡。
 
-无窗口设备站测试需要先按 [CLI 说明](../app/cli/README.md)安装独立依赖。下列命令在仓库根目录执行，两个 Rust 二进制使用各自 crate 的默认 target 目录。
+无窗口设备站测试需要先按 [CLI 说明](../cli/README.md)安装独立依赖。下列命令在仓库根目录执行，两个 Rust 二进制使用各自 crate 的默认 target 目录。
 
 ```powershell
-pnpm --dir app/cli build
+pnpm --dir cli build
 pnpm --dir server build
 cargo build --locked --manifest-path hardware-service/Cargo.toml --bins --examples
 cargo build --locked --manifest-path team-service/Cargo.toml --features node --bin yunfeng-team-node
@@ -42,7 +42,7 @@ node --test --test-concurrency=3 tests/hardware*.test.mjs tests/station*.test.mj
 pnpm --dir server exec tsx --test --test-concurrency=2 test/*.test.ts
 pnpm --dir gateway test
 pnpm --dir team-service/sdk test
-pnpm --dir app/desktop exec vitest run --environment jsdom tests/program-tasks.test.tsx tests/embedded.test.tsx tests/bio.test.tsx tests/can-console.test.tsx
+pnpm --dir yunfeng/web exec vitest run --environment jsdom tests/program-tasks.test.tsx tests/embedded.test.tsx tests/bio.test.tsx tests/can-console.test.tsx
 ```
 
 单独复测同一任务的综合迭代，运行 `node --test --test-name-pattern=同一任务完成 tests/station-flash.test.mjs`。检查阶段均执行且未跳过。测试使用真实的站点进程、配对、定向通信、构建和任务存储。模型使用回环协议替身，串口和 CAN 使用 uart_fixture，目标探测与写入使用 tool_fixture。任务 Server 退出再打开后，从诊断引用核对原串口批次和交接号，从烧录回执核对构建号、摘要及启动判定，按人工标记的构建号找回复核帧。标记只用于检索，不能证明硬件因果关系。

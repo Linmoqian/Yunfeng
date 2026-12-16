@@ -1,5 +1,5 @@
 // 在临时目录内运行独立站点，供 CLI 与桌面跨进程测试复用。
-// Created on 2026-12-15
+// Created on 2026-12-16
 // @author: https://github.com/Linmoqian
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import { promisify } from "node:util";
 
-const cli = resolve("app/cli/packages/cli/dist/index.js");
+const cli = resolve("cli/packages/cli/dist/index.js");
 export const ext = process.platform === "win32" ? ".exe" : "";
 export const components = [
   "--server", resolve("server/dist/index.js"),

@@ -2,9 +2,9 @@
 
 ## 开发入口
 
-- 日常 Web UI 调试使用内置浏览器打开 Vite 页面。按[调试入口](../../app/desktop/scripts/dev/README.md)连接 Server，优先复用已有实例。浏览器入口可独立于 Rust 进程运行。
+- 日常 Web UI 调试使用内置浏览器打开 Vite 页面。按[调试入口](../../yunfeng/desktop/scripts/dev/README.md)连接 Server，优先复用已有实例。浏览器入口可独立于 Rust 进程运行。
 - 视图和交互放在 TypeScript，新增业务状态、模型权限和任务逻辑放在 Server。Rust/Tauri 只承担窗口、托盘、系统集成、进程编排及确需原生权限的适配。
-- 需要桌面联调时在 `app/desktop/` 运行 `pnpm tauri dev`。Vite 负责前端 HMR，Tauri 监视 Rust 代码。热重载后核对原生进程数，避免多开。
+- 需要桌面联调时在 `yunfeng/desktop/` 运行 `pnpm tauri dev`。Vite 负责前端 HMR，Tauri 监视 Rust 代码。热重载后核对原生进程数，避免多开。
 - Rust 变更会触发重新编译和应用重启。不得依赖进程内状态继续存在。后端重启后恢复 IPC 调用、订阅和必要状态。详见[热加载规范](../../docs/development/hot-reload.md)。
 
 ## 原生约束

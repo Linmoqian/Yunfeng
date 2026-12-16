@@ -1,5 +1,5 @@
 // 检查项目规则、文档与模块 README 的本地链接，汇总错误而不改写历史原话。
-// Created on 2026-12-15
+// Created on 2026-12-16
 // @author: https://github.com/Linmoqian
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -17,7 +17,7 @@ function markdownFiles(directory, readmesOnly = false) {
 
 /** 收集项目规则、当前说明与模块 README，跳过第三方技能和构建目录。 */
 export function collectDocuments(root) {
-  const modules = ['app', 'packages', 'server', 'gateway', 'team-service', 'hardware-service', 'server-rpc', 'pi-assets'];
+  const modules = ['yunfeng', 'site', 'cli', 'packages', 'server', 'gateway', 'team-service', 'hardware-service', 'server-rpc', 'pi-assets'];
   const rules = join(root, '.agents/rules');
   return [...new Set([
     ...markdownFiles(join(root, 'docs')),

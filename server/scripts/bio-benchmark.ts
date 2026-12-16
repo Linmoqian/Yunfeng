@@ -1,5 +1,5 @@
 // 生物工作台 · 进程内性能基线，合成数据不发送到外部服务
-// Created on 2026-12-15
+// Created on 2026-12-16
 // @author: https://github.com/Linmoqian
 import {mkdtempSync,rmSync} from "node:fs"
 import {join} from "node:path"
@@ -7,7 +7,7 @@ import {tmpdir} from "node:os"
 import assert from "node:assert/strict"
 import {BioWorkspace} from "../src/research/bio/workspace.js"
 import {nucleotides} from "../src/research/bio/map.js"
-import {Transfer} from "../../app/desktop/src/features/workbench/bio/transfer.js"
+import {Transfer} from "../../yunfeng/web/src/features/workbench/bio/transfer.js"
 
 const dir=mkdtempSync(join(tmpdir(),"bio-bench-"))
 try{
