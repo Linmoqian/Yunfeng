@@ -12,7 +12,7 @@
   font-size:13px; white-space:nowrap; color:var(--yf-text-primary); background:var(--yf-bg-surface);
   border:1px solid var(--yf-border-default); padding:6px 8px; border-radius:var(--yf-radius-md); cursor:pointer;
 }
-.entry:has(+ aside) {display:none}
+.entry:has(~ aside) {display:none}
 .tools > button:hover, .bar button:enabled:hover {color:var(--yf-brand-primary);background:var(--tint)}
 .tools > aside {width:100%; max-width:100%; min-width:0; height:100%; resize:none; border:0; padding:8px}
 .workbench {display:flex; flex-direction:column; width:100%; min-height:0; height:100%; overflow:auto; scrollbar-width:none}

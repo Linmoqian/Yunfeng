@@ -1,0 +1,30 @@
+/* 右栏模型预览和脚本编辑。
+ * Created on 2026-12-16
+ * @author: https://github.com/Linmoqian
+ */
+.panel {
+  display:flex; flex-direction:column; gap:8px; overflow:auto; scrollbar-width:none;
+  color:var(--yf-text-primary); font-size:13px; overflow-wrap:anywhere;
+}
+.panel > * { flex:none }
+.panel header,.bar,.panel button,.panel a { display:flex; align-items:center; gap:6px }
+.panel header span { margin-left:auto }
+.panel header span,.panel small,.part { color:var(--yf-text-secondary); line-height:1.6 }
+.preview {
+  display:grid; place-items:center; min-height:110px; background:var(--yf-bg-canvas);
+  border:1px solid var(--yf-border-default); border-radius:var(--yf-radius-md);
+  overflow:hidden; white-space:pre-wrap; color:var(--yf-text-secondary);
+}
+.preview img { display:block; width:100%; max-height:42vh; object-fit:contain }
+.preview [role=alert] { padding:10px; max-height:160px; overflow:auto; scrollbar-width:none }
+.bar { flex-wrap:wrap }
+.panel button,.panel a,.panel textarea {
+  border-radius:var(--yf-radius-md); border:1px solid var(--yf-border-default);
+  background:var(--yf-bg-surface); color:inherit; font:inherit;
+}
+.panel button,.panel a { cursor:pointer; padding:0 9px; min-height:44px; justify-content:center; text-decoration:none }
+.panel button.primary { background:var(--yf-brand-primary); color:white; border-color:transparent }
+.panel button:disabled { opacity:.5; cursor:default }
+.panel button:enabled:hover,.panel a:hover { border-color:var(--yf-brand-primary) }
+.panel textarea { padding:9px; width:100%; resize:vertical; line-height:1.5; scrollbar-width:none }
+.panel textarea:first-of-type { font-family:Consolas,monospace; background:var(--yf-bg-canvas) }

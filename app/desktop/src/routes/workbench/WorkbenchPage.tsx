@@ -1,6 +1,6 @@
 /* 工作区快照、连接状态与会话选择组装。
  * 沿用现有路由编排，本次仅补充读取状态，避免变更任务生命周期。
- * Created on 2026-12-15
+ * Created on 2026-12-16
  * @author: https://github.com/Linmoqian
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -46,7 +46,7 @@ function actionableConnectionError(error: string | null): string | null {
 function preserveTaskView(previous: URLSearchParams, params: URLSearchParams) {
   const view = previous.get("view");
   if (!params.has("task") || previous.get("task") !== params.get("task")) return;
-  if (view === "bio" || view === "embedded") params.set("view", view);
+  if (view === "cad" || view === "bio" || view === "embedded") params.set("view", view);
   if (view === "embedded") {
     for (const field of ["node", "program"]) if (previous.has(field)) params.set(field, previous.get(field)!);
   }
