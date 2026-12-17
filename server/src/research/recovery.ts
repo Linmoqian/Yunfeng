@@ -10,9 +10,12 @@ import type { HookSignal } from "./hooks/types.js";
 import { prepareFileRetry } from "./file-retry.js";
 
 // 持久输入包含真实文件和项目状态。进程内存、瞬时时间及 UI 进度会因换进程而改变。
-function snapshot(state: State) {
-  const facts = state.facts.filter(({ key, value }) => (key.startsWith("file:") && typeof value === "string")
-    || key.startsWith("project.") || key === "git.status" || key === "hardware.sequence");
+function snapshot(state: State, watching?: Set<string>) {
+  const facts = state.facts.filter(({ key, value }) => {
+    if (key.startsWith("file:")) return typeof value === "string" && (!watching || watching.has(key));
+    if (key === "hardware.sequence" || key === "project.cwd") return true;
+    return !watching && (key.startsWith("project.") || key === "git.status");
+  });
   return JSON.stringify({
     facts: facts.map(({ key, value }) => [key, value]).sort(([a], [b]) => String(a).localeCompare(String(b))),
     constraints: state.constraints,
@@ -28,7 +31,11 @@ export function sameObservation(previous: State, current: State) {
 export function needsDecision(state: ResearchCheckpoint, current: State, signals: HookSignal[]) {
   const recovered = signals.every(({ event }) => event.kind === "lifecycle" && event.action === "recovered");
   if (recovered && state.observation && state.plan?.decision === "wait") {
-    return !sameObservation(state.observation, current);
+    const watching = new Set((state.plan.observe_paths ?? []).map(path => "file:" + path));
+    const condition = state.decision?.mission.condition ?? state.plan.success_condition;
+    if (condition) watching.add("file:" + condition.path);
+    if (!watching.size) return !sameObservation(state.observation, current);
+    return snapshot(state.observation, watching) !== snapshot(current, watching);
   }
   return contextChanged(state.observation, current, signals);
 }

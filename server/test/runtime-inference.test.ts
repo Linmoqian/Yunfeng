@@ -301,3 +301,24 @@ test("重启后补充新目标要重新决策，不得再次申请旧计划的�
   assert.equal(saved.planVersion, 2);
   assert.equal(existsSync(join(flow.cwd, "old.txt")), false);
 });
+
+
+test("等待仅登记的资料时无关项目变动不耗轮次，停服期间真正到达的数据只唤醒一次", async t => {
+  const flow = await lab(t, () => ({ ...wait, candidates: [] }), { maxCycles: 4 });
+  await until(async () => (await flow.read()).autonomy.phase === "WAITING");
+  const restart = async (path: string, value: string) => {
+    const version = (await flow.read()).runtime.version;
+    await flow.restart(() => writeFileSync(join(flow.cwd, path), value));
+    await until(async () => {
+      const current = await flow.read();
+      return current.runtime.version > version && current.autonomy.phase === "WAITING";
+    });
+  };
+  await restart("unrelated.log", "写给另一个实验");
+  assert.equal((await flow.read()).autonomy.cycle, 1);
+  assert.deepEqual(flow.calls, ["decide"]);
+  await restart("ready.txt", "新资料");
+  assert.deepEqual(flow.calls, ["decide", "decide"]);
+  await restart("ready.txt", "新资料");
+  assert.deepEqual(flow.calls, ["decide", "decide"]);
+});

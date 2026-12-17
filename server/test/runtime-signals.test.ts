@@ -344,3 +344,35 @@ test("打开通知工作流时读到空消息队列且不触发任务", async ()
   await flow.until();
   assert.deepEqual(await flow.command("getQueue"), queue);
 });
+
+test("被拒绝的高版本保留处置记录，重启后仍可交付下一有效版本", async () => {
+  const subject = "causal-version";
+  const first = await signal(subject, "input", 1);
+  const other = await signal("other-stream", "input", 1);
+  const flow = await waiting(subject, ["input"], "all", { policy: { kind: "each", afterVersion: 1 } });
+  const invalid = await signal(subject, "input", 100, { causeId: other.eventId });
+  assert.equal(invalid.reason, "invalid_cause");
+  const echo = await signal(subject, "input", 101, { causeId: first.eventId });
+  assert.equal(echo.reason, "echo");
+  await restart();
+  const repeat = await signal(subject, "input", 100, { causeId: other.eventId });
+  assert.equal(repeat.eventId, invalid.eventId);
+  assert.equal(repeat.duplicate, true);
+  assert.equal((await flow.read()).workflow.results.length, 0);
+  const next = await signal(subject, "input", 2);
+  assert.equal(next.status, "received");
+  const done = await flow.until();
+  assert.deepEqual(done.workflow.trigger.eventIds, [next.eventId]);
+  assert.equal(done.workflow.results.length, 1);
+});
+
+test("无效前序即使过期也不能推进当前流的已见版本", async () => {
+  const unrelated = await signal("other-expired", "source");
+  const subject = "expired-cause";
+  const stale = await signal(subject, "result", 50, {
+    causeId: unrelated.eventId, expiresAt: new Date(Date.now() - 1000).toISOString(),
+  });
+  assert.equal(stale.reason, "invalid_cause");
+  const valid = await signal(subject, "result", 1);
+  assert.equal(valid.status, "received");
+});

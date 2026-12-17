@@ -41,7 +41,7 @@ interface Fact {
 }
 
 function lineage(db: DatabaseSync, scope: string, fact: Fact, receipt: Receipt) {
-  if (!fact.causeId || receipt.status !== "received") return;
+  if (!fact.causeId || receipt.status === "rejected") return;
   const row = db.prepare("SELECT receipt FROM runtime_signal WHERE stream=? AND event_id=? AND status='received' AND expires>?")
     .get(scope, fact.causeId, Date.now());
   if (!row) return "invalid_cause";
@@ -55,7 +55,9 @@ function lineage(db: DatabaseSync, scope: string, fact: Fact, receipt: Receipt) 
 
 function disposition(db: DatabaseSync, scope: string, name: string, version: number, expired: boolean) {
   if (expired) return { status: "expired", reason: "expired" } as const;
-  const prev = db.prepare("SELECT MAX(version) AS latest FROM runtime_signal WHERE stream=? AND name=?").get(scope, name);
+  // 过期事实仍阻止旧版本回放。被拒绝的因果链只留作审计，不能推进有效版本。
+  const prev = db.prepare(`SELECT MAX(version) AS latest FROM runtime_signal WHERE stream=? AND name=?
+    AND status IN ('received','expired')`).get(scope, name);
   if (Number(prev?.latest) > version) return { status: "rejected", reason: "old_version" } as const;
   return { status: "received" } as const;
 }
