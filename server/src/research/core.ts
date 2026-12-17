@@ -1,15 +1,16 @@
 /* 四阶段核心：真实观察、目标树选点与 Pi 规划、受控作业、候选知识沉淀。
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import type { TaskState } from "../task/types.js";
 import type { MemoryService } from "../plugins/memory/service.js";
-import { projectPath, evaluate } from "./project.js";
+import { projectPath } from "./project.js";
+import { missionResult, republish } from "./publication.js";
 import { buildContext } from "./context.js";
-import { relative } from "node:path";
+import { isAbsolute, relative } from "node:path";
 import { parsePlan, parseLearning } from "./validation.js";
 import type { Reasoner } from "./reasoner.js";
-import type { AgentCore, Plan, Result, State } from "./types.js";
+import type { AgentCore, Plan, Result, State, Step } from "./types.js";
 import type { JobExecutor } from "./executor.js";
 import { createDecision, decide } from "./decision/engine.js";
 import { parseProposal } from "./decision/proposal.js";
@@ -21,30 +22,37 @@ import type { HorizonDomain } from "./horizon.js";
 import { agentStation, assignedSequence, hardwareRun } from "../hardware/agent-run.js";
 import { literatureEvidence, validateLiteratureLearning } from "./literature/evidence.js";
 
-export async function planAuthorized(task: TaskState, plan: Plan): Promise<boolean> {
-  const config = task.autonomy!;
-  let allowed = true;
-  for (const step of plan.steps) {
-    if (step.action === "hardware") {
-      allowed = false;
-      continue;
-    }
-    if (step.action === "read_horizon" && step.query !== undefined) {
-      await projectPath(task.cwd, step.path!);
-      // 查询会发往公共索引并保存报告，须确认完整计划，不能继承只读视界权限。
-      allowed = false;
-      continue;
-    }
-    if (step.action === "write_file" || step.action === "patch_file") {
-      const target = await projectPath(task.cwd, step.path);
-      const roots = await Promise.all(config.permissions.writeRoots.map((root) => projectPath(task.cwd, root)));
-      if (!roots.some((root) => { const rel = relative(root, target); return rel && !rel.startsWith("..") && !rel.startsWith("/"); })) allowed = false;
-    } else if (step.action === "update_component") await projectPath(task.cwd, step.patch.source);
-    else if (step.action === "read_file") await projectPath(task.cwd, step.path);
-    else if (step.action === "focus_component" || step.action === "read_horizon") continue;
-    else if (!config.permissions.commands.some((cmd) => cmd.program === step.program && JSON.stringify(cmd.args) === JSON.stringify(step.args))) allowed = false;
+async function writeAllowed(task: TaskState, path: string) {
+  const target = await projectPath(task.cwd, path);
+  const roots = await Promise.all(task.autonomy!.permissions.writeRoots.map(root => projectPath(task.cwd, root)));
+  return roots.some(root => {
+    const rel = relative(root, target);
+    return Boolean(rel) && !rel.startsWith("..") && !isAbsolute(rel);
+  });
+}
+
+async function stepAllowed(task: TaskState, step: Step) {
+  if (step.action === "hardware") return false;
+  if (step.action === "read_horizon") {
+    if (step.query === undefined) return true;
+    await projectPath(task.cwd, step.path!);
+    return false;
   }
-  return allowed || config.authorizedPlan === JSON.stringify(plan);
+  if (step.action === "write_file" || step.action === "patch_file") return writeAllowed(task, step.path);
+  if (step.action === "read_file") await projectPath(task.cwd, step.path);
+  if (step.action === "update_component") await projectPath(task.cwd, step.patch.source);
+  if (step.action !== "run_command") return true;
+  return task.autonomy!.permissions.commands.some(cmd =>
+    cmd.program === step.program && JSON.stringify(cmd.args) === JSON.stringify(step.args));
+}
+
+export async function planAuthorized(task: TaskState, plan: Plan): Promise<boolean> {
+  let allowed = true;
+  // 即使计划需要整单授权，也须先核对每一步的实际路径。
+  for (const step of plan.steps) {
+    if (!await stepAllowed(task, step)) allowed = false;
+  }
+  return allowed || task.autonomy!.authorizedPlan === JSON.stringify(plan);
 }
 
 export class ProjectCore implements AgentCore {
@@ -74,16 +82,17 @@ export class ProjectCore implements AgentCore {
       tree = createDecision(checkpoint.goal, budget.limit); tree.budget.spent = budget.spent;
     }
     this.decision = tree;
-    const complete = (): Plan => {
-      tree.horizon = []; delete tree.selectedId; tree.reason = "长期目标实测验收已通过";
-      return { decision: "complete", reason: tree.reason, steps: [], success_condition: tree.mission.condition!, mission_complete: true };
-    };
-    if (tree.mission.condition && (await evaluate(task.cwd, tree.mission.condition)).passed) return complete();
+    if (checkpoint.plan?.decision === "pause" && checkpoint.plan.pendingPublication) {
+      return republish(task, state, this.reason, this.signal);
+    }
+    const prior = await missionResult(task, tree);
+    if (prior) return prior;
     const proposal = parseProposal(await this.strategy("decide", { goal: checkpoint.goal, state, tree, previous: checkpoint.learning }, AbortSignal.any([this.signal, AbortSignal.timeout(120_000)])));
     if (proposal.mission_condition) await projectPath(task.cwd, proposal.mission_condition.path);
     for (const path of proposal.observe_paths) await projectPath(task.cwd, path);
     tree = decide(tree, proposal); this.decision = tree;
-    if (tree.mission.condition && (await evaluate(task.cwd, tree.mission.condition)).passed) return complete();
+    const review = await missionResult(task, tree);
+    if (review) return review;
     if (proposal.decision === "wait") return { decision: "wait", reason: proposal.reason, steps: [], observe_paths: [...(tree.mission.condition ? [tree.mission.condition.path] : []), ...proposal.observe_paths].slice(0, 8) };
     if (proposal.decision !== "select" || !tree.selectedId || !tree.mission.condition) return { decision: "pause", reason: !tree.mission.condition ? `需要科学家明确长期目标的实测验收条件：${proposal.reason}` : proposal.decision === "complete" ? "决策模型声明完成，但长期目标实测验收未通过" : tree.reason, steps: [] };
     if (this.relate) { tree = await this.relate(tree, tree.selectedId, this.signal); this.decision = tree; }

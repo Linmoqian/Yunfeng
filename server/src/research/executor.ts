@@ -1,13 +1,13 @@
 /* 有界实验作业执行器：无 shell，完成事件、超时与退出回收。
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import { traceExecution, type FeedbackSink } from "./tool-feedback.js";
 import { runCommand } from "./terminal.js";
 import { withToolScope, toolArbiter } from "./tool-arbiter.js";
-import { readText, modifyText } from "./text-tools.js";
+import { readText } from "./text-tools.js";
 import { evaluate } from "./project.js";
-import { writeExecutionFiles } from "./execution-files.js";
+import { patchJobFile, writeJobFiles } from "./execution-files.js";
 import { searchLiterature } from "./literature/search.js";
 import type { Plan, Result } from "./types.js";
 import type { ResearchPatch } from "./components.js";
@@ -39,7 +39,8 @@ export class JobExecutor {
               } else if (step.action === "read_file") {
                 output = (output + "\n" + JSON.stringify({ path: step.path, ...await readText(cwd, step.path, step.start_line, step.line_count) })).slice(-65536);
               } else if (step.action === "patch_file") {
-                output = (output + "\n" + JSON.stringify({ path: step.path, ...await modifyText(cwd, step.path, step.old_text, step.new_text, controller.signal) })).slice(-65536);
+                const change = await patchJobFile(cwd, step, controller.signal, { jobId: id, first: index, save: feedback?.save });
+                output = (output + "\n" + JSON.stringify({ path: step.path, ...change })).slice(-65536);
               } else if (step.action === "read_horizon") {
                 if (step.query !== undefined) {
                   output = (output + "\n" + JSON.stringify(await searchLiterature(cwd, { query: step.query, path: step.path! }, controller.signal))).slice(-65536);
@@ -56,9 +57,11 @@ export class JobExecutor {
                 await updateComponent(step.patch, controller.signal);
                 output = (output + `\n已更新科研组件：${step.patch.source}`).slice(-65536);
               } else {
-                const files = [step];
+                const first = index, files = [step];
                 while (files.length < 8 && plan.steps[index + 1]?.action === "write_file") files.push(plan.steps[++index] as typeof step);
-                evaluation = await writeExecutionFiles(cwd, files, controller.signal, index === plan.steps.length - 1 ? plan.success_condition : undefined);
+                evaluation = await writeJobFiles(cwd, files, controller.signal,
+                  index === plan.steps.length - 1 ? plan.success_condition : undefined,
+                  { jobId: id, first, save: feedback?.save, repair: !!plan.fileRetry });
                 output += files.map((file) => `已写入 ${file.path}\n`).join("");
               }
             });

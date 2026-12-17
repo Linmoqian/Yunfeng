@@ -4,7 +4,7 @@
 // @author: https://github.com/Linmoqian
 
 import { approveWorkflow, resumeWorkflow, disableWorkflow, pauseWorkflow } from "./personal-workflow.js";
-import { getMemoryContext, memoryPlugin } from "../plugins/memory/index.js";
+import { saveTaskFeedback } from "./task-feedback.js";
 import { getTaskContext } from "./task-context.js";
 import { apiError, toApiErrorBody, type TaskCommand, type TaskState } from "./types.js";
 import { CommandRejectedError, isTaskCommand, TaskNotFoundError } from "./task-runtime.js";
@@ -184,13 +184,10 @@ export async function handleTaskCommands(id: string, body: Record<string, unknow
   if (!state) return jsonApi(json({ error: apiError("task_not_found", "任务不存在", { status: 404 }) }), null);
   if (state.assignment) return jsonApi(json({ error: apiError("assignment_pending", "等待成员接受指派", { status: 409 }) }), null);
 
-  if (body.type==="feedback") {
-    const refId = state.mode==="research" ? state.autonomy?.lastResult?.job_id : state.id;
-    if (!memoryPlugin.enabled || !state.projectKey || !refId || typeof body.message!=="string" ||
-        !body.message.trim() || body.message.length>2000) return json({error:apiError("invalid_feedback","缺少项目回执或有效反馈")},400);
-    const saved=getMemoryContext().service.feedback(state.projectKey,refId,body.message.trim());
-    return saved ? json({ok:true}) : json({error:apiError("missing_receipt","没有对应的任务经历")},404);
+  if (body.jobReview !== undefined && (state.mode !== "research" || body.type !== "retry")) {
+    return jsonApi(json({ error: apiError("job_review_conflict", "作业核对仅适用于科研重试", { status: 409 }) }), null);
   }
+  if (body.type === "feedback") return saveTaskFeedback(state, body.message);
   if (state.workflow) {
     if(body.type==="pauseWorkflow" && pauseWorkflow(state)) return json({ok:true});
     if(body.type==="disableWorkflow" && disableWorkflow(state)) return json({ok:true});

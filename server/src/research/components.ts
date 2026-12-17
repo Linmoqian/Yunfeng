@@ -1,8 +1,9 @@
 /* 科研组件适配器：复用组件调用契约，实测字段取自项目报告，保存到所属任务检查点。
- * Created on 2026-10-16
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import { componentClient, type ComponentRequest, type ComponentSnapshot } from "../agent/component-client.js";
+import { createHash } from "node:crypto";
 import { readProjectText } from "./project.js";
 import { record, text } from "./values.js";
 import type { Result } from "./types.js";
@@ -66,8 +67,19 @@ export function parseResearchPatch(value: unknown): ResearchPatch {
   return patch;
 }
 
-async function resolveView(cwd: string, jobId: string, patch: ResearchPatch): Promise<ResearchView> {
-  const report: unknown = JSON.parse(await readProjectText(cwd, patch.source));
+function progressView(progress: NonNullable<ResearchPatch["progress"]>, read: (key: string) => number) {
+  const current = read(progress.current);
+  const total = progress.total === undefined ? undefined : read(progress.total);
+  if (current < 0 || (total !== undefined && (total <= 0 || current > total))) throw new Error("报告进度范围无效");
+  return { label: progress.label, current, ...(total === undefined ? {} : { total }), ...(progress.unit ? { unit: progress.unit } : {}) };
+}
+
+async function resolveView(cwd: string, jobId: string, patch: ResearchPatch, expectedDigest?: string): Promise<ResearchView> {
+  const content = await readProjectText(cwd, patch.source);
+  if (expectedDigest && createHash("sha256").update(content).digest("hex") !== expectedDigest) {
+    throw new Error("报告内容已变更，拒绝补发");
+  }
+  const report: unknown = JSON.parse(content);
   const get = (key: string): unknown => key.split(".").reduce((value: unknown, part) => value && typeof value === "object" && Object.hasOwn(value, part) ? (value as Record<string, unknown>)[part] : undefined, report);
   const number = (key: string) => {
     const value = get(key);
@@ -75,19 +87,14 @@ async function resolveView(cwd: string, jobId: string, patch: ResearchPatch): Pr
     return value;
   };
   const view: ResearchView = { jobId, source: patch.source, updatedAt: new Date().toISOString(), metrics: (patch.metrics ?? []).map((m) => ({ label: m.label, value: number(m.key), ...(m.unit ? { unit: m.unit } : {}) })) };
-  if (patch.progress) {
-    const p = patch.progress;
-    const current = number(p.current), total = p.total === undefined ? undefined : number(p.total);
-    if (current < 0 || (total !== undefined && (total <= 0 || current > total))) throw new Error("报告进度范围无效");
-    view.progress = { label: p.label, current, ...(total === undefined ? {} : { total }), ...(p.unit ? { unit: p.unit } : {}) };
-  }
+  if (patch.progress) view.progress = progressView(patch.progress, number);
   if (patch.conclusion) view.conclusion = { summary: text(get(patch.conclusion.summary), 500), ...(patch.conclusion.details ? { details: text(get(patch.conclusion.details), 8000) } : {}) };
   return view;
 }
 
 /** 当前 execute 作用域内的 read/patch；不提供独立窗口，也不访问其他任务。 */
 export function researchComponents(cwd: string, jobId: string, read: () => ResearchSnapshot | undefined,
-  publish: (view: ResearchView) => Promise<ResearchSnapshot>, signal: AbortSignal) {
+  publish: (view: ResearchView) => Promise<ResearchSnapshot>, signal: AbortSignal, expectedDigest?: string) {
   return componentClient<"research", ResearchPatch, ResearchView>(async <T>({ request }: { request: ComponentRequest<"research", ResearchPatch> }) => {
     signal.throwIfAborted();
     if (request.component !== "research") throw new Error("科研组件不属于当前任务");
@@ -97,7 +104,7 @@ export function researchComponents(cwd: string, jobId: string, read: () => Resea
       return snapshot as T;
     }
     if (request.action !== "patch") throw new Error("科研组件仅支持 read/patch");
-    const view = await resolveView(cwd, jobId, parseResearchPatch(request.patch));
+    const view = await resolveView(cwd, jobId, parseResearchPatch(request.patch), expectedDigest);
     signal.throwIfAborted();
     return await publish(view) as T;
   });

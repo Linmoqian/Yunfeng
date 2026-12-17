@@ -1,5 +1,5 @@
 /* 科研自治核心契约与可恢复检查点。
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 export interface Fact { key: string; value: unknown; timestamp: string; source: string }
@@ -23,6 +23,10 @@ export interface Plan {
   /** 由服务端决策层绑定，模型不能自行声明长期目标完成。 */
   node_id?: string;
   mission_complete?: boolean;
+  /** 仅由服务端在核对原文件活动后为补交申请绑定。 */
+  fileRetry?: import("./file-retry.js").FileRetry;
+  /** 仅由服务端绑定待发布原报告及其关联节点。 */
+  pendingPublication?: { jobId: string; source: string; digest: string; nodeId: string };
 }
 export interface Result {
   job_id: string;
@@ -53,6 +57,7 @@ export interface ResearchCheckpoint {
   maxCycles: number;
   reason: string;
   plan?: Plan;
+  planVersion?: number;
   observation?: State;
   result?: Result;
   lastResult?: Result;
@@ -64,6 +69,10 @@ export interface ResearchCheckpoint {
   decision?: import("./decision/types.js").DecisionState;
   /** 显式选择的 skill 名称；省略时保持无 skill 的旧任务行为。 */
   skills?: string[];
+  interruptedPhase?: ResearchPhase;
+  inferenceCache?: import("./inference.js").InferenceCache;
+  jobActivities?: import("./job-activities.js").JobActivity[];
+  modelActivities?: import("./inference.js").ModelActivity[];
   decisionModel?: import("../task/types.js").TaskModelRef;
   trigger?: { signals: import("./hooks/types.js").HookSignal[]; receivedAt: string };
   permissions: { commands: { program: string; args: string[] }[]; writeRoots: string[] };
