@@ -4,7 +4,6 @@
  */
 import { ModelFailure } from "./inference.js";
 import { requiresJobApproval } from "./job-review.js";
-import { BudgetBlocked } from "../runtime/budget.js";
 import { verifyFileRetry } from "./file-retry.js";
 import { needsDecision, sameObservation } from "./recovery.js";
 import { reserveJob, settleJob } from "./job-activities.js";
@@ -12,6 +11,8 @@ import { randomUUID } from "node:crypto";
 import type { TaskState } from "../task/types.js";
 import type { AgentCore, Learning, Plan, ResearchCheckpoint, ResearchPhase, Result, State, Step } from "./types.js";
 import { DecisionBlocked, feedback, reserveExecution } from "./decision/engine.js";
+import { QueueFull } from "../runtime/scheduler.js";
+import { BudgetBlocked } from "../runtime/budget.js";
 import type { HookSignal } from "./hooks/types.js";
 import { notifiedFilesChanged } from "./context.js";
 import { settleResearchReports } from "./components.js";
@@ -50,17 +51,20 @@ interface Ports {
   message(text: string): Promise<void>;
   authorize(plan: Plan): Promise<boolean>;
   requestApproval(plan: Plan): Promise<void>;
+  schedule?(signals: HookSignal[], work: () => Promise<void>): Promise<void>;
   settled(): void;
 }
 export class ResearchRuntime {
   private pumping: Promise<void> | null = null;
   private active = false;
   private stopped = false;
+  private finishJob?: (saved: boolean) => void;
   constructor(private readonly core: AgentCore, private readonly ports: Ports) {}
   private phase(phase: ResearchPhase, reason: string, interrupted = false) {
     if (this.stopped) return Promise.resolve();
     return this.ports.save(s => {
       if (interrupted) s.interruptedPhase = s.phase;
+      if (phase === "PAUSED" || phase === "FAILED") delete s.authorizedPlan;
       s.phase = phase;
       s.reason = reason;
     });
@@ -70,11 +74,13 @@ export class ResearchRuntime {
   trigger(signals: HookSignal[]): boolean {
     if (this.stopped || this.active || !signals.length) return false;
     this.active = true;
-    this.pumping = this.turn(signals).catch(async (error) => {
+    const work = () => this.turn(signals);
+    this.pumping = (this.ports.schedule?.(signals, work) ?? work()).catch(async (error) => {
       if (!this.stopped) {
         const reason = error instanceof Error ? error.message : String(error);
         await this.ports.message(`需要处理：${reason}`);
-        await this.phase(error instanceof DecisionBlocked || error instanceof BudgetBlocked ? "PAUSED" : "FAILED", reason, error instanceof ModelFailure);
+        const hold = error instanceof DecisionBlocked || error instanceof BudgetBlocked || error instanceof QueueFull;
+        await this.phase(hold ? "PAUSED" : "FAILED", reason, error instanceof ModelFailure || error instanceof QueueFull);
       }
     }).finally(() => { this.pumping = null; this.active = false; if (!this.stopped) this.ports.settled(); });
     return true;
@@ -155,19 +161,41 @@ export class ResearchRuntime {
     }
     await this.execute(plan);
   }
+  private async verifyApproval(plan: Plan) {
+    const task = this.ports.read();
+    // 补交时已有部分产物，使用对应文件的回执与空位逐件核对。
+    if (plan.fileRetry) return verifyFileRetry(task, plan);
+    const { authorizedPlan, observation } = task.autonomy!;
+    if (!authorizedPlan) return;
+    if (!observation || !sameObservation(observation, await this.core.observe())) {
+      throw new DecisionBlocked("项目事实已变化，请核对后重新规划并授权");
+    }
+  }
   private async execute(plan: Plan): Promise<void> {
-    if (plan.fileRetry) await verifyFileRetry(this.ports.read(), plan);
+    await this.verifyApproval(plan);
     if (this.stopped) return;
     const jobId = randomUUID();
     // 在触发副作用之前持久化身份，崩溃后只标记中断，不自动重跑。
     await this.ports.save((s) => { reserveExecution(s, plan, jobId); reserveJob(s, jobId); s.jobId = jobId; s.phase = "EXECUTING"; s.reason = "提交实验作业"; });
     if (this.stopped) return;
-    await this.core.execute(plan);
-    if (!this.stopped) await this.phase("WAITING", "实验运行中，等待完成事件");
+    // 执行器同步返回 running，只有真实终态回执到达才可释放执行槽。
+    const receipt = new Promise<boolean>(resolve => { this.finishJob = resolve; });
+    try {
+      const result = await this.core.execute(plan);
+      if (!this.stopped) await this.phase("WAITING", "实验运行中，等待完成事件");
+      if (result.status === "running" && !await receipt) throw new DecisionBlocked("实验回执保存失败，需核对后继续");
+    } finally { this.finishJob = undefined; }
   }
   async receive(result: Result): Promise<boolean> {
     const state = this.ports.read().autonomy;
     if (result.status === "running" || state?.jobId !== result.job_id || state.result) return false;
+    let saved = false;
+    try {
+      saved = await this.acceptResult(result);
+      return saved;
+    } finally { this.finishJob?.(saved); }
+  }
+  private async acceptResult(result: Result): Promise<boolean> {
     let accepted = false;
     await this.ports.save((s) => {
       if (s.jobId !== result.job_id || s.result) return;

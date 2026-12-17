@@ -50,7 +50,7 @@ export async function replay(flow: Awaited<ReturnType<typeof lab>>, seq: number)
 }
 
 export async function lab(
-  t: TestContext, response: (phase: string, context: unknown, messages: { role: string; content: unknown }[]) => object | undefined,
+  t: TestContext, response: (phase: string, context: unknown, messages: { role: string; content: unknown }[]) => object | undefined | Promise<object | undefined>,
   options: Record<string, unknown> = {},
   prepare?: (cwd: string, api: Awaited<ReturnType<typeof start>>["api"]) => void | Promise<void>,
   usage?: { prompt_tokens: number; completion_tokens: number; total_tokens: number },
@@ -66,7 +66,7 @@ export async function lab(
     const text = typeof content === "string" ? content : content.map((p: { text: string }) => p.text).join("");
     const { phase, context } = JSON.parse(text);
     calls.push(phase);
-    const value = response(phase, context, messages);
+    const value = await response(phase, context, messages);
     if (!value) return;
     if (value instanceof Response) {
       res.writeHead(value.status, { "Content-Type": "application/json" });
