@@ -1,5 +1,5 @@
-//! 实际 TLS 双节点回归：发现、双侧确认、持久身份、授权与远程关系。
-//! Created on 2026-10-28
+//! 使用真实 TLS 多节点验证发现、双侧确认、持久身份、授权与远程关系。
+//! Created on 2026-12-17
 //! @author: https://github.com/Linmoqian
 use super::*;
 struct Running {
@@ -226,6 +226,50 @@ fn pair_nodes(a: &Running, b: &Running) {
             .any(|p| p["id"] == a.id)
     });
 }
+
+fn sees_member(view: &Value, id: &str) -> bool {
+    view["snapshot"]["participants"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|entry| entry["id"] == id)
+}
+
+#[test]
+fn unknown_remote_parent_is_rejected_before_the_host_changes_the_relation() {
+    let dir = tempfile::tempdir().unwrap();
+    let host = Running::start(&dir.path().join("host"));
+    let caller = Running::start(&dir.path().join("caller"));
+    let parent = Running::start(&dir.path().join("parent"));
+    host.request(json!({"action":"create","name":"直属关系"}))
+        .unwrap();
+    pair_nodes(&host, &caller);
+    pair_nodes(&host, &parent);
+    host.wait(|v| sees_member(v, &caller.id) && sees_member(v, &parent.id));
+    let owner = uuid::Uuid::new_v4().to_string();
+    let agent = uuid::Uuid::new_v4().to_string();
+    member(&host, &owner, "human");
+    member(&host, &agent, "agent");
+    host.request(
+        json!({"action":"ownership","ownerId":owner,"relationshipManagementAllowed":true}),
+    )
+    .unwrap();
+    let before = host.wait(|v| v["relationSources"][&agent] == "automatic");
+    // 调用方只和宿主配对，无法通过宿主间接获得第三台电脑的身份。
+    let local = caller.wait(|v| sees_member(v, &agent));
+    assert!(!sees_member(&local, &parent.id));
+    let rejected = caller
+        .request(json!({"action":"relation","relation":{"memberId":agent,"parentId":parent.id}}))
+        .unwrap_err();
+    assert_eq!(rejected.code, "COLLAB_INPUT");
+    let after = host.view();
+    assert_eq!(
+        after["snapshot"]["relations"],
+        before["snapshot"]["relations"]
+    );
+    assert_eq!(after["relationSources"][&agent], "automatic");
+}
+
 #[test]
 fn three_computers_verify_root_and_cross_host_parent() {
     let dir = tempfile::tempdir().unwrap();
@@ -237,8 +281,8 @@ fn three_computers_verify_root_and_cross_host_parent() {
     pair_nodes(&a, &b);
     b.wait(|v| v["snapshot"]["team"].is_object());
     pair_nodes(&b, &c);
-    thread::sleep(Duration::from_secs(2));
-    assert!(c.view()["snapshot"]["team"].is_null());
+    let unverified = c.wait(|v| v["network"]["error"] == "请先与团队创建电脑配对，以验证团队来源");
+    assert!(unverified["snapshot"]["team"].is_null());
     pair_nodes(&a, &c);
     c.wait(|v| v["snapshot"]["team"].is_object());
     let owner = uuid::Uuid::new_v4().to_string();
@@ -247,20 +291,8 @@ fn three_computers_verify_root_and_cross_host_parent() {
     member(&b, &agent, "agent");
     b.request(json!({"action":"ownership","ownerId":owner,"relationshipManagementAllowed":true}))
         .unwrap();
-    b.wait(|v| {
-        v["snapshot"]["participants"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|p| p["id"] == c.id)
-    });
-    a.wait(|v| {
-        v["snapshot"]["participants"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|p| p["id"] == agent)
-    });
+    b.wait(|v| sees_member(v, &c.id));
+    a.wait(|v| sees_member(v, &agent) && sees_member(v, &c.id));
     a.request(json!({"action":"relation","relation":{"memberId":agent,"parentId":c.id}}))
         .unwrap();
     for node in [&a, &b, &c] {

@@ -1,5 +1,5 @@
 //! 节点控制动作与协作发布；成员入口复用相同执行路径并固定真实消息作者。
-//! Created on 2026-12-15
+//! Created on 2026-12-17
 //! @author: https://github.com/Linmoqian
 use super::{log, peers, types::*, Node};
 use crate::{
@@ -46,11 +46,12 @@ impl Node {
                 let team = self.team()?;
                 let child =
                     members::find(&self.store.db, &team, &relation.member_id)?.ok_or_else(input)?;
+                // 转发前确认本机已同步上级，避免宿主提交后本机因缺少成员而拒收回执。
+                crate::relations::validate(&self.store.db, &team, &relation)?;
                 if child.node_id != self.identity.id {
                     self.remote_relation(&child.node_id, &relation)?;
                     return self.snapshot();
                 }
-                crate::relations::validate(&self.store.db, &team, &relation)?;
                 if crate::relations::cycle(&self.store.db, &team, &relation)? {
                     return Err(input());
                 }
