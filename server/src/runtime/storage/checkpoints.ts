@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { nextProgress, type RuntimeProgress } from "../progress.js";
 import { currentGeneration } from "./owner.js";
+import { persistBudget } from "./budget.js";
 
 type Persisted = Parameters<typeof nextProgress>[0] & {
   id: string;
@@ -95,6 +96,7 @@ export class RuntimeCheckpoints {
         seq=excluded.seq, snapshot=excluded.snapshot WHERE version=? AND seq=?`)
         .run(state.id, runtime.version, runtime.generation, event.seq, encoded, prior.version, state.lastEventSeq);
       if (!result.changes) throw Error("检查点已变化，需刷新任务");
+      persistBudget(db, state, runtime);
       insertEvent(db, event);
     });
     return event;

@@ -21,7 +21,7 @@ function projectOf(value: unknown) {
 function withinTaskScope(body: Record<string, unknown>, agentId: unknown) {
   if (typeof agentId !== "string") return false;
   const allowed = ["agentId", "cwd", "mode", "message", "model", "allowedTools", "workflow"];
-  if (body.mode === "research") allowed.push("skills", "decisionModel", "decisionBudget", "permissions", "maxCycles");
+  if (body.mode === "research") allowed.push("skills", "decisionModel", "decisionBudget", "permissions", "maxCycles", "budget");
   if (Object.keys(body).some(key => !allowed.includes(key))) return false;
   if (agentId === "local") return true;
   const project = projectOf(body.cwd);

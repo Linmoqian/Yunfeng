@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { registerAssignment } from "../runtime/assignment.js";
+import { BudgetBlocked } from "../runtime/budget.js";
 import { getResearchService, publicResearchTask } from "../research/service.js";
 import { startRpcSession } from "../rpc-manager.js";
 import { json, type RouteResult } from "../routes.js";
@@ -82,6 +83,7 @@ async function development(tools: unknown, { cwd, model, message, explicit, agen
 }
 
 function creationFailure(error: unknown) {
+  if (error instanceof BudgetBlocked) return problem("bad_request", error.message);
   return problem("task_create_failed", error instanceof Error ? error.message : String(error), 500);
 }
 

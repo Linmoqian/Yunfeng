@@ -88,6 +88,11 @@ export async function runtimeRequest(
 async function dispatchRuntime(
   method: string, path: string, input: () => Record<string, unknown> | Promise<Record<string, unknown>>,
 ) {
+  const budget = path.match(/^\/runtime\/(?:tasks\/([^/]+)\/)?budget$/);
+  if (budget) {
+    const { budgetRequest } = await import("./runtime-budget.js");
+    return budgetRequest(method, budget[1] && decodeURIComponent(budget[1]), await input());
+  }
   if (path === "/runtime/signals") {
     const { signalRequest } = await import("./runtime-signals.js");
     return signalRequest(method, await input());

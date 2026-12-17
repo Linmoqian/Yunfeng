@@ -35,6 +35,7 @@ import { jobFeedback } from "./tool-feedback.js";
 import { toolArbiter } from "./tool-arbiter.js";
 import { stopResearchJob } from "./terminal.js";
 import { taskHorizon } from "./horizon-ports.js";
+import { parseBudget } from "../runtime/budget.js";
 import { projectAgent } from "../runtime/storage/profiles.js";
 import type { TaskCommand, TaskModelRef, TaskState } from "../task/types.js";
 
@@ -124,6 +125,7 @@ export class ResearchService {
     const maxCycles = options.maxCycles ?? 20;
     if (!Number.isInteger(maxCycles) || Number(maxCycles) < 1 || Number(maxCycles) > 1000) throw new Error("轮次预算必须在 1 到 1000 之间");
     const decisionBudget = options.decisionBudget ?? 10;
+    const budget = parseBudget(options.budget);
     if (typeof decisionBudget !== "number" || !Number.isFinite(decisionBudget) || decisionBudget <= 0 || decisionBudget > 1000) throw new Error("决策成本预算必须在 0 到 1000 之间");
     const decisionModel = options.decisionModel === undefined ? undefined : record(options.decisionModel);
     const strategyModel = decisionModel ? { provider: text(decisionModel.provider, 200), modelId: text(decisionModel.modelId, 200) } : undefined;
@@ -143,7 +145,7 @@ export class ResearchService {
     this.context.store.update(task.id, (s) => {
       if (typeof options.cwd === "string" && options.cwd.trim()) s.projectKey = root;
       s.mode = "research"; s.model = model; s.activeToolNames = ["observe", "plan", "execute", "reflect"];
-      s.autonomy = { schemaVersion: 1, goal, phase: "OBSERVING", cycle: 0, maxCycles: Number(maxCycles), reason: "开始观察项目", ...(skills.length ? { skills } : {}), permissions: { commands: parsedCommands, writeRoots }, decision: createDecision(goal, decisionBudget), ...(strategyModel ? { decisionModel: strategyModel } : {}) };
+      s.autonomy = { schemaVersion: 1, goal, budget, phase: "OBSERVING", cycle: 0, maxCycles: Number(maxCycles), reason: "开始观察项目", ...(skills.length ? { skills } : {}), permissions: { commands: parsedCommands, writeRoots }, decision: createDecision(goal, decisionBudget), ...(strategyModel ? { decisionModel: strategyModel } : {}) };
     });
     await this.message(task.id, goal, "user");
     this.start(task.id);

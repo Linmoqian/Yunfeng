@@ -4,6 +4,7 @@
  */
 import { ModelFailure } from "./inference.js";
 import { requiresJobApproval } from "./job-review.js";
+import { BudgetBlocked } from "../runtime/budget.js";
 import { verifyFileRetry } from "./file-retry.js";
 import { needsDecision, sameObservation } from "./recovery.js";
 import { reserveJob, settleJob } from "./job-activities.js";
@@ -73,7 +74,7 @@ export class ResearchRuntime {
       if (!this.stopped) {
         const reason = error instanceof Error ? error.message : String(error);
         await this.ports.message(`需要处理：${reason}`);
-        await this.phase(error instanceof DecisionBlocked ? "PAUSED" : "FAILED", reason, error instanceof ModelFailure);
+        await this.phase(error instanceof DecisionBlocked || error instanceof BudgetBlocked ? "PAUSED" : "FAILED", reason, error instanceof ModelFailure);
       }
     }).finally(() => { this.pumping = null; this.active = false; if (!this.stopped) this.ports.settled(); });
     return true;
