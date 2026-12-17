@@ -2,12 +2,12 @@
  * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
-import { createHash } from "node:crypto";
+import { digest, skillPin, SkillError, type SkillPin } from "../runtime/skills.js";
 import { lstat, open, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { loadSkills, type Skill } from "../agent/sdk.js";
 
-/** 任务只保存稳定名称；旧任务未选择时不加载任何 skill。 */
+/** 旧调用仍只需提交名称，版本由服务端在选择时核实。 */
 export function parseResearchSkills(value: unknown): string[] {
   if (value === undefined) return [];
   if (!Array.isArray(value) || value.length > 5 || value.some((name) => typeof name !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(name))) throw new Error("科研 skills 需要最多五个合法名称");
@@ -15,15 +15,18 @@ export function parseResearchSkills(value: unknown): string[] {
   return [...value];
 }
 
-async function selectedFile(roots: string[], name: string): Promise<string> {
-  for (const root of roots) {
+type Root = { path: string; source: SkillPin["source"] };
+
+async function selectedFile(roots: Root[], name: string, required?: SkillPin["source"]) {
+  for (const { path: root, source } of roots) {
+    if (required && source !== required) continue;
     const file = join(root, name, "SKILL.md");
     try {
       const anchor = await realpath(root), target = await realpath(file);
       const path = relative(anchor, target);
       if (isAbsolute(path) || path === ".." || path.startsWith(`..${sep}`)) throw new Error(`科研 skill 越出资源目录：${name}`);
       if (!(await lstat(file)).isFile()) throw new Error(`科研 skill 必须是普通文件：${name}`);
-      return target;
+      return { file: target, source };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
@@ -57,39 +60,67 @@ function skillSummary(name: string, content: string, description: string) {
   for (const method of new Set(methods)) {
     if (lines.join("\n").length + method.length + 1 <= 600) lines.push(method);
   }
-  const version = createHash("sha256").update(content).digest("hex");
   const excerpt = lines.length ? lines.join("\n") : description;
   if (excerpt.length > 600) throw Error(`科研技能说明过长，请精简后再选择：${name}`);
-  return `方法节选 ${name} sha256:${version}\n${excerpt}`;
+  return `方法节选 ${name} ${digest(content)}\n${excerpt}`;
+}
+
+async function readSkill(file: string, name: string) {
+  const handle = await open(file, "r");
+  try {
+    const info = await handle.stat();
+    if (!info.isFile() || info.size > 32768) throw new Error(`科研 skill 超过 32 KiB：${name}`);
+    const buffer = Buffer.alloc(32769);
+    let size = 0;
+    while (size < buffer.length) {
+      const { bytesRead } = await handle.read(buffer, size, buffer.length - size, size);
+      if (!bytesRead) break;
+      size += bytesRead;
+    }
+    if (size > 32768) throw new Error(`科研 skill 超过 32 KiB：${name}`);
+    return { content: buffer.subarray(0, size).toString("utf8"), size };
+  } finally { await handle.close(); }
+}
+
+function skillRoots(cwd: string, agentDir: string): Root[] {
+  return [
+    { path: join(cwd, ".lin/skills"), source: "project" },
+    { path: join(cwd, ".agents/skills"), source: "workspace" },
+    { path: join(agentDir, "skills"), source: "user" },
+  ];
+}
+
+/** 目录存在、检索失败或名称保留时均不允许遮蔽，即使文件当前损坏。 */
+export async function protectSkill(cwd: string, agentDir: string, name: string) {
+  const denied = new SkillError(403, "不能覆盖已有技能或安全规则");
+  if (/^(?:research|system|security|safety|permission|tool)-policy$/.test(name)) throw denied;
+  for (const root of skillRoots(cwd, agentDir)) {
+    try { await lstat(join(root.path, name)); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+      throw denied;
+    }
+    throw denied;
+  }
 }
 
 /** SDK 只解析显式选择的元信息，不开放读取或执行工具。 */
-export async function loadResearchSkills(cwd: string, agentDir: string, names: readonly string[]): Promise<{ skills: Skill[]; prompts: string[] }> {
+export async function loadResearchSkills(cwd: string, agentDir: string, names: readonly string[], pinsByName?: readonly SkillPin[]) {
   parseResearchSkills(names);
-  const roots = [join(cwd, ".lin/skills"), join(cwd, ".agents/skills"), join(agentDir, "skills")];
-  const skills: Skill[] = [], prompts: string[] = [];
+  const roots = skillRoots(cwd, agentDir);
+  const skills: Skill[] = [], prompts: string[] = [], pins: SkillPin[] = [];
   let total = 0;
   for (const name of names) {
-    const file = await selectedFile(roots, name);
-    const handle = await open(file, "r");
-    let content: string;
-    try {
-      const info = await handle.stat();
-      if (!info.isFile() || info.size > 32768) throw new Error(`科研 skill 超过 32 KiB：${name}`);
-      const buffer = Buffer.alloc(32769);
-      let bytesRead = 0;
-      while (bytesRead < buffer.length) {
-        const chunk = await handle.read(buffer, bytesRead, buffer.length - bytesRead, bytesRead);
-        if (!chunk.bytesRead) break;
-        bytesRead += chunk.bytesRead;
-      }
-      if (bytesRead > 32768 || (total += bytesRead) > 65536) throw new Error("科研 skill 总大小超过 64 KiB");
-      content = buffer.subarray(0, bytesRead).toString("utf8");
-    } finally { await handle.close(); }
+    const required = pinsByName?.find(pin => pin.name === name)?.source;
+    const { file, source } = await selectedFile(roots, name, required);
+    const { content, size } = await readSkill(file, name);
+    if ((total += size) > 65536) throw new Error("科研 skill 总大小超过 64 KiB");
     const loaded = loadSkills({ cwd, agentDir, skillPaths: [file], includeDefaults: false });
     if (loaded.skills.length !== 1 || loaded.skills[0]!.name !== name || loaded.diagnostics.length) throw new Error(`科研 skill 元信息无效：${name}`);
     skills.push(loaded.skills[0]!);
-    prompts.push(skillSummary(name, content, loaded.skills[0]!.description));
+    const summary = skillSummary(name, content, loaded.skills[0]!.description);
+    prompts.push(summary);
+    pins.push(skillPin(name, source, content, summary));
   }
-  return { skills, prompts };
+  return { skills, prompts, pins, total };
 }

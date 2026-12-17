@@ -34,6 +34,7 @@
 ## 接口契约（api/）
 
 - [Agent Runtime 任务身份、检查点与恢复事件](api/2026-12-17-agent-runtime.md)、[旧任务兼容性预览](api/2026-12-17-runtime-migration.md)
+- [Agent Runtime 技能评测与发布](api/2026-12-17-runtime-skills.md)
 - [Agent Runtime 分区记忆与科研证据](api/2026-12-17-runtime-memory.md)
 - [团队接单、委派与验收](api/2026-12-17-runtime-team.md)
 - [科研执行槽、排队与恢复](api/2026-12-17-runtime-scheduler.md)

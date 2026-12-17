@@ -5,7 +5,11 @@
 import { DefaultResourceLoader, SettingsManager, type ExtensionFactory } from "../agent/sdk.js";
 import { loadResearchSkills } from "./skills.js";
 import type { PiResearchBridge } from "./hooks/pi-bridge.js";
-export interface ResearchResources { skills?: readonly string[]; bridge?: PiResearchBridge }
+export interface ResearchResources {
+  skills?: readonly string[];
+  bridge?: PiResearchBridge;
+  verifySkills?: () => Promise<readonly string[]>;
+}
 
 /** SDK 默认附带绝对工作目录。模型只需要项目内相对路径，宿主目录保持不变。 */
 const relativeProject: ExtensionFactory = pi => {
@@ -14,8 +18,9 @@ const relativeProject: ExtensionFactory = pi => {
 
 /** 资源发现使用空的内存设置，避免 reload 解析用户配置的 npm/git 包或任意扩展。 */
 export async function researchResources(cwd: string, agentDir: string, phase: string, contract: string, options: ResearchResources) {
-  const methods = ["decide", "plan", "reflect"].includes(phase) ? options.skills ?? [] : [];
-  const { prompts } = await loadResearchSkills(cwd, agentDir, methods);
+  const available = options.verifySkills ? await options.verifySkills()
+    : (await loadResearchSkills(cwd, agentDir, options.skills ?? [])).prompts;
+  const prompts = ["decide", "plan", "reflect"].includes(phase) ? [...available] : [];
   const extensionFactories = [{ name: "research-project", factory: relativeProject }];
   if (options.bridge) extensionFactories.push({ name: "yunfeng-research", factory: options.bridge.extension(phase) });
   const loader = new DefaultResourceLoader({ cwd, agentDir, settingsManager: SettingsManager.inMemory({ packages: [], extensions: [], skills: [], prompts: [], themes: [] }),

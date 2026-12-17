@@ -13,7 +13,8 @@ import { getMemoryContext } from "../plugins/memory/index.js";
 import { ProjectCore, planAuthorized } from "./core.js";
 import { PiResearchBridge } from "./hooks/pi-bridge.js";
 import { observedPaths } from "./context.js";
-import { parseResearchSkills, loadResearchSkills } from "./skills.js";
+import { parseResearchSkills } from "./skills.js";
+import { pinSkills, skillGuard } from "./skill-guard.js";
 import { getAgentDir } from "../agent/sdk.js";
 import { traceInference, interruptInference, hasPendingModel } from "./inference.js";
 import { piReasoner, saveModelActivity } from "./reasoner.js";
@@ -54,6 +55,7 @@ export class ResearchService {
   private readonly lifecycle = new LifecycleLane();
   private readonly recovering = new Map<string, Promise<void>>();
   private readonly graphs = new Map<string, ResearchGraphComponent>();
+  reviewSlot(id: string) { return this.scheduler.graph(id); }
   horizon(id: string) {
     const read = () => {
       const task = this.context.store.get(id);
@@ -96,7 +98,7 @@ export class ResearchService {
         if (current) revision = task.lastEventSeq;
       }, "graph:" + randomUUID());
       const reason = this.reasoner(task.cwd, task.autonomy.decisionModel ?? task.model, {
-        skills: task.autonomy.skills, trace,
+        skills: task.autonomy.skills, verifySkills: skillGuard(task, getAgentDir(), this.context.store.checkpoints), trace,
       });
       const decision = node === undefined
         ? await summarizeMissing(task.autonomy.decision, reason, AbortSignal.any([analysis.signal, AbortSignal.timeout(45_000)]))
@@ -112,7 +114,7 @@ export class ResearchService {
     const root = await realpath(cwd);
     if (!(await stat(root)).isDirectory()) throw new Error("科研范围必须是项目目录");
     const skills = parseResearchSkills(options.skills);
-    await loadResearchSkills(root, getAgentDir(), skills);
+    const skillPins = await pinSkills(root, getAgentDir(), skills, this.context.store.checkpoints, options.agentId);
     if (this.closed) throw new Error("科研服务已停止");
     const maxCycles = options.maxCycles ?? 20;
     if (!Number.isInteger(maxCycles) || Number(maxCycles) < 1 || Number(maxCycles) > 1000) throw new Error("轮次预算必须在 1 到 1000 之间");
@@ -137,7 +139,7 @@ export class ResearchService {
     this.context.store.update(task.id, (s) => {
       if (typeof options.cwd === "string" && options.cwd.trim()) s.projectKey = root;
       s.mode = "research"; s.model = model; s.activeToolNames = ["observe", "plan", "execute", "reflect"];
-      s.autonomy = { schemaVersion: 1, goal, budget, phase: "OBSERVING", cycle: 0, maxCycles: Number(maxCycles), reason: "开始观察项目", ...(skills.length ? { skills } : {}), permissions: { commands: parsedCommands, writeRoots }, decision: createDecision(goal, decisionBudget), ...(strategyModel ? { decisionModel: strategyModel } : {}) };
+      s.autonomy = { schemaVersion: 1, goal, budget, phase: "OBSERVING", cycle: 0, maxCycles: Number(maxCycles), reason: "开始观察项目", ...(skills.length ? { skills, skillPins } : {}), permissions: { commands: parsedCommands, writeRoots }, decision: createDecision(goal, decisionBudget), ...(strategyModel ? { decisionModel: strategyModel } : {}) };
     });
     await this.message(task.id, goal, "user");
     this.start(task.id);
@@ -157,7 +159,8 @@ export class ResearchService {
       this.context.store.update(id, s => saveModelActivity(s, change));
       this.publishState(task);
     });
-    const resources = { skills: task.autonomy?.skills, bridge, trace };
+    const verifySkills = skillGuard(task, getAgentDir(), this.context.store.checkpoints);
+    const resources = { skills: task.autonomy?.skills, bridge, trace, verifySkills };
     const executeReason = this.reasoner(task.cwd, task.model, resources);
     const strategy = task.autonomy?.decisionModel ? this.reasoner(task.cwd, task.autonomy.decisionModel, resources) : executeReason;
     const core = new ProjectCore(() => this.context.store.get(id)!, executeReason, this.memory, this.jobs, controller.signal, async (result) => {
@@ -184,6 +187,7 @@ export class ResearchService {
       async event => { await this.context.hub.emit(id, event.type, event.data); },
       change => { this.context.store.update(id, s => change(s.autonomy!)); }));
     runtime = new ResearchRuntime(core, {
+      verifySkills,
       read: () => this.context.store.get(id)!,
       save: async (change) => {
         const previousResult = this.context.store.get(id)!.autonomy!.result;

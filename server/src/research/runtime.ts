@@ -46,6 +46,7 @@ function rememberResult(state: ResearchCheckpoint, learning: Learning) {
 }
 
 interface Ports {
+  verifySkills?(): Promise<readonly string[]>;
   read(): TaskState;
   save(change: (state: ResearchCheckpoint) => void): Promise<void>;
   message(text: string): Promise<void>;
@@ -88,6 +89,7 @@ export class ResearchRuntime {
   private async turn(signals: HookSignal[]): Promise<void> {
     let state = this.ports.read().autonomy!;
     if (["PAUSED", "COMPLETED", "FAILED"].includes(state.phase)) return;
+    await this.ports.verifySkills?.();
     if (!state.result && !await notifiedFilesChanged(this.ports.read(), signals)) return;
     if (this.stopped) return;
     await this.ports.save((s) => { s.trigger = { signals, receivedAt: new Date().toISOString() }; });
@@ -173,6 +175,7 @@ export class ResearchRuntime {
   }
   private async execute(plan: Plan): Promise<void> {
     await this.verifyApproval(plan);
+    await this.ports.verifySkills?.();
     if (this.stopped) return;
     const jobId = randomUUID();
     // 在触发副作用之前持久化身份，崩溃后只标记中断，不自动重跑。

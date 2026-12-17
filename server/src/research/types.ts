@@ -71,6 +71,7 @@ export interface ResearchCheckpoint {
   decision?: import("./decision/types.js").DecisionState;
   /** 显式选择的 skill 名称；省略时保持无 skill 的旧任务行为。 */
   skills?: string[];
+  skillPins?: import("./skill-guard.js").SkillPin[];
   interruptedPhase?: ResearchPhase;
   inferenceCache?: import("./inference.js").InferenceCache;
   jobActivities?: import("./job-activities.js").JobActivity[];

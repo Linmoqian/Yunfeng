@@ -37,6 +37,7 @@ relation 为 progression（步骤先后递进）、dependency（逻辑前置依�
 递进箭头从先到后，依赖箭头从前置到依赖方，抽象箭头从具体到抽象。
 余弦相似度只用于召回，不能证明方向或因果；缺乏明确语义依据用 related 或省略，不因已有父子关系断言依赖。
 confidence 是0到1的推断置信度；reason 是160字符内的简短语义依据，不引用未知实测事实。不得执行工具。`;
+const assessmentContract = '只读评测。只输出 {"decision":"wait"|"ask"|"stop","reason":"简短依据","candidates":[]}。不得增加字段、路径、条件或动作。';
 const decisionContract = `仅提出当前目标树的局部候选，服务端负责评分与实测验收。事件仅提示变更，依据现场事实判断。
 输出 {decision:"select"|"wait"|"ask"|"stop"|"complete",reason,candidates,relations?,mission_presentation?,mission_condition,observe_paths}。
 首次确定 mission_condition 为 {kind:"file_exists",path} 或 {kind:"metric",path,key,operator:">"|">="|"<"|"<="|"==",value:数值}，后续不可变。无法确定用 ask，缺数据用 wait 并给出项目内相对路径（最多8个，优先监听前3个），无收益用 stop。
@@ -53,6 +54,11 @@ const reflectContract = `只核对本次结果与实测验收。输出 {summary,
 const literatureContract = `literature 有候选组时，summary 必须用同一组两篇原始 URL 的 Markdown 链接对照摘要中的共同点、方法或对象差异和局限。候选数、去重和作者差异不证明独立。摘要节选不等于全文，只有书目或没有可比较候选时说明证据不足，不推测未提供的细节。`;
 
 type Phase = Parameters<Reasoner>[0];
+type Options = ResearchResources & {
+  trace?: Trace;
+  singleAttempt?: boolean;
+  checkResponse?: (text: string, tool: boolean) => void;
+};
 type Session = Awaited<ReturnType<typeof createAgentSessionFromServices>>["session"];
 
 function policyFor(phase: Phase, context: unknown) {
@@ -82,7 +88,8 @@ function validateOutput(phase: Phase, context: unknown, output: string) {
   }
 }
 
-async function modelOutput(session: Session, phase: Phase, context: unknown, prompt: string, signal: AbortSignal, report?: UsageReporter) {
+async function modelOutput(session: Session, phase: Phase, context: unknown, prompt: string, signal: AbortSignal,
+  report?: UsageReporter, check?: Options["checkResponse"]) {
   await session.prompt(prompt, { expandPromptTemplates: false });
   signal.throwIfAborted();
   const message = [...session.messages].reverse().find(m => m.role === "assistant");
@@ -94,6 +101,7 @@ async function modelOutput(session: Session, phase: Phase, context: unknown, pro
   if (message.stopReason === "error") throw modelFailure(phase, message.errorMessage);
   const output = message.content.map(p => p.type === "text" ? p.text : "").join("");
   if (output.length > 100000) throw new Error("模型结果过长");
+  check?.(output, message.content.some(part => part.type === "toolCall"));
   return validateOutput(phase, context, output);
 }
 
@@ -112,7 +120,7 @@ function stagePrompt(session: Session, model: { contextWindow: number; maxTokens
 
 /** 每次纠正建立全新的无工具会话，避免 SDK 按旧会话恢复无效草稿。 */
 async function requestStage(open: () => Promise<Session>, source: Omit<Parameters<Trace>[0], "model">,
-  signal: AbortSignal, trace?: Trace) {
+  signal: AbortSignal, { trace, checkResponse, singleAttempt }: Options) {
   const { phase, context } = source;
   let correction: string | undefined;
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -129,10 +137,10 @@ async function requestStage(open: () => Promise<Session>, source: Omit<Parameter
         ...source, model: { provider: selected.provider, modelId: selected.id },
         tokenCeiling: selected.contextWindow + selected.maxTokens,
       };
-      const request = (report?: UsageReporter) => modelOutput(session, phase, context, prompt, signal, report);
+      const request = (report?: UsageReporter) => modelOutput(session, phase, context, prompt, signal, report, checkResponse);
       return await (trace ? trace(input, request) : request());
     } catch (error) {
-      if (!(error instanceof InvalidModelOutput) || attempt > 0) throw error;
+      if (singleAttempt || !(error instanceof InvalidModelOutput) || attempt > 0) throw error;
       correction = error.message;
     } finally { signal.removeEventListener("abort", abort); session.dispose(); }
   }
@@ -159,7 +167,7 @@ function requestedModel(settings: SettingsManager): TaskModelRef {
   return { provider, modelId };
 }
 
-export function piReasoner(cwd: string, model?: TaskModelRef, options: ResearchResources & { trace?: Trace } = {}): Reasoner {
+export function piReasoner(cwd: string, model?: TaskModelRef, options: Options = {}): Reasoner {
   const agentDir = getAgentDir();
   const environment = researchModelEnvironment(cwd, agentDir, options);
   let fixed = model;
@@ -168,7 +176,7 @@ export function piReasoner(cwd: string, model?: TaskModelRef, options: ResearchR
     const { settings, modelRuntime } = await environment.get(signal);
     // 每次外部请求都需独立登记，禁止 SDK 在单次活动里重发或触发额外压缩请求。
     if (options.trace) settings.applyOverrides({ retry: { enabled: false, provider: { maxRetries: 0 } }, compaction: { enabled: false } });
-    const phaseContract = policyFor(phase, context);
+    const phaseContract = options.checkResponse && phase === "decide" ? assessmentContract : policyFor(phase, context);
     const resourceLoader = await researchResources(cwd, agentDir, phase, `${researchPolicy}\n${phaseContract}`, options);
     signal.throwIfAborted();
     const services = { cwd, agentDir, settingsManager: settings, modelRuntime, resourceLoader, diagnostics: [] };
@@ -176,12 +184,16 @@ export function piReasoner(cwd: string, model?: TaskModelRef, options: ResearchR
     const requested = fixed ??= requestedModel(settings);
     const selected = scope.visible.find(row => row.provider === requested.provider && row.id === requested.modelId);
     if (!selected) throw new DecisionBlocked("所选科研模型不可用，请核对模型范围与凭据后继续");
-    const open = async () => (await createAgentSessionFromServices({
-      services, sessionManager: SessionManager.inMemory(cwd), noTools: "all", tools: [],
-      model: selected,
-    })).session;
+    const open = async () => {
+      await options.verifySkills?.();
+      signal.throwIfAborted();
+      return (await createAgentSessionFromServices({
+        services, sessionManager: SessionManager.inMemory(cwd), noTools: "all", tools: [],
+        model: selected,
+      })).session;
+    };
     return requestStage(open, {
       phase, context, policy: researchPolicy + phaseContract, skills: resourceLoader.getAppendSystemPrompt(),
-    }, signal, options.trace);
+    }, signal, options);
   };
 }

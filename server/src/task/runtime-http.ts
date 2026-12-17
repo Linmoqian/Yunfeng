@@ -86,6 +86,10 @@ export async function runtimeRequest(
     const { teamRequest } = await import("./runtime-team.js");
     return teamRequest(await read());
   }
+  if (method === "POST" && path === "/runtime/skills") {
+    const { skillsRequest } = await import("./runtime-skills.js");
+    return skillsRequest(await read());
+  }
   return dispatchRuntime(method, path, method === "POST" ? read : () => ({}));
 }
 
