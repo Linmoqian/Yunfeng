@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { once } from "node:events";
 import { AgentMember, connectMember, memberTransport } from "../src/index.ts";
+import { teamNodeBinary } from "./team-node-fixture.ts";
 
 test("组织关系仅向下暴露一级，写入响应、报告和文件不泄露祖先，调整与重启保留", async () => {
   const directory = await mkdtemp(join(tmpdir(), "yf-org-"));
@@ -24,7 +25,7 @@ test("组织关系仅向下暴露一级，写入响应、报告和文件不泄�
     return value;
   };
   const start = async () => {
-    child = spawn(fileURLToPath(new URL("../../target/debug/yunfeng-team-node", import.meta.url)), ["--data-dir", directory, "--name", "组织隔离验收"], { windowsHide: true });
+    child = spawn(teamNodeBinary, ["--data-dir", directory, "--name", "组织隔离验收"]);
     lines = createInterface({ input: child.stdout! });
     const [line] = await once(lines, "line", { signal: AbortSignal.timeout(10_000) });
     address = JSON.parse(line).address;

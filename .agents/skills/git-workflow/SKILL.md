@@ -27,7 +27,7 @@ description: >-
 
 1. 改动范围与任务一致，没有混入无关文件。
 2. 相关格式化、静态检查、测试和构建已通过；无法运行的检查已明确记录原因。
-3. `TODO.md` 已按项目要求更新：完成项标记完成，不删除历史事项。
+3. 本次工作对应 `TODO.md` 的已有事项时更新状态，并保留历史。
 4. 已复查 `git diff --cached`，确认没有密钥、令牌、个人信息或调试残留。
 
 ## 提交信息
@@ -55,15 +55,4 @@ docs(i18n): update contribution guidelines
 
 ## Git 提交钩子
 
-- 项目钩子位于 `.githooks/`，包含：
-  - `pre-commit`：检查暂存区空白错误、疑似敏感文件，以及 `AGENTS.md` 与 `CLAUDE.md` 的一致性。
-  - `commit-msg`：检查 Conventional Commits、单行一句话描述和禁止的 AI 生成字样。
-- 克隆仓库后，在 PowerShell 中运行：
-
-```powershell
-& .\.githooks\setup.ps1
-```
-
-- 启用脚本只修改当前仓库的 `core.hooksPath`，不会修改全局 Git 配置；提交前必须确认 `git config --local --get core.hooksPath` 返回 `.githooks`。
-- 钩子失败时必须修复问题后重新提交；除工程师明确授权的紧急情况外，禁止使用 `git commit --no-verify` 绕过检查。
-- 钩子只能阻止可机械判定的错误，不能替代代码 Review、测试、构建和人工安全判断。
+沿用项目已配置的提交钩子。钩子报错时定位并修复对应问题，未获明确授权时保留验证。提交前按[验证规范](../../../docs/development/verification.md)完成与改动相称的检查。

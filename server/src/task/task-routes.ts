@@ -3,6 +3,10 @@
 // Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 
+import { existsSync } from "node:fs";
+import type { IncomingMessage } from "node:http";
+import { SessionManager } from "../agent/sdk.js";
+import { handleMcpSubmission, type McpSubmissionGrant } from "./mcp-submission.js";
 import { resolveTaskApproval } from "./task-approval.js";
 import { workflowCommand } from "./workflow-commands.js";
 import { saveTaskFeedback } from "./task-feedback.js";
@@ -10,7 +14,7 @@ import { getTaskContext } from "./task-context.js";
 import { apiError, toApiErrorBody, type TaskCommand, type TaskState } from "./types.js";
 import { CommandRejectedError, isTaskCommand, TaskNotFoundError } from "./task-runtime.js";
 import { getRpcSession, startRpcSession } from "../rpc-manager.js";
-import { readSessionHeader, resolveSessionPath } from "../session-reader.js";
+import { cacheSessionPath, invalidateSessionListCache, readSessionHeader, resolveSessionPath } from "../session-reader.js";
 import {
   checkPush, commitTaskFiles, getTaskChanges, pushRemote, pushIdentity, validateCommit,
 } from "../git-operations.js";
@@ -111,6 +115,34 @@ export async function handleTasksGet(query: URLSearchParams): Promise<RouteResul
 }
 
 export { handleTaskCreate } from "./task-create.js";
+
+export function handleMcpTaskSubmit(req: IncomingMessage, grant: McpSubmissionGrant | undefined): Promise<RouteResult> {
+  return handleMcpSubmission(req, grant, {
+    store: () => getTaskContext().store,
+    prepare: async (cwd, goal, mode) => {
+      if (mode === "research") {
+        const task = await getResearchService().create(cwd, goal, undefined, {
+          permissions: { commands: [], writeRoots: [] },
+        }, false);
+        return task.id;
+      }
+
+      // SessionManager 持久化首条用户记录。此处只建历史，不启动 Pi 会话或派发模型。
+      const manager = SessionManager.create(cwd, undefined);
+      manager.appendMessage({ role: "user", content: goal, timestamp: Date.now() });
+      const sessionId = manager.getSessionId();
+      const sessionFile = manager.getSessionFile();
+      if (!sessionFile || !existsSync(sessionFile)) throw new Error("待处理会话未保存");
+      cacheSessionPath(sessionId, sessionFile);
+      invalidateSessionListCache();
+      const { store, hub } = getTaskContext();
+      const task = store.create({ sessionId, cwd, title: Array.from(goal).slice(0, 60).join(""), source: "task" });
+      store.update(task.id, (state) => { state.mode = "development"; state.currentAction = "等待工程师确认并开始"; });
+      await hub.emit(task.id, "task_updated", { created: true, status: "waiting_input" });
+      return task.id;
+    },
+  });
+}
 
 export async function handleTaskImport(body: Record<string, unknown>): Promise<RouteResult> {
   const { store, runtime, hub } = getTaskContext();

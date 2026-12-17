@@ -1,5 +1,7 @@
-// Yunfeng 后端适配层：将 Yunfeng 的 TaskState 映射为 Dashi 看板数据模型。
-// 后端不支持的功能（评论、附件、关系、标签、优先级等）返回空数据或 no-op。
+/* 将 Yunfeng 的 TaskState 映射为任务看板数据模型。
+ * Created on 2026-11-30
+ * @author: https://github.com/Linmoqian
+ */
 
 import {
   loadTasks,
@@ -126,8 +128,8 @@ export async function adapterListProjects(_signal?: AbortSignal): Promise<Projec
   return listYunfengProjects();
 }
 
-export async function adapterListTasks(projectId: string, _signal?: AbortSignal): Promise<Task[]> {
-  const { tasks } = await loadTasks({ limit: 500 });
+export async function adapterListTasks(projectId: string, signal?: AbortSignal): Promise<Task[]> {
+  const { tasks } = await loadTasks({ limit: 500 }, signal);
   const filtered = projectId === GLOBAL_PROJECT_ID
     ? tasks.filter((t) => t.status !== "archived")
     : tasks.filter((t) => getProjectId(t.cwd) === projectId && t.status !== "archived");
@@ -137,7 +139,7 @@ export async function adapterListTasks(projectId: string, _signal?: AbortSignal)
 export async function adapterGetTaskboardMetadata(_signal?: AbortSignal): Promise<TaskboardMetadata> {
   return {
     mode: "local",
-    realtime: { transport: "poll", intervalMs: 3000 },
+    realtime: { transport: "sse" },
     localCapabilities: { available: true },
   };
 }

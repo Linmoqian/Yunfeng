@@ -115,6 +115,7 @@ test("补发报告保留来源和实测目标，隐藏原作业指纹、发布�
   const report = ".lin/experiments/source.json";
   const condition = { kind: "metric", path: report, key: "done", operator: "==", value: 1 };
   const prompts: string[] = [];
+  const measurement = { program: process.execPath, args: ["measure.mjs"] };
   let repair = false;
   let policy = "";
   const flow = await lab(t, (phase, context, messages) => {
@@ -124,11 +125,14 @@ test("补发报告保留来源和实测目标，隐藏原作业指纹、发布�
     if (phase === "reflect") return achievement;
     const first = !repair;
     repair = true;
-    const write = { action: "write_file", path: report, content: JSON.stringify({ done: 1, valid: true }) };
     const patch = { source: report, metrics: [{ label: "验收", key: first ? "valid" : "done" }] };
     const update = { action: "update_component", component: "research", patch };
-    return { ...plan, steps: first ? [write, update] : [update], success_condition: condition };
-  }, { maxCycles: 4 });
+    return { ...plan, steps: first ? [{ action: "run_command", ...measurement }, update] : [update], success_condition: condition };
+  }, { maxCycles: 4, permissions: { commands: [measurement] } }, cwd => {
+    // 指标来自实验报告，模型只负责发布，不能直接写入验收数据。
+    mkdirSync(join(cwd, ".lin/experiments"), { recursive: true });
+    writeFileSync(join(cwd, "measure.mjs"), 'import { writeFileSync } from "node:fs"; writeFileSync(".lin/experiments/source.json", JSON.stringify({ done: 1, valid: true }));');
+  });
   await until(async () => (await flow.read()).autonomy.phase === "PAUSED");
   await flow.command("retry");
   await until(async () => (await flow.read()).autonomy.phase === "COMPLETED");

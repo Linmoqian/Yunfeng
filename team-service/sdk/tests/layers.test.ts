@@ -10,7 +10,9 @@ import { readFile } from "node:fs/promises";
 const dependencies: Record<string, string[]> = {
   "types.ts": [],
   "members.ts": ["./TeamMember.ts", "./types.ts"],
-  "robots.ts": ["./RobotMember.ts"],
+  "robots.ts": ["./RobotMember.ts", "./types.ts"],
+  "robotTelemetry.ts": ["./types.ts"],
+  "robotGateway.ts": ["./types.ts"],
   "RobotMember.ts": ["./TeamMember.ts", "./types.ts"],
   "TeamMember.ts": ["./types.ts"],
   "service.ts": ["./types.ts"],

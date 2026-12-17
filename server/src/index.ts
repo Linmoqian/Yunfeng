@@ -44,17 +44,17 @@ import {
   handleTaskConversation,
   handleTaskEvents, handleTaskEventsGlobal,
   handleTaskGet, handleTaskGit, handleTaskGitCommit, handleTaskGitDiff, handleTaskGitPush,
-  handleTaskImport,
   handleTaskInterventionResolve, handleTaskInterventions,
-  handleTaskPatch, handleTasksGet,
+  handleTaskPatch,
 } from "./task/task-routes.js";
 import { handleBio } from "./research/bio/route.js";
 import { getTaskContext } from "./task/task-context.js";
 import { getYunfengDataDir } from "./task/task-store.js";
-import { acceptsLocalOrigin, guardedWrite, runtimeRequest, submitTask } from "./task/runtime-http.js";
+import { acceptsLocalOrigin, guardedWrite, runtimeRequest } from "./task/runtime-http.js";
 import { userService } from "./task/runtime-service.js";
 import { runMigration } from "./task/runtime-migration.js";
 import { claimDirectory, currentGeneration } from "./runtime/storage/owner.js";
+import { taskIntake } from "./task/intake-http.js";
 import { getPluginRegistry } from "./plugin/instance.js";
 import type { CollectedRoute } from "./plugin/registry.js";
 import type { RouteContext } from "./plugin/types.js";
@@ -155,6 +155,7 @@ function matchPluginRoute(candidates: CollectedRoute[], method: string, path: st
   return undefined;
 }
 
+const intake = taskIntake(service.signed, readJsonBody);
 const server = createServer(async (input, res) => {
   const req = await service.authorize(input, res, shutdown);
   if (!req) return;
@@ -191,15 +192,8 @@ const server = createServer(async (input, res) => {
     }
 
     // 任务领域 API（阶段 0+）: /api/tasks/...
-    if (method === "GET" && route === "/tasks") {
-      return sendResult(res, await handleTasksGet(query));
-    }
-    if (method === "POST" && route === "/tasks") {
-      return sendResult(res, await submitTask(await readJsonBody(req), req.headers.origin, service.signed));
-    }
-    if (method === "POST" && route === "/tasks/import-session") {
-      return sendResult(res, await handleTaskImport(await readJsonBody(req)));
-    }
+    const result = await intake(req, pathname, route, query);
+    if (result) return sendResult(res, result);
     if (method === "GET" && route === "/tasks/events") {
       return sendResult(res, handleTaskEventsGlobal());
     }

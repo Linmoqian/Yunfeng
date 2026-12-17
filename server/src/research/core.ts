@@ -128,7 +128,7 @@ export class ProjectCore implements AgentCore {
         const result=await hardwareRun(home,task.id,"submit",AbortSignal.any([signal,this.signal]),guard,{id,digest});
         if (result.state!=="succeeded") throw Error("HARDWARE_INCOMPLETE "+result.state);
         return JSON.stringify(result);
-      }, task.autonomy!.origin?.kind === "branch");
+      }, task.autonomy!.origin?.kind === "branch", task.autonomy!.decision?.mission.condition);
   }
   async reflect(result: Result) {
     const task = this.task();

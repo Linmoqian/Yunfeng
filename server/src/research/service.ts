@@ -1,5 +1,5 @@
 /* 科研任务编排：复用 TaskStore、审批和 SSE，管理停止、恢复与文件事件。
- * Created on 2026-12-17
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { summarizeMissing } from "./decision/presentation.js";
@@ -21,6 +21,7 @@ import { traceInference, interruptInference, hasPendingModel } from "./inference
 import { piReasoner, saveModelActivity } from "./reasoner.js";
 import { JobExecutor } from "./executor.js";
 import { ResearchRuntime } from "./runtime.js";
+import { LifecycleWakes } from "./lifecycle-wakes.js";
 import { LifecycleLane, unresolvedJob } from "./lifecycle.js";
 import { approvalPrompt, approvalScope, refusalReason } from "./risk.js";
 import { validTrust, saveApproval } from "./authority-grants.js";
@@ -46,10 +47,11 @@ import type { TaskCommand, TaskModelRef, TaskState } from "../task/types.js";
 
 export { publicResearchTask } from "./progress.js";
 export class ResearchService {
-  constructor(private readonly context = getTaskContext(), private readonly memory = getMemoryContext().service, private readonly reasoner = piReasoner, private readonly relevance = new RelevanceAnalyzer()) {}
+  constructor(private readonly context = getTaskContext(), private readonly memory = getMemoryContext().service, private readonly reasoner = piReasoner, private readonly relevance = new RelevanceAnalyzer()) { this.wakes = new LifecycleWakes(context.store); }
+  private readonly wakes: LifecycleWakes;
   private readonly scheduler = new ResearchScheduler();
   private readonly jobs = new JobExecutor();
-  private readonly instances = new Map<string, { runtime: ResearchRuntime; controller: AbortController; hooks: HookLayer; files: FileHooks; bridge: PiResearchBridge }>();
+  private readonly instances = new Map<string, { runtime: ResearchRuntime; controller: AbortController; hooks: HookLayer; files: FileHooks; bridge: PiResearchBridge; finishLifecycle(): void }>();
   private closed = false;
   private readonly lifecycle = new LifecycleLane();
   private readonly follow = new FollowUps(() => this.context, this.create.bind(this), this.pause.bind(this));
@@ -116,8 +118,8 @@ export class ResearchService {
       await this.context.hub.emit(id, "task_updated", publicResearchTask(task));
     } finally { analysis.close(); }
   }
-  async create(cwd: string, goal: string, model: TaskModelRef | undefined, options: Record<string, unknown>, origin?: GoalOrigin): Promise<TaskState> {
-    const project = this.follow.branchProject(origin, options.agentId);
+  async create(cwd: string, goal: string, model: TaskModelRef | undefined, options: Record<string, unknown>, origin?: GoalOrigin | false): Promise<TaskState> {
+    const project = this.follow.branchProject(origin || undefined, options.agentId);
     const { root, agentId, autonomy } = await researchSettings(this.context.store.checkpoints, cwd, goal, options, project);
     if (this.closed) throw new Error("科研服务已停止");
     if (origin) {
@@ -130,9 +132,14 @@ export class ResearchService {
       if (typeof options.cwd === "string" && options.cwd.trim()) s.projectKey = root;
       s.mode = "research"; s.model = model; s.activeToolNames = ["observe", "plan", "execute", "reflect"];
       s.autonomy = autonomy;
+      if (origin === false) {
+        s.status = "waiting_input";
+        autonomy.phase = "PAUSED";
+        s.currentAction = autonomy.reason = "等待工程师确认并开始";
+      }
     });
     await this.message(task.id, goal, "user");
-    this.start(task.id);
+    if (origin !== false) this.start(task.id);
     return task;
   }
   private start(id: string, action: "started" | "resumed" | "recovered" = "started"): void {
@@ -141,7 +148,10 @@ export class ResearchService {
     if (!this.follow.enabled(task) || controlBlock(this.context.store.checkpoints, task)) return;
     const controller = new AbortController();
     let runtime: ResearchRuntime;
-    const hooks = new HookLayer(() => task.autonomy!, (signals) => !runtime.busy && !task.autonomy!.approvalId && (!task.autonomy!.jobId || (!!task.autonomy!.result && signals.some((s) => s.event.kind === "job_completed" || s.event.kind === "lifecycle"))), (signals) => runtime.trigger(signals));
+    this.wakes.prepare(task, action);
+    const wake = this.wakes.bind(id, () => this.closed || controller.signal.aborted || runtime.busy, (event): boolean => hooks.publish(event));
+    const { settleLifecycle, offerLifecycle } = wake;
+    const hooks = new HookLayer(() => task.autonomy!, (signals) => !this.closed && !wake.blocked() && !runtime.busy && !task.autonomy!.approvalId && (!task.autonomy!.jobId || (!!task.autonomy!.result && signals.some((s) => s.event.kind === "job_completed" || s.event.kind === "lifecycle"))), (signals) => runtime.trigger(signals));
     const files = new FileHooks(() => task, (event) => { hooks.publish(event); }, (error) => {
       void this.pause(id, `项目 Hook 失效：${error.message}`).then(() => this.context.hub.emit(id, "task_updated", publicResearchTask(task))).catch((failure) => console.error("[research] Hook 停止失败", (failure as Error).message));
     });
@@ -188,21 +198,36 @@ export class ResearchService {
         this.context.store.update(id, s => { s.currentAction = action; });
         this.publishState(task);
       }),
-      settled: () => hooks.flush(),
+      settled: () => {
+        try {
+          settleLifecycle();
+          offerLifecycle();
+        } catch {
+          console.error("[research] 科研唤起结算或认领失败，保留记录供恢复");
+        } finally {
+          hooks.flush();
+        }
+      },
     });
-    this.instances.set(id, { runtime, controller, hooks, files, bridge });
+    this.instances.set(id, { runtime, controller, hooks, files, bridge, finishLifecycle: settleLifecycle });
     const listener = this.context.hub.subscribeTask(id, (event) => {
       if (event.type === "task_updated") files.refresh();
       if (["COMPLETED", "FAILED", "PAUSED"].includes(task.autonomy!.phase)) {
         controller.abort();
         hooks.close(); bridge.close();
         this.follow.observe(task);
-        void Promise.all([runtime.stop(), files.close()]).finally(() => { if (this.instances.get(id)?.runtime === runtime) this.instances.delete(id); });
+        void Promise.all([runtime.stop(), files.close()]).finally(() => {
+          if (this.instances.get(id)?.runtime === runtime) {
+            this.instances.delete(id);
+            settleLifecycle();
+            this.wakes.clear(id);
+          }
+        }).catch(() => console.error("[research] 无法结束科研唤起"));
       }
     });
     controller.signal.addEventListener("abort", listener, { once: true });
     files.refresh();
-    hooks.publish(researchEvent({ kind: "lifecycle", action }));
+    offerLifecycle();
   }
   private async requestApproval(id: string, plan: Plan): Promise<void> {
     const signal = this.instances.get(id)?.controller.signal;
@@ -305,6 +330,8 @@ export class ResearchService {
         this.publishState(task);
       }
       this.instances.delete(id);
+      item?.finishLifecycle();
+      this.wakes.clear(id);
     }
     if (cleanupError) throw cleanupError;
   }
@@ -335,15 +362,14 @@ export class ResearchService {
   activate(id: string, version: number) {
     return this.lifecycle.run(id, () => this.follow.activate(id, version));
   }
-  private canRecover(task: TaskState): boolean {
-    return !["archived", "completed", "failed"].includes(task.status)
-      && !this.instances.has(task.id) && !this.recovering.has(task.id);
-  }
+  private active(id: string) { return this.instances.has(id) || this.recovering.has(id); }
   recover(): void {
     if (this.closed) return;
+    this.wakes.initializeWakeQueue();
     for (const task of this.context.store.findAll().filter((s) => s.mode === "research" && s.autonomy?.schemaVersion === 1)) {
       this.follow.observe(task);
-      if (!this.canRecover(task)) continue;
+      if (this.active(task.id)) continue;
+      if (!this.wakes.reconcile(task)) continue;
       const state = task.autonomy!;
       if (unresolvedJob(state)) {
         this.context.runtime.invalidateInterventionsForTask(task.id);

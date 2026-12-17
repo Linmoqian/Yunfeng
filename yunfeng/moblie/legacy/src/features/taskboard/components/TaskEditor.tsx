@@ -1,3 +1,7 @@
+/* 任务创建与属性编辑表单。
+ * Created on 2026-11-30
+ * @author: https://github.com/Linmoqian
+ */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { ApiError } from "../api";
@@ -147,6 +151,7 @@ export function TaskEditor({
   const [recurrence, setRecurrence] = useState<Recurrence | null>(task?.recurrence ?? initialDraft?.recurrence ?? null);
   const [menu, setMenu] = useState<"status" | "priority" | "assignee" | "labels" | "more" | "due" | "recurrence" | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [showSettings, setShowSettings] = useState(Boolean(task));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
@@ -288,7 +293,7 @@ export function TaskEditor({
       <form className="task-form" onSubmit={handleSubmit} onKeyDown={handleKeyDown}>
         <header className="dialog-header">
           <div className="dialog-context">
-            <strong id="task-dialog-title">{task ? task.identifier : "新建议题"}</strong>
+            <strong id="task-dialog-title">{task ? task.identifier : "新建任务"}</strong>
           </div>
           <div className="dialog-header-actions">
             <button type="button" className="icon-button dialog-expand" aria-label={expanded ? "收起编辑器" : "展开编辑器"} onClick={() => setExpanded((current) => !current)}>
@@ -303,19 +308,19 @@ export function TaskEditor({
         <div className="form-body">
           <label className="composer-title">
             <span className="sr-only">标题</span>
-            <input ref={titleRef} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Issue title" maxLength={240} autoComplete="off" />
+            <input ref={titleRef} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="输入任务名称" maxLength={240} autoComplete="off" />
           </label>
           {task ? (
             <label className="composer-description">
               <span className="sr-only">描述</span>
-              <textarea value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Add description…" rows={5} />
+              <textarea value={description} onChange={(event) => setDescription(event.target.value)} placeholder="补充说明…" rows={5} />
             </label>
-          ) : (
+          ) : showSettings && (
             <InlineMediaComposer
               ref={descriptionComposerRef}
               className="composer-description inline-media-description"
               segments={descriptionSegments}
-              placeholder="Add description…"
+              placeholder="补充说明…"
               ariaLabel="描述"
               disabled={saving}
               onChange={setDescriptionSegments}
@@ -323,7 +328,7 @@ export function TaskEditor({
             />
           )}
 
-          {!task && (
+          {!task && showSettings && (
             <PendingAttachments
               files={attachments}
               disabled={saving}
@@ -335,7 +340,7 @@ export function TaskEditor({
         </div>
 
         <div className="task-form-dock">
-          <div className="property-row">
+          {showSettings && <div className="property-row">
             <TaskPropertyPicker
               value={status}
               options={TASK_STATUSES.map((value) => ({
@@ -437,32 +442,39 @@ export function TaskEditor({
                 </div>
               )}
             </div>
-          </div>
+          </div>}
 
           {attachmentError && <div className="form-error" role="alert">{attachmentError}</div>}
           {error && <div className="form-error" role="alert">{error}</div>}
 
           <footer className="dialog-footer">
-            {!task && (
-              <>
-                <button className="composer-attach-icon" type="button" disabled={saving} onClick={() => attachmentInputRef.current?.click()} aria-label="上传附件">
-                  <LinearIcon name="attachment" />{attachments.length > 0 && <span>{attachments.length}</span>}
-                </button>
-                <input ref={attachmentInputRef} type="file" multiple hidden onChange={(event) => { if (event.currentTarget.files) addAttachments(event.currentTarget.files); event.currentTarget.value = ""; }} />
-              </>
-            )}
-            {task && <span aria-hidden="true" />}
+            {!task ? (
+              <div className="task-editor-tools">
+                <button className="button secondary" type="button" aria-expanded={showSettings} disabled={saving} onClick={() => {
+                  setShowSettings((current) => !current);
+                  setMenu(null);
+                }}>更多设置</button>
+                {showSettings && (
+                  <>
+                    <button className="composer-attach-icon" type="button" disabled={saving} onClick={() => attachmentInputRef.current?.click()} aria-label="上传附件">
+                      <LinearIcon name="attachment" />{attachments.length > 0 && <span>{attachments.length}</span>}
+                    </button>
+                    <input ref={attachmentInputRef} type="file" multiple hidden onChange={(event) => { if (event.currentTarget.files) addAttachments(event.currentTarget.files); event.currentTarget.value = ""; }} />
+                  </>
+                )}
+              </div>
+            ) : <span aria-hidden="true" />}
             <div className="dialog-actions">
               {task && <span className="dialog-updated">编辑 {task.identifier}</span>}
               <button
                 className="button primary"
                 type="submit"
-                disabled={saving}
+                disabled={saving || !title.trim()}
                 onClick={() => {
                   if (!task) createSubmitIntentRef.current = true;
                 }}
               >
-                {saving ? "正在保存…" : task ? "保存更改" : "创建议题"}
+                {saving ? "正在保存…" : task ? "保存更改" : "创建任务"}
               </button>
             </div>
           </footer>

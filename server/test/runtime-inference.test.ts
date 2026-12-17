@@ -179,7 +179,7 @@ test("观察尚未完成就硬中断，原任务重新读取重启前刚变化�
   const flow = await lab(t, (_, context) => {
     facts = JSON.stringify(context);
     return { ...wait, candidates: [] };
-  }, {}, cwd => writeFileSync(join(cwd, "README.md"), "旧的观察值"));
+  }, { message: "核对 README.md 中的观察值" }, cwd => writeFileSync(join(cwd, "README.md"), "旧的观察值"));
   await until(() => reading);
   const first = await flow.read();
   assert.equal(first.autonomy.phase, "OBSERVING");

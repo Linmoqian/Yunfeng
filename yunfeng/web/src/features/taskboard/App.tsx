@@ -1,7 +1,8 @@
-// 组织任务看板的项目视图、议题交互和工作流入口。
-// Created on 2026-12-17
-// @author: https://github.com/Linmoqian
-import { openServiceEvents } from "../../services/userService";
+/* 项目任务看板的导航、视图切换、议题操作、状态投影与工作流入口。
+ * Created on 2026-12-02
+ * @author: https://github.com/Linmoqian
+ */
+
 import {
   lazy,
   Suspense,
@@ -15,6 +16,8 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
+import { useThemeMode } from "../../theme/ThemeProvider";
+import { subscribeTaskSummary } from "../../services/taskService";
 import {
   isAutomationModel,
   isAutomationReasoningEffort,
@@ -271,32 +274,8 @@ function readRecentProjectIds(): string[] {
   }
 }
 
-const EVENT_NAMES = [
-  "task.created",
-  "task.updated",
-  "task.moved",
-  "task.archived",
-  "task.restored",
-  "task.relation.updated",
-  "comment.created",
-  "comment.updated",
-  "comment.deleted",
-  "attachment.created",
-  "attachment.deleted",
-  "project.created",
-  "workflow.updated",
-] as const;
-
 function isTheme(value: unknown): value is Theme {
   return value === "light" || value === "dark";
-}
-
-function getInitialTheme(): Theme {
-  const fromQuery = new URLSearchParams(window.location.search).get("theme");
-  if (isTheme(fromQuery)) return fromQuery;
-  const stored = window.localStorage.getItem("taskboard.theme");
-  if (isTheme(stored)) return stored;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
 function readDeviceWorkspacePaths(): Record<string, string> {
@@ -450,123 +429,58 @@ function taskToDraft(task: Task): TaskDraft {
 
 interface LocalRealtimeSyncProps {
   selectedProjectId: string;
-  detailTaskId: string | null;
   refreshProjectList: () => Promise<void>;
   refreshTasks: (
     projectId: string,
     options?: { quiet?: boolean; signal?: AbortSignal },
   ) => Promise<void>;
-  refreshWorkflowOptions: (projectId: string, signal?: AbortSignal) => Promise<void>;
   setConnection: Dispatch<SetStateAction<ConnectionState>>;
-  setCommentsRevision: Dispatch<SetStateAction<number>>;
-  setAttachmentsRevision: Dispatch<SetStateAction<number>>;
 }
 
 function LocalRealtimeSync({
   selectedProjectId,
-  detailTaskId,
   refreshProjectList,
   refreshTasks,
-  refreshWorkflowOptions,
   setConnection,
-  setCommentsRevision,
-  setAttachmentsRevision,
 }: LocalRealtimeSyncProps) {
   useEffect(() => {
-    const source = openServiceEvents("/api/events");
+    const controller = new AbortController();
     let refreshTimer: number | undefined;
-    let refreshProjectsPending = false;
-    let refreshTasksPending = false;
-
-    const scheduleRefresh = (options: { projects?: boolean; tasks?: boolean }) => {
-      refreshProjectsPending ||= options.projects === true;
-      refreshTasksPending ||= options.tasks === true;
-      window.clearTimeout(refreshTimer);
+    const scheduleRefresh = () => {
+      if (refreshTimer !== undefined) return;
       refreshTimer = window.setTimeout(() => {
-        if (refreshProjectsPending) void refreshProjectList();
-        if (refreshTasksPending && selectedProjectId) {
-          void refreshTasks(selectedProjectId, { quiet: true });
+        refreshTimer = undefined;
+        void refreshProjectList();
+        if (selectedProjectId) {
+          void refreshTasks(selectedProjectId, { quiet: true, signal: controller.signal });
         }
-        refreshProjectsPending = false;
-        refreshTasksPending = false;
       }, 120);
     };
 
-    const handleEvent = (event: Event) => {
-      const message = event as MessageEvent<string>;
-      let payload: { projectId?: string; taskId?: string } = {};
-      try {
-        payload = JSON.parse(message.data) as { projectId?: string; taskId?: string };
-      } catch {
-        // A malformed event should not interrupt later updates.
+    const unsubscribe = subscribeTaskSummary((event) => {
+      if (["task_snapshot", "task_updated", "run_settled", "run_failed"].includes(event.type)) {
+        scheduleRefresh();
       }
-      const affectsSelectedProject = Boolean(selectedProjectId)
-        && (!payload.projectId || payload.projectId === selectedProjectId);
-      if (event.type === "project.created") {
-        scheduleRefresh({ projects: true });
-        return;
-      }
-      if (event.type.startsWith("task.")) {
-        scheduleRefresh({ projects: true, tasks: affectsSelectedProject });
-        return;
-      }
-      if (!affectsSelectedProject) return;
-      if (event.type === "workflow.updated") {
-        if (selectedProjectId) void refreshWorkflowOptions(selectedProjectId);
-        return;
-      }
-      if (event.type.startsWith("comment.")) {
-        if (!detailTaskId || !payload.taskId || payload.taskId === detailTaskId) {
-          setCommentsRevision((current) => current + 1);
-        }
-        scheduleRefresh({ tasks: true });
-        return;
-      }
-      if (event.type.startsWith("attachment.")) {
-        if (!detailTaskId || !payload.taskId || payload.taskId === detailTaskId) {
-          setAttachmentsRevision((current) => current + 1);
-          setCommentsRevision((current) => current + 1);
-        }
-      }
-    };
-
-    EVENT_NAMES.forEach((name) => source.addEventListener(name, handleEvent));
-    source.onopen = () => {
-      setConnection("live");
-      scheduleRefresh({ projects: true, tasks: Boolean(selectedProjectId) });
-      if (selectedProjectId) void refreshWorkflowOptions(selectedProjectId);
-      if (detailTaskId) {
-        setCommentsRevision((current) => current + 1);
-        setAttachmentsRevision((current) => current + 1);
-      }
-    };
-    source.onerror = () => setConnection("reconnecting");
-
+    }, (connected) => {
+      setConnection(connected ? "live" : "reconnecting");
+      if (connected) scheduleRefresh();
+    });
     return () => {
       window.clearTimeout(refreshTimer);
-      EVENT_NAMES.forEach((name) => source.removeEventListener(name, handleEvent));
-      source.close();
+      controller.abort();
+      unsubscribe();
     };
-  }, [
-    detailTaskId,
-    refreshProjectList,
-    refreshTasks,
-    refreshWorkflowOptions,
-    selectedProjectId,
-    setAttachmentsRevision,
-    setCommentsRevision,
-    setConnection,
-  ]);
+  }, [refreshProjectList, refreshTasks, selectedProjectId, setConnection]);
 
   return null;
 }
 
-export function App() {
+export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
   const query = useMemo(() => new URLSearchParams(window.location.search), []);
   const host = query.get("host");
   const embedded = host === "codex" || host === "workbuddy";
   const undoShortcut = navigator.userAgent.includes("Macintosh") ? "⌘Z" : "Ctrl+Z";
-  const [theme, setTheme] = useState<Theme>(getInitialTheme);
+  const { resolvedMode: theme, setMode: setTheme } = useThemeMode();
   const [hostContext, setHostContext] = useState<HostContext | null>(null);
   const [developmentScan, setDevelopmentScan] = useState<DevelopmentScan>({ workspacePath: null, contexts: [] });
   const [developmentScanLoading, setDevelopmentScanLoading] = useState(false);
@@ -1073,11 +987,8 @@ export function App() {
   }, [selectedProjectId]);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.embedded = String(embedded);
-    document.documentElement.style.colorScheme = theme;
-    if (!embedded) window.localStorage.setItem("taskboard.theme", theme);
-  }, [embedded, theme]);
+  }, [embedded]);
 
   useEffect(() => {
     if (selectedProjectId) setBoardView(readProjectBoardView(selectedProjectId));
@@ -1199,7 +1110,7 @@ export function App() {
       }
       pendingAutomationRequestsRef.current.clear();
     };
-  }, [embedded, host]);
+  }, [embedded, host, setTheme]);
 
   useEffect(() => {
     if (host !== "workbuddy") return;
@@ -1311,7 +1222,7 @@ export function App() {
         setLoadError(errorMessage(error));
       }
     } finally {
-      if (!options.quiet && requestId === tasksRequestRef.current) setTasksLoading(false);
+      if (requestId === tasksRequestRef.current) setTasksLoading(false);
     }
   }, []);
 
@@ -1787,6 +1698,10 @@ export function App() {
     setDraggedTaskHeight(0);
     setDropTarget(null);
     if (!task) return;
+    if (destination !== task.status) {
+      setActionError("此看板按任务实际状态分列，请在任务详情中处理状态。");
+      return;
+    }
     setSettlingTaskId(task.id);
     window.setTimeout(() => {
       setSettlingTaskId((current) => current === task.id ? null : current);
@@ -2102,6 +2017,7 @@ export function App() {
   }
 
   const headerProjectName = selectedProject?.name ?? "任务看板";
+  const themeAction = theme === "dark" ? "切换到浅色模式" : "切换到深色模式";
   const appShellStyle = embedded
     ? { "--codex-titlebar-left-inset": `${hostContext?.titlebarLeftInset ?? 0}px` } as CSSProperties
     : undefined;
@@ -2111,63 +2027,32 @@ export function App() {
       {taskboardMetadata && taskboardMetadata.mode !== "cloud" && (
         <LocalRealtimeSync
           selectedProjectId={selectedProjectId}
-          detailTaskId={detailTaskId}
           refreshProjectList={refreshProjectList}
           refreshTasks={refreshTasks}
-          refreshWorkflowOptions={refreshWorkflowOptions}
           setConnection={setConnection}
-          setCommentsRevision={setCommentsRevision}
-          setAttachmentsRevision={setAttachmentsRevision}
         />
       )}
-      {!embedded && (
-        <aside className="app-nav" aria-label="Taskboard navigation">
-          <div className="brand-row">
-            <span className="brand-mark" aria-hidden="true"><LinearIcon name="project" /></span>
-            <span>任务看板</span>
-          </div>
-
-          <nav className="primary-nav" aria-label="Views">
-            <span className="nav-label">工作区</span>
-            <button className="nav-item active" type="button" aria-current="page">
-              <span className="nav-glyph" aria-hidden="true">
-                <LinearIcon name="myIssues" />
-              </span>
-              议题
-              <span className="nav-count">{tasks.length}</span>
-            </button>
-          </nav>
-
-          <div className="nav-spacer" />
-          <div className="nav-footer">
-            <div className={`connection connection-${connection}`}>
-              <span aria-hidden="true" />
-              {connection === "live" ? "实时同步" : "正在重新连接…"}
-            </div>
-            <button
-              type="button"
-              className="theme-toggle"
-              onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")}
-              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-            >
-              <span aria-hidden="true"><LinearIcon name={theme === "dark" ? "sun" : "moon"} /></span>
-              {theme === "dark" ? "浅色模式" : "深色模式"}
-            </button>
-          </div>
-        </aside>
-      )}
-
       <main className="workspace">
         <header className="workspace-header">
           <div className="workspace-title">
             <div className="workspace-kicker">
-              {detailTask && (
+              {detailTask ? (
                 <button
                   className="detail-back-button"
                   type="button"
-                  aria-label="返回议题看板"
-                  title="返回议题看板 (Esc)"
+                  aria-label="返回任务看板"
+                  title="返回任务看板 (Esc)"
                   onClick={closeTaskDetail}
+                >
+                  <LinearIcon name="chevronLeft" />
+                </button>
+              ) : onBackToWorkspace && !embedded && (
+                <button
+                  className="detail-back-button board-workspace-back"
+                  type="button"
+                  aria-label="返回工作台"
+                  title="返回工作台"
+                  onClick={onBackToWorkspace}
                 >
                   <LinearIcon name="chevronLeft" />
                 </button>
@@ -2244,6 +2129,23 @@ export function App() {
           <div ref={dragRegionRef} className="workspace-drag-region" aria-hidden="true" />
 
           <div className="header-actions">
+            {connection !== "live" && (
+              <div className={`connection board-connection connection-${connection}`} role="status">
+                <span aria-hidden="true" />
+                {connection === "connecting" ? "正在连接" : "正在重连"}
+              </div>
+            )}
+            {onBackToWorkspace && !embedded && (
+              <button
+                type="button"
+                className="icon-button board-theme-toggle"
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                aria-label={themeAction}
+                title={themeAction}
+              >
+                <LinearIcon name={theme === "dark" ? "sun" : "moon"} />
+              </button>
+            )}
             {selectedProjectId && (
               <ProjectAutomationMenu
                 automation={selectedProjectAutomation}
@@ -2259,10 +2161,11 @@ export function App() {
                 className="icon-button header-create-button"
                 type="button"
                 onClick={() => setEditor({ task: null, status: "todo" })}
-                aria-label="新建议题"
-                title="新建议题 (C)"
+                aria-label="新建任务"
+                title="新建任务 (C)"
               >
                 <TaskboardIcon name="create" />
+                <span>新建任务</span>
               </button>
             )}
           </div>
@@ -2385,7 +2288,7 @@ export function App() {
         {(loadError || actionError) && (
           <div className="error-banner" role="alert">
             <span className="error-mark" aria-hidden="true"><LinearIcon name="alert" /></span>
-            <div><strong>Taskboard needs attention</strong><p>{actionError ?? loadError}</p></div>
+            <div><strong>{actionError ? "操作失败" : "加载失败"}</strong><p>{actionError ?? loadError}</p></div>
             <button
               type="button"
               onClick={() => {
@@ -2394,7 +2297,7 @@ export function App() {
                 else void loadProjectList();
               }}
             >
-              Try again
+              重试
             </button>
           </div>
         )}

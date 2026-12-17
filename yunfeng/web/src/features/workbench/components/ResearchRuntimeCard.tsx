@@ -8,6 +8,7 @@ import { Ellipsis, GitFork, Pause, Play } from "lucide-react";
 import { sendTaskCommand, type TaskState } from "../../../services/taskService";
 import { researchProgress } from "../researchPresentation";
 import { ProgressCapsule } from "./ProgressCapsule";
+import { ResearchPaperIntake } from "./ResearchPaperIntake";
 import { ResearchReport } from "./ResearchReport";
 import { ResearchEvidence } from "./ResearchEvidence";
 import { RuntimeUsage } from "./RuntimeUsage";
@@ -43,6 +44,7 @@ export function ResearchRuntimeCard({ task, graphOpen, onToggleGraph, offline }:
       </Popover>
     </Capsule>
     {nodes.length > 0 && !state.component?.state.progress && <div className={styles.progress}><ProgressCapsule label="任务节点" current={nodes.filter((node) => node.status === "succeeded").length} total={nodes.length} title="当前目标树中已验收的任务节点；任务树调整时总数会变化" /></div>}
+    <ResearchPaperIntake task={task} />
     {state.component && <div className={styles.report}><ResearchReport key={state.component.state.jobId} snapshot={state.component} /></div>}
     {graphOpen && (paused || state.approvalId) && <p aria-live="polite">{researchProgress(state)}</p>}
     {error && <p role="alert">{error}</p>}

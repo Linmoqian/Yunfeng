@@ -1,9 +1,10 @@
 /* 科研生命周期竞态与持久化恢复：使用可控模型和真实 TaskStore，不请求远程模型。
- * Created on 2026-10-19
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer, type Socket } from "node:net";
@@ -12,7 +13,7 @@ import { createTaskContextForDataDir } from "../src/task/task-context.js";
 import { createMemoryContextForDataDir } from "../src/plugins/memory/index.js";
 import { ResearchService } from "../src/research/service.js";
 import { ResearchRuntime } from "../src/research/runtime.js";
-import { researchEvent } from "../src/research/hooks/types.js";
+import { researchEvent, type ResearchEvent } from "../src/research/hooks/types.js";
 import type { TaskState } from "../src/task/types.js";
 import type { AgentCore, Plan, ResearchCheckpoint } from "../src/research/types.js";
 import type { Reasoner } from "../src/research/reasoner.js";
@@ -21,6 +22,7 @@ const waitPlan: Plan = { decision: "wait", reason: "等待外部数据", steps: 
 const learning = { summary: "结果已核对", knowledge_update: [], next_question: "" };
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>((done) => { resolve = done; }); return { promise, resolve }; }
 const checkpoint = (): ResearchCheckpoint => ({ schemaVersion: 1, goal: "核验本地项目", phase: "WAITING", cycle: 0, maxCycles: 20, reason: "等待", permissions: { commands: [], writeRoots: [] } });
+const wakeKey = (goal: string, cause: string) => `research:lifecycle:${createHash("sha256").update(goal).digest("hex")}:started:${cause}`;
 function seed(context: ReturnType<typeof createTaskContextForDataDir>, cwd: string, patch: Partial<ResearchCheckpoint> = {}) {
   const task = context.store.create({ cwd, sessionId: `research-${Math.random()}`, title: "生命周期验收", source: "task" });
   context.store.update(task.id, (state) => { state.mode = "research"; state.autonomy = { ...checkpoint(), ...patch }; });
@@ -145,6 +147,124 @@ test("重建服务核对未知作业、授权与已保存结果，重复恢复�
     assert.equal(task.autonomy!.jobId, undefined);
     await assert.rejects(readFile(join(root, "must-not-exist.txt")), { code: "ENOENT" });
   } finally { await service.close(); await rm(root, { recursive: true, force: true }); }
+});
+
+test("重启领取未派发的生命周期意图，已进入轮次的旧信号、旧目标和未知作业不再派发", { timeout: 10000 }, async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "yf-wake-intent-")));
+  const dataDir = join(root, "data"), first = createTaskContextForDataDir(dataDir);
+  const waiting = seed(first, root, { phase: "OBSERVING" });
+  const done = seed(first, root);
+  const unknown = seed(first, root, { jobId: "unknown" });
+  const firstWake = researchEvent({ kind: "lifecycle", action: "started" });
+  const recordedWake = researchEvent({ kind: "lifecycle", action: "started" });
+  const entries: [TaskState, string, ResearchEvent][] = [
+    [waiting, wakeKey(waiting.autonomy!.goal, "waiting"), firstWake],
+    [waiting, wakeKey("旧目标", "stale"), researchEvent({ kind: "lifecycle", action: "started" })],
+    [done, wakeKey(done.autonomy!.goal, "done"), recordedWake],
+    [unknown, wakeKey(unknown.autonomy!.goal, "unknown"), researchEvent({ kind: "lifecycle", action: "started" })],
+  ];
+  for (const [task, key, event] of entries) assert.equal(first.store.registerWakeIntent(task.id, key, event), true);
+  assert.ok(first.store.claimWakeIntent(waiting.id, entries[0]![1]));
+  assert.ok(first.store.claimWakeIntent(done.id, entries[2]![1]));
+  first.store.update(done.id, (state) => {
+    state.autonomy!.trigger = { receivedAt: recordedWake.occurredAt, signals: [{ hook: "lifecycle", reason: "已接收", event: recordedWake }] };
+  });
+  const context = createTaskContextForDataDir(dataDir);
+  const dispatched: ResearchEvent[] = [];
+  const reason: Reasoner = async (phase, input) => {
+    assert.equal(phase, "decide");
+    const { state } = input as { state: { events: { event: ResearchEvent }[] } };
+    dispatched.push(...state.events.map((signal) => signal.event));
+    return { decision: "wait", reason: "等待事实", candidates: [], observe_paths: [] };
+  };
+  const service = new ResearchService(context, createMemoryContextForDataDir(dataDir).service, () => reason);
+  try {
+    service.recover();
+    service.recover();
+    const current = context.store.get(waiting.id)!;
+    await until(context, current, () => current.autonomy!.phase === "WAITING");
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.deepEqual(dispatched, [firstWake]);
+    assert.equal(context.store.get(unknown.id)!.autonomy!.result!.status, "interrupted");
+    assert.equal(context.store.get(unknown.id)!.autonomy!.phase, "PAUSED");
+    assert.equal(context.store.recoverWakeIntents(), 0);
+    assert.deepEqual(context.store.listWakeIntents(), []);
+    for (const [task, key, event] of entries) assert.equal(context.store.registerWakeIntent(task.id, key, event), false);
+  } finally {
+    await service.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("等待人工确认的交办只保存目标，明确继续后才开始科研", { timeout: 10000 }, async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "yf-manual-start-")));
+  const dataDir = join(root, "data"), context = createTaskContextForDataDir(dataDir);
+  let decisions = 0;
+  const reason: Reasoner = async () => { decisions += 1; return { decision: "wait", reason: "等待事实", candidates: [], observe_paths: [] }; };
+  const service = new ResearchService(context, createMemoryContextForDataDir(dataDir).service, () => reason);
+  try {
+    const task = await service.create(root, "载入已交办的目标", undefined, { permissions: { commands: [], writeRoots: [] } }, false);
+    assert.equal(task.status, "waiting_input");
+    assert.equal(task.autonomy!.phase, "PAUSED");
+    assert.equal(task.autonomy!.reason, "等待工程师确认并开始");
+    assert.equal(task.currentAction, "等待工程师确认并开始");
+    assert.equal(service.conversation(task.id).context.messages[0]!.content, "载入已交办的目标");
+    assert.deepEqual(context.store.listWakeIntents(task.id), []);
+    service.recover();
+    assert.equal(decisions, 0);
+    await Promise.all([service.resume(task.id), service.resume(task.id)]);
+    await until(context, task, () => task.autonomy!.phase === "WAITING");
+    assert.equal(decisions, 1);
+  } finally {
+    await service.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("科研唤起结算失败保留认领和已派发检查点，不转入后续轮次", { timeout: 10000 }, async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "yf-wake-settle-")));
+  const dataDir = join(root, "data"), context = createTaskContextForDataDir(dataDir);
+  const task = seed(context, root, { phase: "OBSERVING" });
+  const first = researchEvent({ kind: "lifecycle", action: "started" });
+  const firstKey = wakeKey(task.autonomy!.goal, "first"), secondKey = wakeKey(task.autonomy!.goal, "second");
+  const entered = deferred<void>(), release = deferred<void>(), failure = deferred<void>();
+  let decisions = 0;
+  const reason: Reasoner = async () => {
+    decisions += 1;
+    entered.resolve();
+    await release.promise;
+    return { decision: "wait", reason: "等待事实", candidates: [], observe_paths: [] };
+  };
+  const service = new ResearchService(context, createMemoryContextForDataDir(dataDir).service, () => reason);
+  const settleWake = context.store.settleWakeIntent.bind(context.store);
+  try {
+    await writeFile(join(root, "README.md"), "旧事实");
+    assert.equal(context.store.registerWakeIntent(task.id, firstKey, first), true);
+    context.store.settleWakeIntent = (id, key, token, outcome) => {
+      if (key === firstKey) {
+        failure.resolve();
+        throw new Error("SQLITE_BUSY");
+      }
+      return settleWake(id, key, token, outcome);
+    };
+    service.recover();
+    await entered.promise;
+    assert.equal(context.store.registerWakeIntent(task.id, secondKey, researchEvent({ kind: "lifecycle", action: "started" })), true);
+    await writeFile(join(root, "README.md"), "新事实");
+    assert.equal(service.notify(task.id, ["README.md"]), true);
+    release.resolve();
+    await failure.promise;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(decisions, 1);
+    assert.equal(task.autonomy!.trigger!.signals[0]!.event.id, first.id);
+    assert.equal(context.store.claimWakeIntent(task.id, firstKey), undefined);
+    assert.deepEqual(context.store.listWakeIntents(task.id).map((intent) => intent.key), [secondKey]);
+  } finally {
+    release.resolve();
+    context.store.settleWakeIntent = settleWake;
+    await service.close();
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test("停止发生于授权回读期间时不预留作业；迟到、重复与非终态结果不能覆盖当前作业", { timeout: 10000 }, async () => {

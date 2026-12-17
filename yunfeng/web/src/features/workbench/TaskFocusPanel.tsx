@@ -108,7 +108,7 @@ export function TaskFocusPanel({ draft = false, draftMode, onNewResearch, task, 
     return imported;
   }
 
-  async function handleSubmit(text: string, mode: "steer" | "followUp", options?: ResearchOptions) {
+  async function handleSubmit(text: string, mode: "followUp" = "followUp", options?: ResearchOptions) {
     const next = text.trim();
     if (!next || sending || frozen) return;
 
@@ -146,7 +146,7 @@ export function TaskFocusPanel({ draft = false, draftMode, onNewResearch, task, 
     if (!activeTask || sending || frozen) return;
     setMessageStatus(itemId, "sending");
     try {
-      const commandType = activeTask.mode === "research" ? "prompt" : running ? "steer" : "prompt";
+      const commandType = activeTask.mode === "research" ? "prompt" : running ? "followUp" : "prompt";
       await sendTaskCommand(activeTask, { type: commandType, message: text });
       setMessageStatus(itemId, "sent");
     } catch (error) {

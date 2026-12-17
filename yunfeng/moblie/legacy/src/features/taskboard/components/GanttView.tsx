@@ -1,3 +1,7 @@
+/* 任务时间轴与状态分组。
+ * Created on 2026-11-30
+ * @author: https://github.com/Linmoqian
+ */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Gantt, type GanttStatic, type Task as GanttTask } from "dhtmlx-gantt";
 import "dhtmlx-gantt/codebase/dhtmlxgantt.css";
@@ -41,10 +45,10 @@ interface GanttViewProps {
 let pendingDetailViewport: { projectId: string; x: number; y: number } | null = null;
 
 const GANTT_GROUPS: GanttGroupDefinition[] = [
-  { id: "in-progress", label: "处理中", statuses: ["in_progress"], defaultOpen: true },
-  { id: "in-review", label: "等你确认", statuses: ["in_review"], defaultOpen: true },
-  { id: "blocked", label: "遇到阻碍", statuses: ["blocked"], defaultOpen: true },
-  { id: "todo", label: "待处理", statuses: ["backlog", "todo"], defaultOpen: true },
+  { id: "in-progress", label: "进行中", statuses: ["in_progress"], defaultOpen: true },
+  { id: "in-review", label: "等我处理", statuses: ["in_review"], defaultOpen: true },
+  { id: "blocked", label: "受阻", statuses: ["blocked"], defaultOpen: true },
+  { id: "todo", label: "待办", statuses: ["backlog", "todo"], defaultOpen: true },
   { id: "done", label: "已完成", statuses: ["done"], defaultOpen: false },
   { id: "canceled", label: "已取消", statuses: ["canceled"], defaultOpen: false },
 ];

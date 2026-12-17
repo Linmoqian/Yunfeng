@@ -6,6 +6,7 @@ import { createAgentSessionFromServices, getAgentDir, SessionManager, type Setti
 import { researchResources, type ResearchResources } from "./resources.js";
 import { InvalidModelOutput, ModelFailure, type Trace, type UsageReporter } from "./inference.js";
 import { DecisionBlocked } from "./decision/engine.js";
+import { boundedResearchPrompt, researchInputBudget, assertResearchRetryFits } from "./context-budget.js";
 import { missionReview, promptContext } from "./prompt-context.js";
 import { researchPolicy } from "./policy.js";
 import { validateLiteratureLearning } from "./literature/evidence.js";
@@ -128,7 +129,14 @@ async function modelOutput(session: Session, phase: Phase, context: unknown, pro
   const output = message.content.map(p => p.type === "text" ? p.text : "").join("");
   if (output.length > 100000) throw new Error("模型结果过长");
   check?.(output, message.content.some(part => part.type === "toolCall"));
-  return validateOutput(phase, context, output);
+  try { return validateOutput(phase, context, output); }
+  catch (error) {
+    // 纠错在空会话中进行。超出模型整个窗口的无效响应视为异常，禁止自动重发。
+    if (error instanceof InvalidModelOutput && Buffer.byteLength(output) > session.model!.contextWindow) {
+      throw new DecisionBlocked("科研纠错请求超过模型输入窗口，本轮暂停，请缩小目标范围或更换模型");
+    }
+    throw error;
+  }
 }
 
 const maxStageBytes = 16 * 1024;
@@ -139,6 +147,13 @@ function stagePrompt(session: Session, model: { contextWindow: number; maxTokens
   const reserved = Math.min(model.maxTokens, Math.ceil(model.contextWindow / 3));
   const capacity = model.contextWindow - reserved;
   const available = Math.min(capacity, maxStageBytes) - 256 - Buffer.byteLength(session.systemPrompt);
+  // 旧调用以文本传入事实，不能通过结构化文件摘要丢弃这些证据。
+  const facts = (context as { state?: { facts?: unknown } } | null)?.state?.facts;
+  if (Array.isArray(facts) && facts.some(value => typeof value === "string")) {
+    const budget = researchInputBudget(model, session.systemPrompt);
+    const limit = Math.min(available, budget.limit);
+    return boundedResearchPrompt(phase, context, { limit, compactAt: limit * 0.75, compactTo: limit * 0.6 });
+  }
   const retry = correction ? { validation_error: correction, instruction: "按本阶段契约纠正结构并返回完整 JSON，不执行动作。" } : {};
   for (const limit of [600, 120]) {
     const prompt = JSON.stringify({ phase, context: promptContext(phase, context, limit), ...retry });
@@ -171,6 +186,7 @@ async function requestStage(open: () => Promise<Session>, source: Omit<Parameter
       return await (trace ? trace(input, request) : request());
     } catch (error) {
       if (singleAttempt || !(error instanceof InvalidModelOutput) || attempt > 0) throw error;
+      if (session.model) assertResearchRetryFits(error.message, [], researchInputBudget(session.model, session.systemPrompt));
       correction = error.message;
     } finally { signal.removeEventListener("abort", abort); session.dispose(); }
   }
