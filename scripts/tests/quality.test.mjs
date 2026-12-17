@@ -1,40 +1,95 @@
 // 在独立 Git 仓库中从命令行验证质量门禁和存量基线。
-// Created on 2026-12-16
+// Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { project } from './quality-project.mjs';
 
-const gate = fileURLToPath(new URL('../check-quality.mjs', import.meta.url));
-
-function project(t) {
-  const cwd = mkdtempSync(join(tmpdir(), 'yunfeng-quality-'));
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  const git = (...args) => execFileSync('git', args, { cwd });
-  git('init', '-q');
-  git('config', 'core.autocrlf', 'false');
-  return {
-    write(file, text) {
-      mkdirSync(dirname(join(cwd, file)), { recursive: true });
-      writeFileSync(join(cwd, file), text);
-    },
-    move(from, to) { git('mv', from, to); },
-    stage(file) { git('add', '--', file); },
-    commit() {
-      git('add', '--', '.');
-      git('-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'fixture', '--allow-empty');
-      return git('rev-parse', 'HEAD').toString().trim();
-    },
-    check(...args) {
-      const result = spawnSync(process.execPath, [gate, ...args], { cwd, encoding: 'utf8' });
-      return { status: result.status, output: result.stdout + result.stderr };
-    },
-  };
+function branches(n, name = 'route') {
+  return 'function ' + name + '(n) {\n' + '  if (n) work();\n'.repeat(n) + '}\n';
 }
+
+test('短函数按圈复杂度独立限制在 15 以内', t => {
+  const repo = project(t);
+  repo.commit();
+  repo.write('server/src/route.ts', branches(15));
+  const failed = repo.check();
+  assert.equal(failed.status, 1, failed.output);
+  assert.match(failed.output, /route\.ts:1.*route.*圈复杂度.*新增.*16.*15/);
+  repo.write('server/src/route.ts', branches(14));
+  assert.equal(repo.check().status, 0);
+});
+
+test('嵌套预算只计控制流，连续 else if 同级，内部回调独立', t => {
+  const repo = project(t);
+  repo.commit();
+  const view = n => 'const render = () => { /* if (x) {} */\n'
+    + 'if (a) stop(); else if (b) { while (c) { for (;;) { switch(x) { default: '
+    + (n === 5 ? 'return check ? yes : no;' : 'return <A><B><C><D><E>{() => ok ? 1 : 2}</E></D></C></B></A>;')
+    + '} } } } };';
+  repo.write('view.tsx', view(5));
+  const bad = repo.check();
+  assert.match(bad.output, /view\.tsx:1.*render.*嵌套.*新增.*5.*4/);
+  repo.write('view.tsx', view(4));
+  assert.equal(repo.check().status, 0);
+});
+
+test('按非默认分支、循环、捕获、条件和短路逻辑赋值累计复杂度', t => {
+  const repo = project(t);
+  repo.commit();
+  const body = [
+    'a && b; c || d; e ?? f; a &&= b; c ||= d; e ??= f;',
+    'ok ? x : y; switch(key) { case 1: break; default: break; }',
+    'try { work(); } catch { stop(); }',
+    'for (;;) break; while (a) break; do {} while (b); for (a in xs) {} for (b of xs) {}',
+  ].join('\n');
+  repo.write('choice.cjs', 'function pick() { ' + body + ' if (done) return; }');
+  assert.match(repo.check().output, /pick.*圈复杂度.*16.*15/);
+  repo.write('choice.cjs', 'function pick() { ' + body + ' /* if (done) */ }');
+  assert.equal(repo.check().status, 0);
+});
+
+test('不同类的同名方法和同一调用的两个匿名回调不能交换复杂度基线', t => {
+  const repo = project(t);
+  const body = n => 'if (v) work();'.repeat(n);
+  const source = (a, b) => [
+    'class A { run() { ' + body(a) + ' } }',
+    'class B { run() { ' + body(b) + ' } }',
+    'pair(() => { ' + body(a) + ' }, () => { ' + body(b) + ' });',
+  ].join('\n');
+  repo.write('legacy.js', source(15, 20));
+  repo.commit();
+  repo.write('legacy.js', source(16, 17));
+  const bad = repo.check();
+  assert.match(bad.output, /legacy\.js:1.*A\.run.*16.*17.*15/);
+  assert.match(bad.output, /legacy\.js:3.*pair.*16.*17.*15/);
+  assert.doesNotMatch(bad.output, /B\.run/);
+  repo.write('legacy.js', '// moved\n' + source(15, 16));
+  assert.equal(repo.check().status, 0);
+});
+
+test('复杂度读取正确的 Git 视图，重命名保留原上限，未跟踪扩展名均受检', t => {
+  const repo = project(t);
+  const baseFile = 'lib/old.mts';
+  const nextFile = 'lib/new.mts';
+  repo.write(baseFile, branches(16));
+  const base = repo.commit();
+  repo.move(baseFile, nextFile);
+  repo.write(nextFile, branches(17));
+  repo.stage(nextFile);
+  repo.write(nextFile, branches(14));
+  const extensions = ['js', 'jsx', 'ts', 'tsx', 'mjs', 'cjs', 'cts', 'mts'];
+  for (const suffix of extensions) repo.write('extra.' + suffix, branches(15));
+  const index = repo.check('--staged');
+  assert.match(index.output, /new\.mts:1.*route.*17.*18.*15/);
+  assert.doesNotMatch(index.output, /extra/);
+  const work = repo.check();
+  for (const suffix of extensions) assert.ok(work.output.includes('extra.' + suffix + ':1'), work.output);
+  assert.doesNotMatch(work.output, /new\.mts/);
+  repo.commit();
+  assert.match(repo.check(base).output, /extra\.cts:1.*16.*15/);
+  assert.equal(repo.check().status, 0);
+});
 
 test('阻止新增超长文件和旧文件膨胀，允许逐步拆分', t => {
   const repo = project(t);

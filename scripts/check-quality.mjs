@@ -1,8 +1,9 @@
 // 比较 Git 基线与工作树，报告新引入的代码质量问题。
-// Created on 2026-12-16
+// Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync } from 'node:fs';
+import { complexityFailures } from './complexity.mjs';
 import { inspectSource } from './source-rules.mjs';
 
 function git(...args) {
@@ -43,6 +44,7 @@ for (const [file, original] of files) {
   if (!staged && !lstatSync(file).isFile()) continue;
   const before = previous.has(original) && source(original) ? git('show', base + ':' + original) : '';
   const after = staged ? git('show', ':' + file) : readFileSync(file, 'utf8');
+  failures.push(...complexityFailures(file, before, after));
   const limit = Math.max(400, lines(before));
   if (lines(after) > limit) failures.push(`${file} 共有 ${lines(after)} 行，当前上限 ${limit} 行。请按职责拆分模块。`);
   const budget = new Map();
