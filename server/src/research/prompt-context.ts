@@ -102,10 +102,19 @@ function nodeSummary(node: unknown) {
   };
 }
 
-function missionSummary(mission: unknown, goal: unknown) {
+function acceptanceSummary(scope: Item) {
+  if (!isItem(scope.acceptance)) return;
+  const { metrics, input, report, output, reduction } = scope.acceptance;
+  const result = isItem(scope.assessment) ? scope.assessment : {};
+  const remaining = items(result.checks).filter(row => row.gap !== 0)
+    .map(({ key, actual, gap }) => ({ key, actual, gap }));
+  return { metrics, input, report, output, reduction, status: result.status, remaining };
+}
+
+function missionSummary(mission: unknown, goal: unknown, acceptance?: unknown) {
   if (!isItem(mission)) return;
   const objective = mission.objective === goal ? undefined : mission.objective;
-  return { id: mission.id, objective, condition: mission.condition };
+  return { id: mission.id, objective, condition: acceptance ? undefined : mission.condition };
 }
 
 function recentLearning(previous: unknown, terms: string[]) {
@@ -125,7 +134,7 @@ function treeSummary(tree: unknown, goal: unknown) {
   const active = nodes.filter(n => Array.isArray(horizon) && horizon.includes(n.id));
   const recent = nodes.filter(n => n.status !== "pending").slice(-4);
   return {
-    mission: missionSummary(mission, goal), budget, horizon,
+    mission: missionSummary(mission, goal, tree.acceptance), acceptance: acceptanceSummary(tree), budget, horizon,
     nodes: [...new Set([...active, ...recent])].map(nodeSummary), total: nodes.length,
   };
 }
@@ -137,13 +146,16 @@ export function promptContext(phase: Phase, context: unknown, fileLimit: number)
   if (phase !== "plan" && phase !== "decide") return context;
   const objective = String(context.goal ?? "");
   const terms = relevantTerms(objective);
-  const facts = context.state.facts.filter(isItem).map(fact => factForModel(fact, objective, terms, fileLimit)).filter(Boolean);
   const { goal, permissions, source, node, mission, tree } = context;
+  const acceptance = acceptanceSummary(isItem(tree) ? tree : context);
+  const facts = context.state.facts.filter(isItem)
+    .filter(fact => !acceptance || fact.key !== "file:" + acceptance.report)
+    .map(fact => factForModel(fact, objective, terms, fileLimit)).filter(Boolean);
   const previous = recentLearning(context.previous, terms);
   const memory = memorySummary(context.state.memory, terms);
   const { constraints } = context.state;
   const events = items(context.state.events).slice(-3).map(item => eventSummary(item, terms));
   const state = { facts, events, memory, constraints };
-  if (phase === "plan") return { goal, source, node: nodeSummary(node), mission: missionSummary(mission, goal), permissions, previous, state };
+  if (phase === "plan") return { goal, source, node: nodeSummary(node), mission: missionSummary(mission, goal, acceptance), acceptance, permissions, previous, state };
   return { goal, tree: treeSummary(tree, goal), previous, state };
 }

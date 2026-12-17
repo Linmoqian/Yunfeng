@@ -23,6 +23,8 @@ import { ResearchRuntime } from "./runtime.js";
 import { LifecycleLane, unresolvedJob } from "./lifecycle.js";
 import { projectPath } from "./project.js";
 import { record, step, text } from "./validation.js";
+import { CommandRejectedError } from "../task/task-runtime.js";
+import { acceptanceFor } from "./acceptance.js";
 import { createDecision } from "./decision/engine.js";
 import { HookLayer } from "./hooks/layer.js";
 import { FileHooks } from "./hooks/files.js";
@@ -120,6 +122,7 @@ export class ResearchService {
     if (!Number.isInteger(maxCycles) || Number(maxCycles) < 1 || Number(maxCycles) > 1000) throw new Error("轮次预算必须在 1 到 1000 之间");
     const decisionBudget = options.decisionBudget ?? 10;
     const budget = parseBudget(options.budget);
+    const acceptance = await acceptanceFor(root, options.acceptance);
     if (typeof decisionBudget !== "number" || !Number.isFinite(decisionBudget) || decisionBudget <= 0 || decisionBudget > 1000) throw new Error("决策成本预算必须在 0 到 1000 之间");
     const decisionModel = options.decisionModel === undefined ? undefined : record(options.decisionModel);
     const strategyModel = decisionModel ? { provider: text(decisionModel.provider, 200), modelId: text(decisionModel.modelId, 200) } : undefined;
@@ -139,7 +142,7 @@ export class ResearchService {
     this.context.store.update(task.id, (s) => {
       if (typeof options.cwd === "string" && options.cwd.trim()) s.projectKey = root;
       s.mode = "research"; s.model = model; s.activeToolNames = ["observe", "plan", "execute", "reflect"];
-      s.autonomy = { schemaVersion: 1, goal, budget, phase: "OBSERVING", cycle: 0, maxCycles: Number(maxCycles), reason: "开始观察项目", ...(skills.length ? { skills, skillPins } : {}), permissions: { commands: parsedCommands, writeRoots }, decision: createDecision(goal, decisionBudget), ...(strategyModel ? { decisionModel: strategyModel } : {}) };
+      s.autonomy = { schemaVersion: 1, goal, budget, phase: "OBSERVING", cycle: 0, maxCycles: Number(maxCycles), reason: "开始观察项目", ...(skills.length ? { skills, skillPins } : {}), permissions: { commands: parsedCommands, writeRoots }, decision: { ...createDecision(goal, decisionBudget), acceptance }, ...(strategyModel ? { decisionModel: strategyModel } : {}) };
     });
     await this.message(task.id, goal, "user");
     this.start(task.id);
@@ -257,6 +260,9 @@ export class ResearchService {
   private async applyCommand(id: string, command: TaskCommand): Promise<unknown> {
     if (this.closed) throw new Error("科研服务已停止");
     const task = this.context.store.get(id)!;
+    if (task.autonomy?.phase === "COMPLETED" && !["getQueue", "archive", "complete"].includes(command.type)) {
+      throw new CommandRejectedError("goal_frozen", "已验收的目标保持冻结，请另建关联目标");
+    }
     if (reviewJob(task, command, change => { this.context.store.update(id, change); this.publishState(task); })) return { ok: true };
     return this.runCommand(id, command, task);
   }
@@ -287,6 +293,7 @@ export class ResearchService {
   }
   private async pauseTask(id: string, reason: string, instruction?: string): Promise<void> {
     const item = this.instances.get(id), task = this.context.store.get(id)!;
+    if (task.autonomy?.phase === "COMPLETED") return;
     this.context.store.update(id, s => pauseResearch(s, reason, instruction));
     this.context.runtime.invalidateInterventionsForTask(id);
     this.context.store.update(id, (s) => { delete s.autonomy!.approvalId; });
@@ -324,7 +331,9 @@ export class ResearchService {
   }
   private async resumeTask(id: string, retry = false): Promise<void> {
     if (this.closed) throw new Error("科研服务已停止");
-    guardJobResume(this.context.store.get(id)!.autonomy!);
+    const current = this.context.store.get(id)!;
+    if (current.autonomy?.phase === "COMPLETED") return this.publishState(current);
+    guardJobResume(current.autonomy!);
     const instance = this.instances.get(id);
     if (instance && !instance.controller.signal.aborted) return;
     await this.pauseTask(id, "准备继续");

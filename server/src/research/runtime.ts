@@ -2,6 +2,7 @@
  * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
+import { proofCurrent } from "./acceptance.js";
 import { ModelFailure } from "./inference.js";
 import { requiresJobApproval } from "./job-review.js";
 import { verifyFileRetry } from "./file-retry.js";
@@ -86,6 +87,37 @@ export class ResearchRuntime {
     }).finally(() => { this.pumping = null; this.active = false; if (!this.stopped) this.ports.settled(); });
     return true;
   }
+  private async reflectResult(state: ResearchCheckpoint, result: Result) {
+    await this.phase("REFLECTING", "核对结果并记录经验");
+    const learning = await this.core.reflect(result);
+    if (this.stopped) return true;
+    const complete = state.plan?.decision === "complete" && (state.plan.mission_complete || !state.decision) && result.evaluation?.passed;
+    const changed = complete && !await proofCurrent(this.ports.read().cwd, state.decision);
+    if (this.stopped) return true;
+    await this.ports.save(s => {
+      rememberResult(s, learning);
+      if (changed && s.decision?.assessment) s.decision.assessment.status = "expired";
+    });
+    if (changed) {
+      await this.phase("PAUSED", "验收报告或输入已经变化，请复核原证据");
+      return true;
+    }
+    if (complete) {
+      await this.ports.message("研究完成：目标验收条件已通过。");
+      await this.phase("COMPLETED", "目标验收条件已通过");
+      return true;
+    }
+    await this.reportResult(state, result, learning);
+    return this.ports.read().autonomy!.phase === "PAUSED";
+  }
+  private async reportResult(state: ResearchCheckpoint, result: Result, learning: Learning) {
+    const executed = state.plan?.steps.length;
+    const search = state.plan?.steps.some(s => s.action === "read_horizon" && s.query !== undefined);
+    const published = state.component?.state.jobId === result.job_id && state.component.state.conclusion;
+    if (result.status !== "succeeded" || (executed && (search || !published))) {
+      await this.ports.message(`${result.status === "succeeded" ? "实验结论" : "需要处理"}：${learning.summary}`);
+    }
+  }
   private async turn(signals: HookSignal[]): Promise<void> {
     let state = this.ports.read().autonomy!;
     if (["PAUSED", "COMPLETED", "FAILED"].includes(state.phase)) return;
@@ -95,20 +127,7 @@ export class ResearchRuntime {
     await this.ports.save((s) => { s.trigger = { signals, receivedAt: new Date().toISOString() }; });
     const completedResult = state.result && state.result.status !== "running";
     if (state.result && state.result.status !== "running") {
-      const result = state.result;
-      const executed = Boolean(state.plan?.steps.length);
-      await this.phase("REFLECTING", "核对结果并记录经验");
-      const learning = await this.core.reflect(state.result);
-      if (this.stopped) return;
-      const complete = state.plan?.decision === "complete" && (state.plan.mission_complete || !state.decision) && state.result.evaluation?.passed;
-      await this.ports.save(s => rememberResult(s, learning));
-      // 反思与下一问题保存在检查点和记忆中；对话只播报实际实验结果和最终验收。
-      if (complete) await this.ports.message("研究完成：目标验收条件已通过。");
-      else if (result.status !== "succeeded" || (executed && (state.plan?.steps.some((s) => s.action === "read_horizon" && s.query !== undefined) || !(state.component?.state.jobId === result.job_id && state.component.state.conclusion)))) {
-        await this.ports.message(`${result.status === "succeeded" ? "实验结论" : "需要处理"}：${learning.summary}`);
-      }
-      if (complete) return this.phase("COMPLETED", "目标验收条件已通过");
-      if (this.ports.read().autonomy!.phase === "PAUSED") return;
+      if (await this.reflectResult(state, state.result)) return;
     } else if (state.jobId || state.approvalId) return;
     state = this.ports.read().autonomy!;
     if (state.authorizedPlan && state.plan) { await this.execute(state.plan); return; }

@@ -1,5 +1,5 @@
 /* 目标树与决策提案契约；估计收益和成本不属于实测事实。
- * Created on 2026-10-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import type { Condition, Result } from "../types.js";
@@ -23,6 +23,8 @@ export interface TaskNode {
   report?: import("../components.js").ResearchSnapshot;
 }
 export interface DecisionState {
+  acceptance?: import("../acceptance.js").Acceptance;
+  assessment?: import("../acceptance.js").Assessment;
   mission: { id: "mission"; objective: string; condition?: Condition; presentation?: import("./presentation.js").NodePresentation; relevance?: import("../relevance/types.js").NodeRelevance };
   nodes: TaskNode[];
   horizon: string[];

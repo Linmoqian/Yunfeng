@@ -1,6 +1,7 @@
 // 科研整体验收与部分发布失败后的原报告核对。
 // Created on 2026-12-17
 // @author: https://github.com/Linmoqian
+import { assess } from "./acceptance.js";
 import { createHash } from "node:crypto";
 import type { TaskState } from "../task/types.js";
 import type { Plan, ResearchCheckpoint, State } from "./types.js";
@@ -24,6 +25,11 @@ function failedPublication(state: ResearchCheckpoint, source: string) {
 
 /** 文件指标、最近作业和节点验收分别核实，失败的交付不能被空步骤验收覆盖。 */
 export async function missionResult(task: TaskState, tree: DecisionState): Promise<Plan | undefined> {
+  if (tree.acceptance) {
+    tree.mission.condition = { kind: "file_exists", path: tree.acceptance.report };
+    tree.assessment = await assess(task.cwd, tree.acceptance, tree.assessment);
+    if (tree.assessment.status !== "met") return;
+  }
   const condition = tree.mission.condition;
   if (!condition || !(await evaluate(task.cwd, condition)).passed) return;
   const state = task.autonomy!;

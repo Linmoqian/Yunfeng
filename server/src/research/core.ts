@@ -14,7 +14,7 @@ import type { AgentCore, Plan, Result, State, Step } from "./types.js";
 import type { JobExecutor } from "./executor.js";
 import { createDecision, decide } from "./decision/engine.js";
 import { parseProposal } from "./decision/proposal.js";
-import type { DecisionState } from "./decision/types.js";
+import type { DecisionProposal, DecisionState } from "./decision/types.js";
 import type { ResearchPatch } from "./components.js";
 import { withToolScope } from "./tool-arbiter.js";
 import type { FeedbackSink } from "./tool-feedback.js";
@@ -55,6 +55,19 @@ export async function planAuthorized(task: TaskState, plan: Plan): Promise<boole
   return allowed || task.autonomy!.authorizedPlan === JSON.stringify(plan);
 }
 
+function decisionHold(tree: DecisionState, proposal: DecisionProposal): Plan | undefined {
+  const condition = tree.mission.condition;
+  if (proposal.decision === "wait") {
+    const watch = condition ? [condition.path, ...proposal.observe_paths] : proposal.observe_paths;
+    return { decision: "wait", reason: proposal.reason, steps: [], observe_paths: [...new Set(watch)].slice(0, 8) };
+  }
+  if (proposal.decision === "select" && tree.selectedId && condition) return;
+  let reason = tree.reason;
+  if (!condition) reason = `需要科学家明确长期目标的实测验收条件：${proposal.reason}`;
+  else if (proposal.decision === "complete") reason = "决策模型声明完成，但长期目标实测验收未通过";
+  return { decision: "pause", reason, steps: [] };
+}
+
 export class ProjectCore implements AgentCore {
   decision?: DecisionState;
   constructor(private readonly task: () => TaskState, private readonly reason: Reasoner, private readonly memory: MemoryService,
@@ -91,16 +104,24 @@ export class ProjectCore implements AgentCore {
     const prior = await missionResult(task, tree);
     if (prior) return prior;
     const proposal = parseProposal(await this.strategy("decide", { goal: checkpoint.goal, state: this.forModel(state), tree, previous: checkpoint.learning }, AbortSignal.any([this.signal, AbortSignal.timeout(120_000)])));
+    if (tree.acceptance) delete proposal.mission_condition;
     if (proposal.mission_condition) await projectPath(task.cwd, proposal.mission_condition.path);
     for (const path of proposal.observe_paths) await projectPath(task.cwd, path);
     tree = decide(tree, proposal); this.decision = tree;
-    const review = await missionResult(task, tree);
+    const review = tree.acceptance ? undefined : await missionResult(task, tree);
     if (review) return review;
-    if (proposal.decision === "wait") return { decision: "wait", reason: proposal.reason, steps: [], observe_paths: [...(tree.mission.condition ? [tree.mission.condition.path] : []), ...proposal.observe_paths].slice(0, 8) };
-    if (proposal.decision !== "select" || !tree.selectedId || !tree.mission.condition) return { decision: "pause", reason: !tree.mission.condition ? `需要科学家明确长期目标的实测验收条件：${proposal.reason}` : proposal.decision === "complete" ? "决策模型声明完成，但长期目标实测验收未通过" : tree.reason, steps: [] };
-    if (this.relate) { tree = await this.relate(tree, tree.selectedId, this.signal); this.decision = tree; }
+    const hold = decisionHold(tree, proposal);
+    if (hold) return hold;
+    return this.planSelected(tree, state);
+  }
+  private async planSelected(tree: DecisionState, state: State): Promise<Plan> {
+    const checkpoint = this.task().autonomy!;
+    if (this.relate) { tree = await this.relate(tree, tree.selectedId!, this.signal); this.decision = tree; }
     const node = tree.nodes.find((n) => n.id === tree.selectedId)!;
-    const plan = parsePlan(await this.reason("plan", { goal: node.objective, mission: tree.mission, node, state: this.forModel(state), previous: checkpoint.learning, permissions: checkpoint.permissions }, AbortSignal.any([this.signal, AbortSignal.timeout(120_000)])));
+    const plan = parsePlan(await this.reason("plan", {
+      goal: node.objective, mission: tree.mission, acceptance: tree.acceptance, assessment: tree.assessment,
+      node, state: this.forModel(state), previous: checkpoint.learning, permissions: checkpoint.permissions,
+    }, AbortSignal.any([this.signal, AbortSignal.timeout(120_000)])));
     return { ...plan, node_id: node.id };
   }
   async execute(plan: Plan): Promise<Result> {
