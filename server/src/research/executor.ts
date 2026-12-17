@@ -5,7 +5,7 @@
 import { JOB_TIMEOUT_MS } from "../runtime/budget-meter.js";
 import { traceExecution, type FeedbackSink } from "./tool-feedback.js";
 import { runCommand } from "./terminal.js";
-import { withToolScope, toolArbiter } from "./tool-arbiter.js";
+import { withToolScope, toolArbiter, type CoreTool } from "./tool-arbiter.js";
 import { readText } from "./text-tools.js";
 import { evaluate } from "./project.js";
 import { patchJobFile, writeJobFiles } from "./execution-files.js";
@@ -16,9 +16,10 @@ import type { ResearchPatch } from "./components.js";
 export class JobExecutor {
   private readonly jobs = new Map<string, { controller: AbortController; done: Promise<void> }>();
   private closed = false;
-  start(id: string, cwd: string, plan: Plan, completed: (result: Result) => Promise<void>, updateComponent?: (patch: ResearchPatch, signal: AbortSignal) => Promise<void>, focusComponent?: (target: string) => Promise<string>, authorize?: () => Promise<void>, horizon?: (domain: import("./horizon.js").HorizonDomain) => Promise<unknown>, feedback?: FeedbackSink,
-    hardware?: (id:string,digest:string,signal:AbortSignal)=>Promise<string>): Result {
+  start(id: string, cwd: string, plan: Plan, completed: (result: Result) => Promise<void>, updateComponent?: (patch: ResearchPatch, signal: AbortSignal) => Promise<void>, focusComponent?: (target: string) => Promise<string>, authorize?: (tool: CoreTool) => Promise<void>, horizon?: (domain: import("./horizon.js").HorizonDomain) => Promise<unknown>, feedback?: FeedbackSink,
+    hardware?: (id:string,digest:string,signal:AbortSignal)=>Promise<string>, branch = false): Result {
     if (this.closed || this.jobs.size >= 4 || this.jobs.has(id)) throw new Error("实验作业容量已满或作业重复");
+    const exclusive = branch || !!plan.fileRetry;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), JOB_TIMEOUT_MS);
     timeout.unref();
@@ -62,7 +63,7 @@ export class JobExecutor {
                 while (files.length < 8 && plan.steps[index + 1]?.action === "write_file") files.push(plan.steps[++index] as typeof step);
                 evaluation = await writeJobFiles(cwd, files, controller.signal,
                   index === plan.steps.length - 1 ? plan.success_condition : undefined,
-                  { jobId: id, first, save: feedback?.save, repair: !!plan.fileRetry });
+                  { jobId: id, first, save: feedback?.save, repair: exclusive });
                 output += files.map((file) => `已写入 ${file.path}\n`).join("");
               }
             });

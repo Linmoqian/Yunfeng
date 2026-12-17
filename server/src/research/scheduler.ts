@@ -14,6 +14,14 @@ function priority({ event }: HookSignal): Priority {
   return event.kind === "job_completed" ? 3 : 5;
 }
 
+function taskPriority(task: TaskState, signals: HookSignal[]): Priority {
+  const rank = signals.map(priority).sort()[0]!;
+  if (rank === 1) return rank;
+  const origin = task.autonomy?.origin?.kind;
+  if (origin === "maintenance") return 4;
+  return origin === "explore" ? 5 : rank;
+}
+
 export class ResearchScheduler {
   private readonly slots = new Scheduler();
   private readonly analyses = new Map<string, AbortController>();
@@ -36,7 +44,7 @@ export class ResearchScheduler {
   schedule(task: TaskState, controller: AbortSignal, action: (value: string) => void) {
     const signal = AbortSignal.any([this.shutdown.signal, controller]);
     return async (signals: HookSignal[], work: () => Promise<void>) => {
-      const rank = signals.map(priority).sort()[0]!;
+      const rank = taskPriority(task, signals);
       const previous = task.currentAction;
       let queued = false;
       await this.slots.run(task.id, rank, signal, async () => {

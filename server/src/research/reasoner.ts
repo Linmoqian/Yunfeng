@@ -67,8 +67,20 @@ function policyFor(phase: Phase, context: unknown) {
   if (phase === "relate") return relationContract;
   if (phase === "summarize") return summaryContract;
   if (phase === "plan") return planContract;
+  return reflectionPolicy(context);
+}
+
+function discovering(context: unknown): boolean {
+  return !!context && typeof context === "object" && "discovery" in context && !!context.discovery;
+}
+
+function reflectionPolicy(context: unknown) {
   const literature = context && typeof context === "object" && "literature" in context;
-  return literature ? reflectContract + "\n" + literatureContract : reflectContract;
+  let policy = literature ? reflectContract + "\n" + literatureContract : reflectContract;
+  if (discovering(context)) {
+    policy += "\n只据通过实测的本次结果，可提一项新目标 next_goal:{objective,value,cost,condition}。给出独立验证，condition 用 file_exists 或 metric，路径限 discovery.writeRoot 内。无益则省略。";
+  }
+  return policy;
 }
 
 function validateOutput(phase: Phase, context: unknown, output: string) {
@@ -82,7 +94,7 @@ function validateOutput(phase: Phase, context: unknown, output: string) {
     if (phase === "relate") return { matches: parseClassification(value) };
     if (phase === "decide") return parseProposal(value);
     if (phase === "plan") return parsePlan(value);
-    return validateLiteratureLearning(context, parseLearning(value));
+    return validateLiteratureLearning(context, parseLearning(value, discovering(context)));
   } catch (error) {
     throw new InvalidModelOutput(error instanceof SyntaxError ? "需要一个有效 JSON 对象" : (error as Error).message);
   }

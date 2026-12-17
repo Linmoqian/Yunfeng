@@ -34,6 +34,8 @@
 ## 接口契约（api/）
 
 - [Agent Runtime 任务身份、检查点与恢复事件](api/2026-12-17-agent-runtime.md)、[旧任务兼容性预览](api/2026-12-17-runtime-migration.md)
+- [达标后的探索和维护](api/2026-12-17-runtime-continuation.md)
+- [科研分支批次与交付核验](api/2026-12-17-runtime-branches.md)
 - [本机用户服务](api/2026-12-17-runtime-service.md)
 - [本机任务控制、紧停与人工接管](api/2026-12-17-runtime-control.md)
 - [科研授权与数据用途](api/2026-12-17-runtime-authority.md)

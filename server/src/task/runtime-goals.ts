@@ -42,10 +42,23 @@ async function confirm(task: TaskState, input: Input) {
   return json({ ok: true });
 }
 
-export function goalRequest(body: Input) {
+async function activate(id: string, version: number) {
+  try {
+    const taskId = await getResearchService().activate(id, version);
+    return taskId ? json({ ok: true, taskId }) : conflict();
+  } catch { return conflict(); }
+}
+
+export async function goalRequest(body: Input) {
   if (typeof body?.taskId !== "string") return jsonError("缺少任务标识", 400);
   const task = getTaskContext().store.get(body.taskId);
   if (!task?.autonomy) return jsonError("科研任务不存在", 404);
   if (body.action === "confirm") return confirm(task, body);
+  if (typeof body.action !== "string" || typeof body.expectedVersion !== "number") return conflict();
+  if (["pause", "resume", "stop"].includes(body.action)) {
+    const status = await getResearchService().continuation(task.id, body.expectedVersion, body.action);
+    return status ? json({ ok: true, status }) : conflict();
+  }
+  if (body.action === "activate") return activate(task.id, body.expectedVersion);
   return jsonError("未知目标操作", 400);
 }

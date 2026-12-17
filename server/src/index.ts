@@ -42,16 +42,11 @@ import {
   handleTaskCommands,
   handleResearchGraph,
   handleTaskConversation,
-  handleTaskEvents,
-  handleTaskEventsGlobal,
+  handleTaskEvents, handleTaskEventsGlobal,
   handleTaskGet,
-  handleTaskGit,
-  handleTaskGitCommit,
-  handleTaskGitDiff,
-  handleTaskGitPush,
+  handleTaskGit, handleTaskGitCommit, handleTaskGitDiff, handleTaskGitPush,
   handleTaskImport,
-  handleTaskInterventionResolve,
-  handleTaskInterventions,
+  handleTaskInterventionResolve, handleTaskInterventions,
   handleTaskPatch,
   handleTasksGet,
 } from "./task/task-routes.js";
@@ -66,6 +61,7 @@ import { getPluginRegistry } from "./plugin/instance.js";
 import type { CollectedRoute } from "./plugin/registry.js";
 import type { RouteContext } from "./plugin/types.js";
 import { closeWorkflows, recoverWorkflows } from "./task/personal-workflow.js";
+import { recoverBranches } from "./task/runtime-branches.js";
 import { getResearchService } from "./research/service.js";
 import { configureHardwareAgent } from "./hardware/agent-run.js";
 
@@ -372,7 +368,10 @@ const station = new HardwareAdmin(hardware, args.stationHome, args.readStation);
 // 初始化不能完成时不监听，单个插件的可恢复错误仍由注册表处理。
 if (!args.stationHome) await getPluginRegistry().initAll().then(recoverWorkflows);
 server.listen(args.port, "127.0.0.1", () => {
-  if (!args.stationHome) getResearchService().recover();
+  if (!args.stationHome) {
+    getResearchService().recover();
+    recoverBranches();
+  }
   const bound = server.address();
   if (!bound || typeof bound === "string") throw new Error("Server 未绑定本机 TCP 端口");
   service.publish(bound.port);

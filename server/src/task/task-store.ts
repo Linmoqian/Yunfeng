@@ -164,7 +164,7 @@ export class TaskStore {
     business?: RuntimeProgress["business"];
     agentId?: string;
     assignment?: TaskState["assignment"];
-  }): TaskState {
+  }, initialize?: (state: TaskState) => void): TaskState {
     const now = this.now();
     const state: TaskState = {
       schemaVersion: 1,
@@ -184,6 +184,7 @@ export class TaskStore {
       updatedAt: now,
       lastEventSeq: 0,
     };
+    initialize?.(state);
     this.seqByTask.set(state.id, 0);
     this.persist(state);
     this.states.set(state.id, state);

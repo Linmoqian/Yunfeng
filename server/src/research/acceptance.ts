@@ -79,7 +79,7 @@ function status(checks: Check[]) {
   return passed ? "partial" : "unmet";
 }
 
-async function fileHash(cwd: string, path: string) {
+export async function fileHash(cwd: string, path: string) {
   const absolute = await projectPath(cwd, path);
   if (!(await stat(absolute)).isFile()) throw Error("验收对象需要普通文件");
   const hash = createHash("sha256");

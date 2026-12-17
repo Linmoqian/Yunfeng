@@ -19,10 +19,13 @@ export function registerProfile(store: RuntimeCheckpoints, project: string, agen
   });
 }
 
-export function listProfiles(store: RuntimeCheckpoints): AgentProfile[] {
+export function listProfiles(store: RuntimeCheckpoints, project?: string): AgentProfile[] {
   return store.transaction(db => {
     ensureSchema(db);
-    return db.prepare("SELECT profile FROM runtime_agent ORDER BY id").all().map(row => JSON.parse(String(row.profile)));
+    const rows = project
+      ? db.prepare("SELECT profile FROM runtime_agent WHERE project=? ORDER BY id").all(project)
+      : db.prepare("SELECT profile FROM runtime_agent ORDER BY id").all();
+    return rows.map(row => JSON.parse(String(row.profile)));
   });
 }
 

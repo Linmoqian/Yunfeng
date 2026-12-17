@@ -14,7 +14,7 @@
 
 ## 请求
 
-GET 列出显式登记的本机主体。POST 登记使用下表字段，无路径参数、查询参数、Cookie 或附加幂等键。未列出的登记字段会被拒绝。
+GET 列出显式登记的本机主体。POST 传 `{action:"available",cwd}` 时只读查询已选项目的主体。目录须为可访问的绝对路径，以实际目录匹配。查询中不接受登记字段。POST 登记使用下表字段，无路径参数、查询参数、Cookie 或附加幂等键。未列出的登记字段会被拒绝。
 
 | 字段 | 位置 | 类型 | 必填 | 默认值 | 约束 | 说明 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -34,11 +34,11 @@ GET 列出显式登记的本机主体。POST 登记使用下表字段，无路�
 | --- | --- | --- | --- | --- | --- | --- |
 | `agentId` | body | string | 否 | `local` | `local` 或已登记主体 ID | 个人工作流、开发和科研入口支持复用，指定已登记主体时需传匹配的 `cwd` |
 
-显式选择主体仅接收原业务所需的 `cwd`、`mode`、`message`、`model`、`allowedTools` 或 `workflow`。科研模式另外保留 `skills`、`decisionModel`、`decisionBudget`、`maxCycles` 和原业务的 `permissions`。团队指派单独登记，不能同时传入 `assignment` 和 `agentId`。
+显式选择主体仅接收原业务所需的 `cwd`、`mode`、`message`、`model`、`allowedTools` 或 `workflow`。科研模式另外保留 `skills`、`decisionModel`、`decisionBudget`、`maxCycles`、`permissions`、`authority`、`budget`、`explorationBudget`、`brief`、`acceptance`、`continuation`。后续运行沿用该项目的原主体，客户端不能提交服务端生成的 `origin`。团队指派单独登记，不能同时传入 `assignment` 和 `agentId`。
 
 ## 响应
 
-成功返回 HTTP 200。登记响应为 `{agent}`。查询响应含 `defaultAgentId`、`agents` 和 `total`，分别为字符串 `local`、按 ID 升序排列的档案数组和显式登记数量。默认主体不计入该数量。无分页或过滤。下表各项同时适用于 `agent` 和 `agents[]`。
+成功返回 HTTP 200。登记响应为 `{agent}`。查询响应含 `defaultAgentId`、`agents` 和 `total`，分别为字符串 `local`、按 ID 升序排列的档案数组和显式登记数量。默认主体不计入该数量。查询不分页。`available` 仅统计当前项目，不返回项目位置。下表各项同时适用于 `agent` 和 `agents[]`。
 
 | 字段 | 类型 | 必定返回 | 约束 | 说明 |
 | --- | --- | --- | --- | --- |
@@ -71,7 +71,7 @@ GET 列出显式登记的本机主体。POST 登记使用下表字段，无路�
 
 ## 权限与安全
 
-仅用于受信任的本机调用方。浏览器来源限 HTTP、HTTPS 或 Tauri 的 `localhost`、`127.0.0.1`、`[::1]` 或 `tauri.localhost`。来源检查不提供跨用户认证。标识不作为授权凭据。查询返回本机全部登记主体的公开档案，不返回项目绝对路径。
+仅用于受信任的本机调用方。浏览器来源限 HTTP、HTTPS 或 Tauri 的 `localhost`、`127.0.0.1`、`[::1]` 或 `tauri.localhost`。来源检查不提供跨用户认证。标识不作为授权凭据。GET 查询返回本机全部登记主体的公开档案，不返回项目绝对路径。
 
 登记不能赋予工具、模型、知识、团队、审批或唤醒权。成员引用只表示本地声明。即使团队、节点和成员三项都匹配，仍不可把声明作为成员身份使用。支持多个引用与验证实际团队归属分开验收。
 
@@ -114,4 +114,5 @@ console.log(agent?.id ?? error?.code)
 
 | 日期 | 版本 | 变更类型 | 内容 | 迁移说明 |
 | --- | --- | --- | --- | --- |
+| 2026-12-17 | 0.1.0 | 兼容 | 按实际项目筛选主体，科研目标可携带已登记主体 | 切换项目时重新选择，旧 GET 保留 |
 | 2026-12-17 | 0.1.0 | 兼容 | 增加本机主体登记、查询和任务身份选择 | 旧调用无需修改 |

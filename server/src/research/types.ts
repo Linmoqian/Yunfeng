@@ -35,7 +35,37 @@ export interface Result {
   evaluation?: { passed: boolean; actual?: unknown; reason: string };
   completedAt?: string;
 }
+export interface FollowProposal {
+  objective: string;
+  value: string;
+  condition: Condition;
+  cost: number;
+}
+
+export interface GoalOrigin {
+  kind: "explore" | "maintenance" | "branch";
+  artifact?: string;
+  folderId?: string;
+  deviation?: string;
+  parentTaskId: string;
+  rootTaskId: string;
+  ordinal: number;
+  key: string;
+}
+
+export interface Continuation {
+  mode: "explore" | "suggest" | "maintain";
+  status: "active" | "paused" | "stopped";
+  reason?: string;
+  runs?: { taskId: string; status: string; spent: number; deviation: string }[];
+  directory: string;
+  expiresAt: string;
+  maxRuns: number;
+  perRun: { maxCycles: number; decisionBudget: number; requests: number; experiments: number };
+}
+
 export interface Learning {
+  next_goal?: FollowProposal;
   summary: string;
   knowledge_update: { key: string; value: string }[];
   next_question: string;
@@ -50,6 +80,16 @@ export interface AgentCore {
 }
 export type ResearchPhase = "OBSERVING" | "PLANNING" | "EXECUTING" | "WAITING" | "REFLECTING" | "PAUSED" | "COMPLETED" | "FAILED";
 export interface ResearchCheckpoint {
+  branches?: import("./branches.js").BranchBatch;
+  continuation?: Continuation;
+  origin?: GoalOrigin;
+  suggestion?: FollowProposal & {
+    at: string;
+    source: string;
+    evidenceJobId: string;
+    reason?: string;
+    activatedTaskId?: string;
+  };
   termination?: { kind: "manual" | "verified" | "cancelled"; at: string };
   priorTerminations?: NonNullable<ResearchCheckpoint["termination"]>[];
   authority?: import("./authority.js").Authority;

@@ -160,3 +160,20 @@ test("越界档案和含敏感字段的引用均被拒绝，不因一次无效�
   }
   assert.deepEqual(await server.api(registry), before);
 });
+
+
+test("按项目查找可用主体不泄露目录且不登记新主体", async () => {
+  const { agent } = await server.api(registry, { name: "本项目", cwd: server.cwd });
+  const { agent: other } = await server.api(registry, { name: "另一目录", cwd: root });
+  const before = await server.api(registry);
+  const lookup = { action: "available", cwd: server.cwd };
+  const response = await server.api(registry, lookup);
+  assert.equal(response.defaultAgentId, "local");
+  assert.equal(response.total, response.agents.length);
+  assert.ok(response.agents.some((a: { id: string }) => a.id === agent.id));
+  assert.ok(!response.agents.some((a: { id: string }) => a.id === other.id));
+  assert.doesNotMatch(JSON.stringify(response), /"project"|"cwd"/);
+  await assert.rejects(server.api(registry, { ...lookup, name: "疑似登记" }), /400 .*invalid_profile/);
+  await assert.rejects(server.api(registry, { ...lookup, cwd: "relative" }), /400 .*invalid_profile/);
+  assert.deepEqual(await server.api(registry), before);
+});

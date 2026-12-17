@@ -2,6 +2,7 @@
 // Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 import { invalidatePlan } from "../research/recovery.js";
+import { branchResumeBlocked } from "../research/branches.js";
 import { json } from "../routes.js";
 import { countKey, type BudgetProposal, type BudgetField } from "../runtime/budget.js";
 import { controlBlock } from "../runtime/storage/control.js";
@@ -83,6 +84,14 @@ function reduce(task: TaskState, change: Change) {
   });
 }
 
+function allocationConflict(task: TaskState) {
+  const origin = task.autonomy?.origin;
+  if (origin?.kind === "branch" || branchResumeBlocked(task.autonomy)) {
+    return { code: "branch_conflict", message: "分支额度已固定，请在批次结束后核对父任务预算" };
+  }
+  if (origin) return { code: "budget_conflict", message: "后续任务额度已固定，请核对原任务授权" };
+}
+
 export async function adjustBudget(task: TaskState, body: Record<string, unknown>, busy: boolean) {
   const input = checkedInput(body);
   if (!input) return json({ error: { code: "invalid_budget", message: "请指定一项可核实的额度", retryable: false } }, 400);
@@ -92,6 +101,8 @@ export async function adjustBudget(task: TaskState, body: Record<string, unknown
   const previousVersion = task.runtime?.version;
   if (busy || !previousVersion || previousVersion !== body.expectedVersion || from === undefined) return conflict();
   if (body.action === "reduce") return reduce(task, { field, from, to: limit, previousVersion });
+  const blocked = allocationConflict(task);
+  if (blocked) return json({ error: { ...blocked, retryable: false } }, 409);
   if (limit <= from || controlBlock(store.checkpoints, task)) return conflict();
   const approval = await runtime.createIntervention(task.id, {
     kind: "confirm", title: "追加" + scopeName(input) + "预算",
@@ -108,6 +119,7 @@ export async function adjustBudget(task: TaskState, body: Record<string, unknown
 
 function grant(task: TaskState, proposal: BudgetProposal) {
   const { store } = getTaskContext();
+  if (allocationConflict(task)) return false;
   if (task.runtime?.version !== proposal.approvalVersion || controlBlock(store.checkpoints, task)) return false;
   if (proposal.scope === "agent" && task.runtime.agentId !== proposal.agentId) return false;
   if (proposal.scope) return grantShared(store.checkpoints, proposal.agentId ?? proposal.scope, proposal);

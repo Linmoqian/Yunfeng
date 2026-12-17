@@ -14,6 +14,7 @@ import { reserveJob, settleJob } from "./job-activities.js";
 import { randomUUID } from "node:crypto";
 import type { TaskState } from "../task/types.js";
 import type { AgentCore, Learning, Plan, ResearchCheckpoint, ResearchPhase, Result, State, Step } from "./types.js";
+import { saveSuggestion } from "./continuation.js";
 import { DecisionBlocked, feedback, reserveExecution } from "./decision/engine.js";
 import { QueueFull } from "../runtime/scheduler.js";
 import { BudgetBlocked } from "../runtime/budget.js";
@@ -99,6 +100,7 @@ export class ResearchRuntime {
     const changed = complete && !await proofCurrent(this.ports.read().cwd, state.decision);
     if (this.stopped) return true;
     await this.ports.save(s => {
+      if (complete && !changed) saveSuggestion(s, result, learning);
       rememberResult(s, learning);
       if (changed && s.decision?.assessment) s.decision.assessment.status = "expired";
     });

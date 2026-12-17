@@ -71,7 +71,7 @@ function reflection(context: Item) {
   const { goal, plan, result, literature } = context;
   const terms = relevantTerms(String(goal ?? ""));
   return {
-    goal, literature,
+    goal, literature, discovery: context.discovery,
     plan: isItem(plan) ? { decision: plan.decision, success_condition: plan.success_condition } : undefined,
     result: resultEvidence(result, terms),
   };

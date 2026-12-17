@@ -7,6 +7,8 @@ import { researchPermissions } from "./permission.js";
 import { record, text } from "./validation.js";
 import { acceptanceFor } from "./acceptance.js";
 import { createDecision } from "./decision/engine.js";
+import { AuthorityError } from "./authority.js";
+import { continuationFor } from "./continuation.js";
 import { setBrief } from "./goals.js";
 import { projectAgent } from "../runtime/storage/profiles.js";
 import { parseBudget } from "../runtime/budget.js";
@@ -34,7 +36,13 @@ function exploration(limit: unknown, total: number) {
   return { limit, spent: 0 };
 }
 
-export async function researchSettings(checkpoints: RuntimeCheckpoints, cwd: string, goal: string, options: Record<string, unknown>) {
+function modelFor(value: unknown) {
+  if (value === undefined) return;
+  const model = record(value);
+  return { provider: text(model.provider, 200), modelId: text(model.modelId, 200) };
+}
+
+export async function researchSettings(checkpoints: RuntimeCheckpoints, cwd: string, goal: string, options: Record<string, unknown>, branchProject?: string) {
   text(goal, 10000);
   const root = await realpath(cwd);
   if (!(await stat(root)).isDirectory()) throw new Error("科研范围必须是项目目录");
@@ -44,20 +52,25 @@ export async function researchSettings(checkpoints: RuntimeCheckpoints, cwd: str
   const { maxCycles, decisionBudget } = limits(options);
   const budget = parseBudget(options.budget);
   const acceptance = await acceptanceFor(root, options.acceptance);
-  const decisionModel = options.decisionModel === undefined ? undefined : record(options.decisionModel);
-  const strategyModel = decisionModel ? { provider: text(decisionModel.provider, 200), modelId: text(decisionModel.modelId, 200) } : undefined;
-  const agentId = projectAgent(checkpoints, options.agentId, root);
+  const strategyModel = modelFor(options.decisionModel);
+  const agentId = projectAgent(checkpoints, options.agentId, branchProject ?? root);
   const blocked = controlBlock(checkpoints, { runtime: { agentId: agentId ?? "local" } });
   if (blocked) throw new CommandRejectedError("control_held", blocked);
   const decision = {
-    ...createDecision(goal, decisionBudget), acceptance, exploration: exploration(options.explorationBudget, decisionBudget),
+    ...createDecision(goal, decisionBudget), acceptance,
   };
-  setBrief(decision, options.brief);
   const autonomy: ResearchCheckpoint = {
     schemaVersion: 1, goal, budget, phase: "OBSERVING", cycle: 0, maxCycles, reason: "开始观察项目",
     ...(skills.length ? { skills, skillPins } : {}), ...rights, decision,
     ...(strategyModel ? { decisionModel: strategyModel } : {}),
   };
+  try {
+    setBrief(decision, options.brief);
+    autonomy.decision!.exploration = exploration(options.explorationBudget, decisionBudget);
+    autonomy.continuation = await continuationFor(root, autonomy, options.continuation);
+  } catch (error) {
+    throw new AuthorityError(error instanceof Error ? error.message : "请核对目标与授权范围");
+  }
   return { root, agentId, autonomy };
 }
 

@@ -31,7 +31,9 @@ import { FileHooks } from "./hooks/files.js";
 import { researchEvent } from "./hooks/types.js";
 import { researchMessageRole } from "./messages.js";
 import { researchComponents } from "./components.js";
-import type { Plan, Result } from "./types.js";
+import { publicResearchTask, saveProgress } from "./progress.js";
+import { FollowUps } from "./follow-up.js";
+import type { GoalOrigin, Plan, Result } from "./types.js";
 import { expireApproval, invalidatePlan, markInterrupted, resumeCheckpoint } from "./recovery.js";
 import { pauseResearch } from "./revisions.js";
 import { guardJobResume, reviewJob } from "./job-review.js";
@@ -42,14 +44,7 @@ import { taskHorizon } from "./horizon-ports.js";
 import { ResearchScheduler } from "./scheduler.js";
 import type { TaskCommand, TaskModelRef, TaskState } from "../task/types.js";
 
-const phaseLabels = { OBSERVING: "观察项目", PLANNING: "制定计划", EXECUTING: "提交实验", WAITING: "等待事件", REFLECTING: "核对与反思", PAUSED: "已暂停", COMPLETED: "目标已验收", FAILED: "需要处理" };
-export function publicResearchTask(task: TaskState) {
-  return {
-    ...task,
-    ...(task.assignment?.target ? { assignment: { ...task.assignment, target: undefined } } : {}),
-    ...(task.autonomy ? { autonomy: { ...task.autonomy, observation: undefined, inferenceCache: undefined } } : {}),
-  };
-}
+export { publicResearchTask } from "./progress.js";
 export class ResearchService {
   constructor(private readonly context = getTaskContext(), private readonly memory = getMemoryContext().service, private readonly reasoner = piReasoner, private readonly relevance = new RelevanceAnalyzer()) {}
   private readonly scheduler = new ResearchScheduler();
@@ -57,10 +52,13 @@ export class ResearchService {
   private readonly instances = new Map<string, { runtime: ResearchRuntime; controller: AbortController; hooks: HookLayer; files: FileHooks; bridge: PiResearchBridge }>();
   private closed = false;
   private readonly lifecycle = new LifecycleLane();
+  private readonly follow = new FollowUps(() => this.context, this.create.bind(this), this.pause.bind(this));
   private readonly recovering = new Map<string, Promise<void>>();
   private readonly graphs = new Map<string, ResearchGraphComponent>();
   private requireControl(id: string) {
-    const reason = controlBlock(this.context.store.checkpoints, this.context.store.get(id)!);
+    const task = this.context.store.get(id)!;
+    this.follow.checkCommand(task, "resume");
+    const reason = controlBlock(this.context.store.checkpoints, task);
     if (reason) throw new CommandRejectedError("control_held", reason);
   }
   reviewSlot(id: string) { this.requireControl(id); return this.scheduler.graph(id); }
@@ -118,11 +116,17 @@ export class ResearchService {
       await this.context.hub.emit(id, "task_updated", publicResearchTask(task));
     } finally { analysis.close(); }
   }
-  async create(cwd: string, goal: string, model: TaskModelRef | undefined, options: Record<string, unknown>): Promise<TaskState> {
-    const { root, agentId, autonomy } = await researchSettings(this.context.store.checkpoints, cwd, goal, options);
+  async create(cwd: string, goal: string, model: TaskModelRef | undefined, options: Record<string, unknown>, origin?: GoalOrigin): Promise<TaskState> {
+    const project = this.follow.branchProject(origin, options.agentId);
+    const { root, agentId, autonomy } = await researchSettings(this.context.store.checkpoints, cwd, goal, options, project);
     if (this.closed) throw new Error("科研服务已停止");
-    const task = this.context.store.create({ cwd: root, sessionId: `research-${randomUUID()}`, title: goal.slice(0, 60), source: "task", business: "research", agentId });
-    this.context.store.update(task.id, (s) => {
+    if (origin) {
+      const existing = this.follow.attach(origin, autonomy);
+      if (existing) return existing;
+    }
+    const task = this.context.store.create({
+      cwd: root, sessionId: `research-${randomUUID()}`, title: goal.slice(0, 60), source: "task", business: "research", agentId,
+    }, s => {
       if (typeof options.cwd === "string" && options.cwd.trim()) s.projectKey = root;
       s.mode = "research"; s.model = model; s.activeToolNames = ["observe", "plan", "execute", "reflect"];
       s.autonomy = autonomy;
@@ -134,7 +138,7 @@ export class ResearchService {
   private start(id: string, action: "started" | "resumed" | "recovered" = "started"): void {
     if (this.closed || this.instances.has(id)) return;
     const task = this.context.store.get(id)!;
-    if (controlBlock(this.context.store.checkpoints, task)) return;
+    if (!this.follow.enabled(task) || controlBlock(this.context.store.checkpoints, task)) return;
     const controller = new AbortController();
     let runtime: ResearchRuntime;
     const hooks = new HookLayer(() => task.autonomy!, (signals) => !runtime.busy && !task.autonomy!.approvalId && (!task.autonomy!.jobId || (!!task.autonomy!.result && signals.some((s) => s.event.kind === "job_completed" || s.event.kind === "lifecycle"))), (signals) => runtime.trigger(signals));
@@ -176,25 +180,7 @@ export class ResearchService {
     runtime = new ResearchRuntime(core, {
       verifySkills,
       read: () => this.context.store.get(id)!,
-      save: async (change) => {
-        const previousResult = this.context.store.get(id)!.autonomy!.result;
-        const previousJob = this.context.store.get(id)!.autonomy!.jobId;
-        this.context.store.update(id, (s) => {
-          const previous = s.autonomy!.observation;
-          change(s.autonomy!);
-          if (s.autonomy!.observation && previous !== s.autonomy!.observation) {
-            s.memoryUse = this.memory.references(s.autonomy!.observation.memory);
-          }
-          const phase = s.autonomy!.phase;
-          s.status = phase === "COMPLETED" ? "completed" : phase === "FAILED" ? "failed" : phase === "WAITING" || phase === "PAUSED" ? (s.autonomy!.approvalId ? "waiting_approval" : "waiting_input") : "running";
-          s.phase = phase === "COMPLETED" ? "done" : phase === "REFLECTING" ? "verifying" : phase === "PLANNING" ? "planning" : "implementing";
-          s.currentAction = `${phaseLabels[phase]}：${s.autonomy!.reason}`;
-        });
-        const current = this.context.store.get(id)!.autonomy!;
-        if (current.phase === "EXECUTING" && current.jobId !== previousJob) await this.context.runtime.beginChanges(id);
-        if ((previousJob && !current.jobId) || (current.result && current.result !== previousResult && current.result.status !== "running")) await this.context.runtime.finishChanges(id);
-        await this.context.hub.emit(id, "task_updated", publicResearchTask(this.context.store.get(id)!));
-      },
+      save: change => saveProgress(this.context, this.memory, id, change),
       message: (value) => this.message(id, value),
       authorize: (plan) => planAuthorized(this.context.store.get(id)!, plan),
       requestApproval: (plan) => this.requestApproval(id, plan),
@@ -210,6 +196,7 @@ export class ResearchService {
       if (["COMPLETED", "FAILED", "PAUSED"].includes(task.autonomy!.phase)) {
         controller.abort();
         hooks.close(); bridge.close();
+        this.follow.observe(task);
         void Promise.all([runtime.stop(), files.close()]).finally(() => { if (this.instances.get(id)?.runtime === runtime) this.instances.delete(id); });
       }
     });
@@ -247,6 +234,7 @@ export class ResearchService {
   private async applyCommand(id: string, command: TaskCommand): Promise<unknown> {
     if (this.closed) throw new Error("科研服务已停止");
     const task = this.context.store.get(id)!;
+    this.follow.checkCommand(task, command.type);
     if (task.autonomy?.phase === "COMPLETED" && !["getQueue", "archive", "complete"].includes(command.type)) {
       throw new CommandRejectedError("goal_frozen", "已验收的目标保持冻结，请另建关联目标");
     }
@@ -341,6 +329,12 @@ export class ResearchService {
     this.context.store.update(id, s => returning ? returnToObservation(s.autonomy!) : resumeCheckpoint(s.autonomy!, retry));
     this.start(id, "resumed");
   }
+  continuation(id: string, version: number, action: string) {
+    return this.lifecycle.run(id, () => this.follow.control(id, version, action));
+  }
+  activate(id: string, version: number) {
+    return this.lifecycle.run(id, () => this.follow.activate(id, version));
+  }
   private canRecover(task: TaskState): boolean {
     return !["archived", "completed", "failed"].includes(task.status)
       && !this.instances.has(task.id) && !this.recovering.has(task.id);
@@ -348,6 +342,7 @@ export class ResearchService {
   recover(): void {
     if (this.closed) return;
     for (const task of this.context.store.findAll().filter((s) => s.mode === "research" && s.autonomy?.schemaVersion === 1)) {
+      this.follow.observe(task);
       if (!this.canRecover(task)) continue;
       const state = task.autonomy!;
       if (unresolvedJob(state)) {
@@ -386,6 +381,7 @@ export class ResearchService {
     this.scheduler.close();
     this.closed = true;
     await this.lifecycle.drain();
+    await this.follow.close();
     this.graphs.clear();
     const failures: unknown[] = [];
     for (const id of [...this.instances.keys()]) {

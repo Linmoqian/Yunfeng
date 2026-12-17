@@ -1,5 +1,5 @@
 /* 工具调用仲裁：宿主固定成本、有界等待、资源互斥与取消，不改变计划顺序。
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import { performance } from "node:perf_hooks";
@@ -9,7 +9,7 @@ export type CoreTool = "read" | "modify" | "terminal" | "horizon" | "hardware";
 type Resource = { key: string; write: boolean };
 export interface ToolCall { tool: CoreTool; resources: Resource[]; bytes?: number; signal?: AbortSignal; authorize?: () => Promise<void> }
 type Pending = { call: ToolCall; score: number; at: number; start: () => void; detach: () => void };
-type Scope = Pick<ToolCall, "signal" | "authorize">;
+type Scope = { signal?: AbortSignal; authorize?: (tool: CoreTool) => Promise<void> };
 const scopes = new AsyncLocalStorage<Scope>();
 export const withToolScope = <T>(scope: Scope, operation: () => Promise<T>) => scopes.run(scope, operation);
 // v1 是可解释的相对成本策略，数值不是性能实测；模型不能传入权重或优先级。
@@ -30,7 +30,7 @@ export class ToolArbiter {
   async run<T>(input: ToolCall, operation: () => Promise<T>): Promise<T> {
     const scope = scopes.getStore();
     const call = { ...input, signal: scope?.signal && input.signal ? AbortSignal.any([scope.signal, input.signal]) : scope?.signal ?? input.signal,
-      authorize: async () => { await scope?.authorize?.(); await input.authorize?.(); } };
+      authorize: async () => { await scope?.authorize?.(input.tool); await input.authorize?.(); } };
     call.signal?.throwIfAborted();
     await call.authorize();
     call.signal?.throwIfAborted();

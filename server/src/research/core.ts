@@ -3,6 +3,7 @@
  * @author: https://github.com/Linmoqian
  */
 import { MODEL_TIMEOUT_MS } from "../runtime/budget-meter.js";
+import { verifyBranchFolder } from "./branches-files.js";
 import type { TaskState } from "../task/types.js";
 import type { MemoryService } from "../plugins/memory/service.js";
 import { projectPath } from "./project.js";
@@ -13,6 +14,7 @@ import { parsePlan, parseLearning } from "./validation.js";
 import type { Reasoner } from "./reasoner.js";
 import type { AgentCore, Plan, Result, State } from "./types.js";
 import type { JobExecutor } from "./executor.js";
+import { discoveryFor } from "./continuation.js";
 import { reviewDraft } from "./goals.js";
 import { createDecision, decide } from "./decision/engine.js";
 import { parseProposal } from "./decision/proposal.js";
@@ -57,6 +59,7 @@ export class ProjectCore implements AgentCore {
     private readonly horizon?: (domain: HorizonDomain) => Promise<unknown>, private readonly feedback?: FeedbackSink) {}
   async observe(): Promise<State> {
     const task = this.task();
+    await verifyBranchFolder(task);
     const records = this.memory.forTask(task, task.autonomy!.goal);
     const state = await withToolScope({ signal: this.signal }, () => buildContext(task, records));
     const sequence=assignedSequence(task.id);
@@ -105,10 +108,10 @@ export class ProjectCore implements AgentCore {
     if (!await planAuthorized(task, plan)) throw new Error("实验计划尚未授权");
     this.signal.throwIfAborted();
     const jobId = task.autonomy!.jobId!;
-    const authorize = async () => {
+    const authorize = async (tool: import("./tool-arbiter.js").CoreTool) => {
       this.signal.throwIfAborted();
       const current = this.task();
-      if (current.autonomy?.jobId !== jobId || current.autonomy.phase === "PAUSED" || !await planAuthorized(current, plan)) throw new Error("TOOL_FORBIDDEN：实验计划授权已失效");
+      if (current.autonomy?.jobId !== jobId || current.autonomy.phase === "PAUSED" || !await planAuthorized(current, plan, tool)) throw new Error("TOOL_FORBIDDEN：实验计划授权已失效");
     };
     return this.jobs.start(jobId, task.cwd, plan, this.completed, this.updateComponent, this.focusComponent, authorize, this.horizon, this.feedback,
       async(id,digest,signal)=>{
@@ -124,15 +127,17 @@ export class ProjectCore implements AgentCore {
         const result=await hardwareRun(home,task.id,"submit",AbortSignal.any([signal,this.signal]),guard,{id,digest});
         if (result.state!=="succeeded") throw Error("HARDWARE_INCOMPLETE "+result.state);
         return JSON.stringify(result);
-      });
+      }, task.autonomy!.origin?.kind === "branch");
   }
   async reflect(result: Result) {
     const task = this.task();
     const literature = literatureEvidence(result, task.autonomy!.lastResult, task.autonomy!.component?.result);
-    const context = { goal: task.autonomy!.goal, plan: task.autonomy!.plan,
+    const discovery = discoveryFor(task.autonomy!, result);
+    const context = { goal: task.autonomy!.goal, plan: task.autonomy!.plan, ...(discovery ? { discovery } : {}),
       result: literature ? { ...result, output: "文献摘要证据见 literature，工具原回执已保存。" } : result,
       ...(literature ? { literature } : {}) };
-    const learning = validateLiteratureLearning(context, parseLearning(await this.reason("reflect", context, AbortSignal.any([this.signal, AbortSignal.timeout(MODEL_TIMEOUT_MS)]))));
+    const response = await this.reason("reflect", context, AbortSignal.any([this.signal, AbortSignal.timeout(MODEL_TIMEOUT_MS)]));
+    const learning = validateLiteratureLearning(context, parseLearning(response, !!discovery));
     this.signal.throwIfAborted();
     // 重启重试反思时，用作业引用去重；候选知识不会被自动当作实测事实。
     if (this.memory.enabled && !this.memory.list({ projectKey: task.cwd }).some((m) => m.refId === result.job_id)) {
