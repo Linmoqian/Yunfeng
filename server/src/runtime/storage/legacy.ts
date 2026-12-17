@@ -10,7 +10,7 @@ const phases = ["understanding", "planning", "implementing", "verifying", "commi
 const statuses = ["running", "waiting_input", "waiting_approval", "failed", "completed", "archived"] as const;
 
 // 保留旧格式的完整快照，仅在此处声明恢复所需的版本化公共字段。
-interface LegacySnapshot {
+export interface LegacySnapshot {
   schemaVersion: 1;
   id: string;
   sessionId: string;
@@ -154,7 +154,7 @@ function jsonEntry(directory: string, id: string, known: ReadonlySet<string | nu
   } catch { return isolate("unreadable_source"); }
 }
 
-function scan(dataDir: string): Entry[] {
+export function legacyEntries(dataDir: string): Entry[] {
   const records = researchEntries(dataDir);
   const known = new Set(records.map(row => row.id));
   // 仅整库不可读时禁止使用科研副本，单个非法身份不会污染其他记录。
@@ -173,12 +173,12 @@ function scan(dataDir: string): Entry[] {
 
 /** 仅恢复与预览中可导入项一致的旧任务，沿用原业务身份。 */
 export function readLegacyTasks(dataDir: string): LegacySnapshot[] {
-  return scan(dataDir).flatMap(entry => entry.status === "ready" ? [entry.state] : []);
+  return legacyEntries(dataDir).flatMap(entry => entry.status === "ready" ? [entry.state] : []);
 }
 
 /** 返回旧快照的兼容性摘要，不传播标题、目录或项目材料。 */
 export function previewMigration(dataDir: string, activeIds: ReadonlySet<string> = new Set()) {
-  const items = scan(dataDir).map(entry => {
+  const items = legacyEntries(dataDir).map(entry => {
     if (entry.status === "isolated") return entry;
     const { id, source, status } = entry;
     if (id && activeIds.has(id)) return { id, source, status: "isolated", reason: "superseded" };

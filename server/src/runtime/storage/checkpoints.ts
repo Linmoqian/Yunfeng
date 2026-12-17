@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { nextProgress, type RuntimeProgress } from "../progress.js";
+import { supportedRuntimeVersion } from "./migration-version.js";
 import { currentGeneration } from "./owner.js";
 import { persistBudget } from "./budget.js";
 
@@ -34,7 +35,7 @@ export class RuntimeCheckpoints {
   constructor(directory: string) {
     this.file = join(directory, "runtime.sqlite");
     this.use(db => {
-      if (Number(db.prepare("PRAGMA user_version").get()?.user_version) > 1) {
+      if (!supportedRuntimeVersion(db)) {
         throw Error("运行时数据库版本较新，请使用兼容服务");
       }
       db.exec(`BEGIN IMMEDIATE;
@@ -46,8 +47,8 @@ export class RuntimeCheckpoints {
           task_id TEXT NOT NULL REFERENCES runtime_task(id), seq INTEGER NOT NULL,
           payload TEXT NOT NULL, PRIMARY KEY (task_id,seq)
         );
-        CREATE TABLE IF NOT EXISTS runtime_writer (id INTEGER PRIMARY KEY, generation INTEGER NOT NULL);
-        PRAGMA user_version=1;`);
+        CREATE TABLE IF NOT EXISTS runtime_writer (id INTEGER PRIMARY KEY, generation INTEGER NOT NULL);`);
+      if (db.prepare("PRAGMA user_version").get()?.user_version === 0) db.exec("PRAGMA user_version=1");
       const claimed = db.prepare(`INSERT INTO runtime_writer VALUES(1,?)
         ON CONFLICT(id) DO UPDATE SET generation=excluded.generation
         WHERE generation<=excluded.generation`).run(this.generation);

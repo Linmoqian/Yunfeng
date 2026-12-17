@@ -59,6 +59,7 @@ import { handleBio } from "./research/bio/route.js";
 import { getTaskContext } from "./task/task-context.js";
 import { getYunfengDataDir } from "./task/task-store.js";
 import { acceptsLocalOrigin, guardedWrite, runtimeRequest, submitTask } from "./task/runtime-http.js";
+import { runMigration } from "./task/runtime-migration.js";
 import { claimDirectory, currentGeneration } from "./runtime/storage/owner.js";
 import { getPluginRegistry } from "./plugin/instance.js";
 import type { CollectedRoute } from "./plugin/registry.js";
@@ -128,7 +129,9 @@ function sendResult(res: ServerResponse, result: RouteResult): void {
   res.end(JSON.stringify(result.body ?? null));
 }
 
-const args = parseArgs(process.argv.slice(2));
+const argv = process.argv.slice(2);
+if (await runMigration(getYunfengDataDir(), argv)) process.exit(process.exitCode ?? 0);
+const args = parseArgs(argv);
 if (!args.stationHome) claimDirectory(getYunfengDataDir());
 
 /** 插件贡献的 HTTP 路由（模块级收集一次；路由是静态的）。 */
