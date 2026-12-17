@@ -93,7 +93,7 @@ function parse(input: unknown): PersonalWorkflow {
   };
 }
 
-export async function createWorkflow(cwd: string, input: unknown) {
+export async function createWorkflow(cwd: string, input: unknown, agentId?: string) {
   const workflow = parse(input);
   const root = await realpath(cwd);
   const { store } = getTaskContext();
@@ -106,6 +106,7 @@ export async function createWorkflow(cwd: string, input: unknown) {
     cwd: root,
     title: workflow.steps[0].id,
     business: "personal",
+    agentId,
     source: "task",
   });
   store.update(task.id, (s) => {

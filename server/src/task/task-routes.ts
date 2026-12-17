@@ -3,10 +3,7 @@
 // Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 
-import { randomUUID } from "node:crypto";
-import { registerAssignment } from "../runtime/assignment.js";
-import { existsSync, realpathSync, statSync } from "node:fs";
-import { createWorkflow, approveWorkflow, resumeWorkflow, disableWorkflow, pauseWorkflow } from "./personal-workflow.js";
+import { approveWorkflow, resumeWorkflow, disableWorkflow, pauseWorkflow } from "./personal-workflow.js";
 import { getMemoryContext, memoryPlugin } from "../plugins/memory/index.js";
 import { getTaskContext } from "./task-context.js";
 import { apiError, toApiErrorBody, type TaskCommand, type TaskState } from "./types.js";
@@ -48,11 +45,6 @@ function jsonApi(result: RouteResult, fallbackError: unknown): RouteResult {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function selectedModel(model: unknown) {
-  if (!isRecord(model) || typeof model.provider !== "string" || typeof model.modelId !== "string") return;
-  return { provider: model.provider, modelId: model.modelId };
 }
 
 function ensureSessionForTask(sessionId: string): Promise<void> {
@@ -117,66 +109,7 @@ export async function handleTasksGet(query: URLSearchParams): Promise<RouteResul
   });
 }
 
-function assignmentDirectory(cwd: string) {
-  return statSync(cwd, { throwIfNoEntry: false })?.isDirectory() ? realpathSync.native(cwd) : undefined;
-}
-
-export async function handleTaskCreate(body: Record<string, unknown>): Promise<RouteResult> {
-  const { store, runtime, hub } = getTaskContext();
-  const explicit = typeof body.cwd === "string" && body.cwd.trim() ? body.cwd : undefined;
-  const cwd = explicit ?? process.cwd();
-  const message = typeof body.message === "string" ? body.message : "";
-  if (body.mode !== undefined && body.mode !== "development" && body.mode !== "research") return jsonApi(json({ error: apiError("bad_request", "工作模式无效", { status: 400 }) }), null);
-  if (!existsSync(cwd)) return jsonApi(json({ error: apiError("bad_request", `目录不存在: ${cwd}`, { status: 400 }) }), null);
-
-  const model = selectedModel(body.model);
-
-  try {
-    if (body.assignment !== undefined) {
-      const result = registerAssignment(store, body, assignmentDirectory(cwd), message);
-      if (result.error) return jsonApi(json({ error: apiError(result.error, "团队指派无效或与原记录冲突",
-        { status: result.error === "assignment_conflict" ? 409 : 400 }) }), null);
-      if (result.created) await hub.emit(result.task.id, "task_updated", { status: result.task.status, created: true });
-      return json({ task: serializeTask(result.task), sessionId: result.task.sessionId });
-    }
-    if (body.workflow !== undefined) {
-      if (body.mode === "research" || !explicit) return json({error:apiError("bad_request","工作流需要显式项目")},400);
-      try {
-        const task = await createWorkflow(cwd,body.workflow);
-        return json({task,sessionId:task.sessionId});
-      } catch { return json({error:apiError("bad_request","工作流定义或项目无效")},400); }
-    }
-    if (body.mode === "research") {
-      const state = await getResearchService().create(cwd, message, model, body);
-      return json({ task: serializeTask(state), sessionId: state.sessionId });
-    }
-    const tools = body.allowedTools;
-    if (tools !== undefined && (!Array.isArray(tools) || tools.length > 64 ||
-      tools.some(name => typeof name !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(name)))) {
-      return jsonApi(json({ error: apiError("bad_request","任务工具范围无效",{status:400}) }),null);
-    }
-    const tempKey = `__task_new__${randomUUID()}`;
-    const { session, realSessionId } = await startRpcSession(tempKey, "", cwd, {
-      ...(model?.provider && model.modelId ? { initialModel: model } : {}),
-    });
-    const state = store.create({ sessionId: realSessionId, cwd, title: message.trim().slice(0, 60) || "新建对话", source: "task", business: "development" });
-    store.update(state.id, s => {
-      if (explicit) s.projectKey = realpathSync.native(cwd);
-      if (Array.isArray(tools)) s.allowedTools = [...tools];
-    });
-    if (state.allowedTools) session.inner.setActiveToolsByName(state.allowedTools);
-    runtime.importSession(session);
-    await hub.emit(state.id, "task_updated", { status: state.status, created: true });
-    // 异步记录 Git 基线（不阻断首轮启动）
-    void runtime.recordGitBaseline(state.id);
-    if (message.trim()) {
-      await runtime.dispatchCommand(state, { type: "prompt", message });
-    }
-    return json({ task: serializeTask(state), sessionId: realSessionId });
-  } catch (error) {
-    return jsonApi(json({ error: apiError("task_create_failed", error instanceof Error ? error.message : String(error)) }), error);
-  }
-}
+export { handleTaskCreate } from "./task-create.js";
 
 export async function handleTaskImport(body: Record<string, unknown>): Promise<RouteResult> {
   const { store, runtime, hub } = getTaskContext();

@@ -17,9 +17,9 @@ export interface RuntimeProgress {
 }
 
 /** 每个显式工作流分配独立目标、编排与运行身份，保留原任务和会话 ID。 */
-export function createProgress(business: RuntimeProgress["business"]): RuntimeProgress {
+export function createProgress(business: RuntimeProgress["business"], agentId = "local"): RuntimeProgress {
   return {
-    schemaVersion: 1, business, agentId: "local", version: 0, generation: 0,
+    schemaVersion: 1, business, agentId, version: 0, generation: 0,
     goalId: randomUUID(), workflowId: randomUUID(), runId: randomUUID(),
     desired: "active", actual: "waiting",
   };

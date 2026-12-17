@@ -162,6 +162,7 @@ export class TaskStore {
     title: string;
     source: TaskSource;
     business?: RuntimeProgress["business"];
+    agentId?: string;
     assignment?: TaskState["assignment"];
   }): TaskState {
     const now = this.now();
@@ -172,7 +173,7 @@ export class TaskStore {
       cwd: seed.cwd,
       title: seed.title.trim() || "未命名任务",
       source: seed.source,
-      ...(seed.business ? { runtime: createProgress(seed.business) } : {}),
+      ...(seed.business ? { runtime: createProgress(seed.business, seed.agentId) } : {}),
       ...(seed.assignment ? { assignment: seed.assignment } : {}),
       status: seed.source === "history" ? "completed" : "waiting_input",
       phase: "unknown",

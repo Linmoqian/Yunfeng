@@ -31,6 +31,7 @@ import type { Plan } from "./types.js";
 import { toolArbiter } from "./tool-arbiter.js";
 import { stopResearchJob } from "./terminal.js";
 import { taskHorizon } from "./horizon-ports.js";
+import { projectAgent } from "../runtime/storage/profiles.js";
 import type { TaskCommand, TaskModelRef, TaskState } from "../task/types.js";
 
 const phaseLabels = { OBSERVING: "观察项目", PLANNING: "制定计划", EXECUTING: "提交实验", WAITING: "等待事件", REFLECTING: "核对与反思", PAUSED: "已暂停", COMPLETED: "目标已验收", FAILED: "需要处理" };
@@ -137,7 +138,7 @@ export class ResearchService {
     const writeRoots = roots.map((value) => text(value, 500));
     for (const path of writeRoots) await projectPath(root, path);
     if (this.closed) throw new Error("科研服务已停止");
-    const task = this.context.store.create({ cwd: root, sessionId: `research-${randomUUID()}`, title: goal.slice(0, 60), source: "task", business: "research" });
+    const task = this.context.store.create({ cwd: root, sessionId: `research-${randomUUID()}`, title: goal.slice(0, 60), source: "task", business: "research", agentId: projectAgent(this.context.store.checkpoints, options.agentId, root) });
     this.context.store.update(task.id, (s) => {
       if (typeof options.cwd === "string" && options.cwd.trim()) s.projectKey = root;
       s.mode = "research"; s.model = model; s.activeToolNames = ["observe", "plan", "execute", "reflect"];

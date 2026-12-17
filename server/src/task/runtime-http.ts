@@ -16,7 +16,7 @@ export function acceptsLocalOrigin(origin: string | undefined): boolean {
 
 /** 正式派工额外执行来源检查，保留原有任务创建协议。 */
 export function submitTask(body: Record<string, unknown>, origin?: string) {
-  if (body.assignment !== undefined && !acceptsLocalOrigin(origin)) return jsonError("禁止跨站派工", 403);
+  if ((body.assignment !== undefined || body.agentId !== undefined) && !acceptsLocalOrigin(origin)) return jsonError("禁止跨站操作主体", 403);
   return handleTaskCreate(body);
 }
 
@@ -65,6 +65,10 @@ export async function runtimeRequest(
   method: string, path: string, origin: string | undefined, read: () => Promise<Record<string, unknown>>,
 ) {
   if (!acceptsLocalOrigin(origin)) return jsonError("禁止跨站访问运行时", 403);
+  if (path === "/runtime/agents") {
+    const { profilesRequest } = await import("./runtime-profiles.js");
+    return profilesRequest(method, method === "POST" ? await read() : {});
+  }
   const delivery = path.match(/^\/runtime\/tasks\/([^/]+)\/deliveries$/);
   if (delivery) {
     const { deliveryRequest } = await import("./runtime-delivery.js");
