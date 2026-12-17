@@ -19,6 +19,7 @@
 | --- | --- | --- |
 | [10 接口契约](10-api.md) | Server、Gateway、IPC | [接口索引](../../docs/README.md)、[文档模板](../../docs/development/api-documentation.md) |
 | [11 Agent 与科研运行时](11-agent-runtime.md) | server/src/agent、server/src/research | [运行架构](../../docs/development/2026-10-15-runtime-architecture.md)、[科研架构](../../docs/development/2026-10-18-research-architecture.md) |
+| [12 提示词与上下文注入](12-prompt-context.md) | 设计或修改提示词、上下文组装与模型请求 | [Agent 与科研运行时](11-agent-runtime.md) |
 | [20 前端与界面](20-frontend.md) | yunfeng/web/src、packages/ui | [前端分层](../../docs/development/frontend.md) |
 | [21 工具栏与图标](21-ui-toolbar.md) | 各端操作区、菜单和布局 | [组件库](../../docs/development/2026-10-17-ui-library.md) |
 | [22 桌面薄壳与调试](22-desktop.md) | yunfeng/desktop/src-tauri、WebView | [桌面外壳](../../docs/development/desktop-shell.md)、[热加载](../../docs/development/hot-reload.md) |
