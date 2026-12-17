@@ -2,6 +2,7 @@
  * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
+import { JOB_TIMEOUT_MS } from "../runtime/budget-meter.js";
 import { traceExecution, type FeedbackSink } from "./tool-feedback.js";
 import { runCommand } from "./terminal.js";
 import { withToolScope, toolArbiter } from "./tool-arbiter.js";
@@ -19,7 +20,7 @@ export class JobExecutor {
     hardware?: (id:string,digest:string,signal:AbortSignal)=>Promise<string>): Result {
     if (this.closed || this.jobs.size >= 4 || this.jobs.has(id)) throw new Error("实验作业容量已满或作业重复");
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 30 * 60_000);
+    const timeout = setTimeout(() => controller.abort(), JOB_TIMEOUT_MS);
     timeout.unref();
     const done = Promise.resolve().then(async () => {
       let result: Result;

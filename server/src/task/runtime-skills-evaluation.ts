@@ -1,6 +1,7 @@
 // 本机显式授权后，在科研任务原执行槽内评测当前方法与指定草案。
 // Created on 2026-12-17
 // @author: https://github.com/Linmoqian
+import { MODEL_TIMEOUT_MS } from "../runtime/budget-meter.js";
 import { getAgentDir } from "../agent/sdk.js";
 import { getResearchService } from "../research/service.js";
 import { protectSkill } from "../research/skills.js";
@@ -40,7 +41,7 @@ export async function assess(task: TaskState, name: string, body: Record<string,
   };
   check();
   const slot = reviewSlot(task.id);
-  const signal = AbortSignal.any([slot.signal, AbortSignal.timeout(120_000)]);
+  const signal = AbortSignal.any([slot.signal, AbortSignal.timeout(MODEL_TIMEOUT_MS)]);
   try {
     // 发出第一个请求前消费预授权并作废旧评测，失败或中断后不能复用。
     expected = changeSkills(checkpoints, key, expected, data => {

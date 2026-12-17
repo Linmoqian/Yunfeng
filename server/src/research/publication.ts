@@ -1,6 +1,7 @@
 // 科研整体验收与部分发布失败后的原报告核对。
 // Created on 2026-12-17
 // @author: https://github.com/Linmoqian
+import { MODEL_TIMEOUT_MS } from "../runtime/budget-meter.js";
 import { assess } from "./acceptance.js";
 import { createHash } from "node:crypto";
 import type { TaskState } from "../task/types.js";
@@ -63,7 +64,7 @@ export async function republish(task: TaskState, state: State, reason: Reasoner,
   const response = await reason("plan", {
     goal: "仅用一次 update_component 修复原报告的展示字段，禁止重新运行实验。",
     mission: decision!.mission, node, state, previous: learning, source: pending.source,
-  }, AbortSignal.any([signal, AbortSignal.timeout(120_000)]));
+  }, AbortSignal.any([signal, AbortSignal.timeout(MODEL_TIMEOUT_MS)]));
   const next = parsePlan(response);
   const [step] = next.steps;
   if (next.steps.length !== 1 || step.action !== "update_component" || step.patch.source !== pending.source) {

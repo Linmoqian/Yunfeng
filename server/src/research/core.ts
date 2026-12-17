@@ -2,6 +2,7 @@
  * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
+import { MODEL_TIMEOUT_MS } from "../runtime/budget-meter.js";
 import type { TaskState } from "../task/types.js";
 import type { MemoryService } from "../plugins/memory/service.js";
 import { projectPath } from "./project.js";
@@ -80,7 +81,7 @@ export class ProjectCore implements AgentCore {
     }
     const prior = await missionResult(task, tree);
     if (prior) return prior;
-    const proposal = parseProposal(await this.strategy("decide", { goal: checkpoint.goal, state: this.forModel(state), tree, previous: checkpoint.learning }, AbortSignal.any([this.signal, AbortSignal.timeout(120_000)])));
+    const proposal = parseProposal(await this.strategy("decide", { goal: checkpoint.goal, state: this.forModel(state), tree, previous: checkpoint.learning }, AbortSignal.any([this.signal, AbortSignal.timeout(MODEL_TIMEOUT_MS)])));
     const draft = await reviewProposal(task.cwd, tree, proposal);
     if (draft) return draft;
     tree = decide(tree, proposal); this.decision = tree;
@@ -95,7 +96,7 @@ export class ProjectCore implements AgentCore {
     const plan = parsePlan(await this.reason("plan", {
       goal: node.objective, mission: tree.mission, acceptance: tree.acceptance, assessment: tree.assessment,
       node, state: this.forModel(state), previous: checkpoint.learning, permissions: checkpoint.permissions,
-    }, AbortSignal.any([this.signal, AbortSignal.timeout(120_000)])));
+    }, AbortSignal.any([this.signal, AbortSignal.timeout(MODEL_TIMEOUT_MS)])));
     return { ...plan, node_id: node.id };
   }
   async execute(plan: Plan): Promise<Result> {
@@ -131,7 +132,7 @@ export class ProjectCore implements AgentCore {
     const context = { goal: task.autonomy!.goal, plan: task.autonomy!.plan,
       result: literature ? { ...result, output: "文献摘要证据见 literature，工具原回执已保存。" } : result,
       ...(literature ? { literature } : {}) };
-    const learning = validateLiteratureLearning(context, parseLearning(await this.reason("reflect", context, AbortSignal.any([this.signal, AbortSignal.timeout(120_000)]))));
+    const learning = validateLiteratureLearning(context, parseLearning(await this.reason("reflect", context, AbortSignal.any([this.signal, AbortSignal.timeout(MODEL_TIMEOUT_MS)]))));
     this.signal.throwIfAborted();
     // 重启重试反思时，用作业引用去重；候选知识不会被自动当作实测事实。
     if (this.memory.enabled && !this.memory.list({ projectKey: task.cwd }).some((m) => m.refId === result.job_id)) {

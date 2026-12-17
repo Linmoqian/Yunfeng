@@ -3,6 +3,7 @@
 // @author: https://github.com/Linmoqian
 import { createHash } from "node:crypto";
 import { beginActivity, finishActivity, type Activity } from "../runtime/activity.js";
+import { plannedWrites } from "../runtime/budget-meter.js";
 import type { Plan, ResearchCheckpoint } from "./types.js";
 
 export interface JobReview {
@@ -13,6 +14,7 @@ export interface JobReview {
 }
 
 export interface JobActivity extends Activity {
+  plannedWrites?: number[];
   jobId: string;
   stepIndex?: number;
   planVersion?: number;
@@ -37,6 +39,7 @@ export type SaveActivity = (change: (state: History) => void) => void;
 export function reserveJob(state: History, jobId: string): void {
   if (state.jobActivities?.some(item => item.jobId === jobId)) throw Error("作业已登记，须核对原回执");
   const row: JobActivity = { ...beginActivity("job", jobId), jobId, planVersion: state.planVersion };
+  row.plannedWrites = plannedWrites(state.plan?.steps);
   if (state.plan) row.planDigest = planDigest(state.plan);
   if (state.plan?.fileRetry) {
     row.retryOf = state.plan.fileRetry.jobId;

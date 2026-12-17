@@ -4,11 +4,14 @@
 import { json } from "../routes.js";
 import { getResearchService } from "../research/service.js";
 import { approveWorkflow } from "./personal-workflow.js";
+import { resolveBudgetApproval } from "./runtime-budget-approval.js";
 import { apiError, type TaskState } from "./types.js";
 
 export async function resolveTaskApproval(
   task: TaskState, requestId: string, approved: boolean, body: Record<string, unknown>,
 ) {
+  const budget = task.autonomy?.budget?.pending;
+  if (budget?.requestId === requestId) return resolveBudgetApproval(task, budget, approved, body);
   if (task.workflow) {
     const ok = await approveWorkflow(task, requestId, approved, body.value);
     return ok ? json({ ok }) : json({ error: apiError("invalid_approval", "审批已失效或选择无效") }, 409);

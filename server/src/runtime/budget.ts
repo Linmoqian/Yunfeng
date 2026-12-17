@@ -2,18 +2,33 @@
 // Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 import type { Activity } from "./activity.js";
+import { activeTime, activeUsage, fileReceipts, written, writeUsage, type JobCharge, type Measurement } from "./budget-meter.js";
 import { budgetWindow, parsePeriod, type BudgetPeriod } from "./budget-window.js";
 
 export class BudgetBlocked extends Error {}
 
-export const countKeys = ["requests", "tokens", "experiments", "retries", "concurrency"] as const;
-type CountKey = typeof countKeys[number];
+export const countKeys = ["requests", "tokens", "experiments", "retries", "concurrency", "activeMs", "writeBytes"] as const;
+export type CountKey = typeof countKeys[number];
+
+export type BudgetField = CountKey | "decisionBudget";
+export interface BudgetProposal {
+  scope?: "global" | "agent";
+  agentId?: string;
+  scopeVersion?: number;
+  field: BudgetField;
+  requestId: string;
+  approvalVersion: number;
+  from: number;
+  to: number;
+  previousVersion: number;
+}
 
 export interface BudgetPolicy extends Partial<Record<CountKey, number>> {
   period?: BudgetPeriod;
   deadline?: string;
   money?: { mode: "strict"; currency: "CNY" | "USD"; limit: number };
-  changes?: { from: number; to: number; previousVersion: number; occurredAt: string }[];
+  pending?: BudgetProposal;
+  changes?: { from: number; to: number; previousVersion: number; occurredAt: string; field?: BudgetField; requestId?: string }[];
 }
 
 interface ModelCharge extends Activity {
@@ -22,6 +37,8 @@ interface ModelCharge extends Activity {
 }
 
 interface ChargeEntry {
+  writeBytes?: Measurement;
+  activeMs: ReturnType<typeof activeTime>;
   attemptId: string;
   activityId: string;
   kind: "model" | "job";
@@ -39,7 +56,7 @@ export interface BudgetSource {
     budget?: BudgetPolicy;
     decision?: { budget: { spent: number; limit: number } };
     modelActivities?: readonly ModelCharge[];
-    jobActivities?: readonly (Activity & { retryOf?: string })[];
+    jobActivities?: readonly JobCharge[];
   };
 }
 
@@ -59,7 +76,7 @@ function strictMoney(value: unknown): NonNullable<BudgetPolicy["money"]> {
   return { mode, currency, limit };
 }
 
-function countKey(key: string): key is CountKey {
+export function countKey(key: string): key is CountKey {
   return countKeys.some(value => key === value);
 }
 
@@ -102,13 +119,14 @@ function modelEntry(row: ModelCharge): ChargeEntry {
   const status = row.status === "running" ? "reserved" : positive(reported) ? "settled" : "unknown";
   const basis = positive(reported) ? "reported" : positive(row.tokenCeiling) ? "ceiling" : "unbounded";
   const tokens = positive(reported) ? reported : row.tokenCeiling ?? 0;
-  return { attemptId, activityId, kind: "model", startedAt, status, basis, tokens, retry: row.attempt > 1 };
+  return { attemptId, activityId, kind: "model", startedAt, status, basis, tokens, retry: row.attempt > 1, activeMs: activeTime(row) };
 }
 
-function jobEntry(row: Activity & { retryOf?: string }): ChargeEntry {
+function jobEntry(row: JobCharge, files: ReadonlyMap<string, JobCharge>): ChargeEntry {
   const { attemptId, activityId, startedAt } = row;
   const status = row.status === "running" ? "reserved" : row.status === "unknown" ? "unknown" : "settled";
-  return { attemptId, activityId, kind: "job", startedAt, status, basis: "job", tokens: 0, retry: !!row.retryOf };
+  return { attemptId, activityId, kind: "job", startedAt, status, basis: "job", tokens: 0,
+    retry: !!row.retryOf, activeMs: activeTime(row), writeBytes: written(row, files) };
 }
 
 function counter(entries: ChargeEntry[], field: CountKey, limit?: number) {
@@ -127,8 +145,10 @@ function counter(entries: ChargeEntry[], field: CountKey, limit?: number) {
 export function budgetSummary(state: BudgetSource) {
   const source = state.autonomy;
   const attempts = new Map(source?.modelActivities?.map(row => [row.attemptId, modelEntry(row)]));
-  for (const action of source?.jobActivities ?? []) {
-    if (action.kind === "job") attempts.set(action.attemptId, jobEntry(action));
+  const jobs = source?.jobActivities ?? [];
+  const files = fileReceipts(jobs);
+  for (const action of jobs) {
+    if (action.kind === "job") attempts.set(action.attemptId, jobEntry(action, files));
   }
   const entries = [...attempts.values()].sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   const original = source?.decision?.budget;
@@ -144,6 +164,8 @@ export function counters(entries: ChargeEntry[], limits?: BudgetPolicy) {
   const models = current.filter(row => row.kind === "model");
   const requests = counter(models, "requests", limits?.requests);
   const tokens = counter(models, "tokens", limits?.tokens);
+  const activeMs = activeUsage(current, limits?.activeMs);
+  const writeBytes = writeUsage(entries, current, limits?.writeBytes);
   const concurrency = counter(current.filter(row => row.status === "reserved"), "concurrency", limits?.concurrency);
   const retries = counter(current.filter(row => row.retry), "retries", limits?.retries);
   const experiments = counter(current.filter(row => row.kind === "job"), "experiments", limits?.experiments);
@@ -151,7 +173,7 @@ export function counters(entries: ChargeEntry[], limits?: BudgetPolicy) {
   const money = limits?.money
     ? { ...limits.money, status: "no_verified_ceiling", unknownAttempts }
     : { mode: "usage", status: unknownAttempts ? "unknown" : "none", unknownAttempts };
-  return { requests, tokens, money, experiments, retries, concurrency, window, entries, deadline: limits?.deadline };
+  return { requests, tokens, money, activeMs, writeBytes, experiments, retries, concurrency, window, entries, deadline: limits?.deadline };
 }
 
 function exceeded(value: ReturnType<typeof counter>) {
@@ -159,6 +181,11 @@ function exceeded(value: ReturnType<typeof counter>) {
 }
 
 function checkCounters(summary: ReturnType<typeof counters>) {
+  if (summary.writeBytes.limit !== undefined && summary.writeBytes.unboundedAttempts) {
+    throw new BudgetBlocked("写入量没有可信上界，无法按预算预留");
+  }
+  if (exceeded(summary.writeBytes)) throw new BudgetBlocked("写入字节超过预算，已暂停");
+  if (exceeded(summary.activeMs)) throw new BudgetBlocked("活跃时长超过预算，已暂停");
   if (exceeded(summary.concurrency)) throw new BudgetBlocked("并发数超过预算，已暂停");
   if (exceeded(summary.retries)) throw new BudgetBlocked("重试次数超过预算，已暂停");
   if (exceeded(summary.experiments)) throw new BudgetBlocked("实验次数超过预算，已暂停");

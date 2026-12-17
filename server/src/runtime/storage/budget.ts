@@ -3,7 +3,7 @@
 // @author: https://github.com/Linmoqian
 import type { DatabaseSync } from "node:sqlite";
 import type { RuntimeProgress } from "../progress.js";
-import { budgetSummary, checkReservation, counters, countKeys, parseBudget, type BudgetPolicy, type BudgetSource } from "../budget.js";
+import { budgetSummary, checkReservation, counters, countKeys, parseBudget, type BudgetPolicy, type BudgetProposal, type BudgetSource } from "../budget.js";
 
 interface Transactions {
   transaction<T>(write: (db: DatabaseSync) => T): T;
@@ -16,7 +16,9 @@ function ensureSchema(db: DatabaseSync) {
   db.exec(`CREATE TABLE IF NOT EXISTS runtime_budget (
       task_id TEXT PRIMARY KEY REFERENCES runtime_task(id), agent_id TEXT NOT NULL, summary TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS runtime_budget_limit (
-      scope TEXT PRIMARY KEY, version INTEGER NOT NULL, limits TEXT NOT NULL)`);
+      scope TEXT PRIMARY KEY, version INTEGER NOT NULL, limits TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS runtime_budget_change (
+      scope TEXT NOT NULL, version INTEGER NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(scope,version))`);
 }
 
 // 数据目录仅有一个写者。未启用共享预算时，避免每次保存检查点都查询限额。
@@ -56,12 +58,29 @@ function aggregate(db: DatabaseSync, scope: string, limits: BudgetPolicy) {
   return counters(entries, limits);
 }
 
+function displayUsage(db: DatabaseSync, scope: string, limits: BudgetPolicy) {
+  const { entries: _private, ...usage } = aggregate(db, scope, limits);
+  const target = scope === "global" ? { scope } : { scope: "agent", agentId: scope };
+  return { ...target, ...usage };
+}
+
+/** 只投影作用于该任务的额度。不向任务账页传递同主体其他任务的身份和变更明细。 */
+export function applicableLimits(store: Transactions, agentId: string) {
+  return store.transaction(db => {
+    const known = configured(db);
+    return ["global", agentId].filter(key => known.has(key)).flatMap(key => {
+      const config = readLimits(db, key);
+      return config ? [{ version: config.version, ...displayUsage(db, key, config.limits) }] : [];
+    });
+  });
+}
+
 function publicLimits(db: DatabaseSync, scope: string) {
   const config = readLimits(db, scope);
   if (!config) return;
-  const { entries: _private, ...usage } = aggregate(db, scope, config.limits);
-  const target = scope === "global" ? { scope } : { scope: "agent", agentId: scope };
-  return { ...config, ...target, ...usage };
+  const rows = db.prepare("SELECT payload FROM runtime_budget_change WHERE scope=? ORDER BY version").all(scope);
+  const changes = rows.flatMap(row => JSON.parse(String(row.payload)));
+  return { ...config, ...displayUsage(db, scope, config.limits), changes };
 }
 
 function newReservation(db: DatabaseSync, summary: Summary) {
@@ -102,6 +121,13 @@ export function readBudget(store: Transactions, source: BudgetSource): Summary {
   });
 }
 
+export function sharedPolicy(store: Transactions, scope: string) {
+  return store.transaction(db => {
+    ensureSchema(db);
+    return readLimits(db, scope);
+  });
+}
+
 export function listLimits(store: Transactions) {
   return store.transaction(db => {
     ensureSchema(db);
@@ -124,6 +150,33 @@ function includeHistory(db: DatabaseSync, sources: Source[], scope: string) {
   }
 }
 
+function revise(db: DatabaseSync, scope: string, previous: ReturnType<typeof readLimits>, update: BudgetPolicy, requestId?: string) {
+  const limits = { ...previous?.limits, ...update };
+  const previousVersion = previous?.version ?? 0;
+  const occurredAt = new Date().toISOString();
+  const changes = Object.entries(update).map(([field, to]) => ({
+    field, from: previous?.limits[field as keyof BudgetPolicy] ?? null, to, requestId, previousVersion, occurredAt,
+  }));
+  db.prepare(`INSERT INTO runtime_budget_limit VALUES(?,?,?)
+    ON CONFLICT(scope) DO UPDATE SET version=excluded.version,limits=excluded.limits`)
+    .run(scope, previousVersion + 1, JSON.stringify(limits));
+  db.prepare("INSERT INTO runtime_budget_change VALUES(?,?,?)")
+    .run(scope, previousVersion + 1, JSON.stringify(changes));
+  configured(db).add(scope);
+}
+
+/** 批准时再核对共享版本，原始用量和在途预留均不改写。 */
+export function grantShared(store: Transactions, scope: string, proposal: BudgetProposal) {
+  return store.transaction(db => {
+    const current = readLimits(db, scope);
+    const { scopeVersion, field, from, to, requestId } = proposal;
+    if (!current || current.version !== scopeVersion || field === "decisionBudget") return false;
+    if (current.limits[field] !== from || to <= from) return false;
+    revise(db, scope, current, { [field]: to }, requestId);
+    return true;
+  });
+}
+
 /** 首次启用前补计已有活动，重复配置不能使已消费或待核对用量归零。 */
 export function setLimits(
   store: Transactions, sources: Source[], scope: string, expectedVersion: number, update: BudgetPolicy,
@@ -133,11 +186,7 @@ export function setLimits(
     const previous = readLimits(db, scope);
     if (expectedVersion !== (previous?.version ?? 0) || (previous && !restricted(previous.limits, update))) return;
     if (!previous) includeHistory(db, sources, scope);
-    const limits = { ...previous?.limits, ...update };
-    db.prepare(`INSERT INTO runtime_budget_limit VALUES(?,?,?)
-      ON CONFLICT(scope) DO UPDATE SET version=excluded.version,limits=excluded.limits`)
-      .run(scope, expectedVersion + 1, JSON.stringify(limits));
-    configured(db).add(scope);
+    revise(db, scope, previous, update);
     return publicLimits(db, scope);
   });
 }
