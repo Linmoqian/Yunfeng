@@ -1,5 +1,5 @@
-/* 科研检查点与节点关系在同一 SQLite 事务保存；JSON 旧文件仅作迁移备份。
- * Created on 2026-10-18
+/* 旧科研任务仅在显式更新时打开写连接，并在同一事务保存节点关系。
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import { DatabaseSync } from "node:sqlite";
@@ -11,36 +11,25 @@ export class ResearchGraphStore {
   private readonly file: string;
   constructor(dataDir: string) {
     this.file = join(dataDir, "research.sqlite");
-    const db = this.open();
+  }
+  private open() {
+    const db = new DatabaseSync(this.file);
     try {
+      db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=1000;");
       const version = Number(db.prepare("PRAGMA user_version").get()!.user_version);
       if (version > 1) throw new Error("科研数据库版本较新，请使用兼容服务");
+      if (version === 1) return db;
       db.exec(`CREATE TABLE IF NOT EXISTS research_task (id TEXT PRIMARY KEY, checkpoint TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS research_node (
           task_id TEXT NOT NULL REFERENCES research_task(id), id TEXT NOT NULL, parent TEXT, ordinal INTEGER NOT NULL, payload TEXT NOT NULL,
           PRIMARY KEY(task_id,id), FOREIGN KEY(task_id,parent) REFERENCES research_node(task_id,id) DEFERRABLE INITIALLY DEFERRED
         ); CREATE INDEX IF NOT EXISTS research_node_parent ON research_node(task_id,parent); PRAGMA user_version=1;`);
       chmodSync(this.file, 0o600);
-    } finally { db.close(); }
-  }
-  private open() {
-    const db = new DatabaseSync(this.file);
-    db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=1000;");
-    return db;
-  }
-  readAll(): TaskState[] {
-    const db = this.open();
-    try {
-      db.exec("BEGIN");
-      const tasks = db.prepare("SELECT id,checkpoint FROM research_task").all().map((row) => {
-        const task = JSON.parse(String(row.checkpoint)) as TaskState;
-        if (task.autonomy?.decision) task.autonomy.decision.nodes = db.prepare("SELECT id,parent,payload FROM research_node WHERE task_id=? AND id!='mission' ORDER BY ordinal").all(String(row.id))
-          .map((node) => ({ ...JSON.parse(String(node.payload)), id: String(node.id), parent: String(node.parent) }));
-        return task;
-      });
-      db.exec("COMMIT");
-      return tasks;
-    } finally { db.close(); }
+      return db;
+    } catch (error) {
+      db.close();
+      throw error;
+    }
   }
   save(task: TaskState): void {
     const tree = task.autonomy?.decision;

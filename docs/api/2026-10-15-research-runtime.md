@@ -277,7 +277,9 @@ UI 通过同一路径提交 `{action:"report",report:{sequence,visible,editing,r
 
 ### 数据库与节点关系调整
 
-科研检查点及节点关系统一持久化到 Server 数据目录的 `research.sqlite`；节点表具有任务范围内的父节点外键，图关系不再由前端或 JSON 副本管理。首次启动导入旧科研 JSON，保留原文件作迁移备份，后续以 SQLite 为准。检查点、节点历史与关系在单事务更新，失败回滚；重启按同一数据目录恢复。需要 Node ≥22.13 的内置 `node:sqlite`，不增加数据库服务。普通开发任务与事件日志保持既有存储方式。旧 JSON 备份不包含升级后的最新进度，降级需先导出数据库中的检查点，不应直接用旧服务接管该目录。
+2026-12-17 起，新建的科研、个人固定自动化、开发和团队任务由 TaskStore 管理 `runtime.sqlite` 中的检查点。旧版科研检查点与节点仍从 `research.sqlite` 读取，同一任务保留原标识并优先采用库中进度。较早的 JSON 副本可能已过期，启动时不再将其自动导入科研库。格式未知、身份冲突或解析失败的记录可从[兼容性预览](2026-12-17-runtime-migration.md)定位。不要通过替换原库或直接降级程序恢复旧快照。
+
+旧版科研库的父子关系由任务内外键约束。显式更新旧科研任务时，检查点、节点历史和关系在同一事务中提交或回滚。重启按同一数据目录恢复，依赖 Node ≥22.13 的内置 `node:sqlite`。
 
 复用 `POST /api/tasks/:id/components/research-graph`，认证和任务隔离沿用上述组件接口。`read` 返回 `{component,revision,state,focus,interaction}`，`state` 是该任务的目标树。调用方须容忍可选字段扩展。
 

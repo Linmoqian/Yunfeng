@@ -1,6 +1,6 @@
 // TaskEventHub：任务事件的分发与断线重放。
-// 事件写入 events.jsonl 持久化；SSE 客户端按 seq 补发，断线重连用 Last-Event-ID 对齐。
-// Created on 2026-10-18
+// 由任务存储提交后推送，SSE 客户端按 seq 补发，断线重连用 Last-Event-ID 对齐。
+// Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 
 import { randomUUID } from "node:crypto";
@@ -31,6 +31,7 @@ export class TaskEventHub {
 
   constructor(store: TaskStore) {
     this.store = store;
+    store.onCheckpoint = event => this.publish(event);
   }
 
   /** 创建并持久化一个领域事件，返回事件对象。 */
@@ -42,10 +43,16 @@ export class TaskEventHub {
       seq,
       occurredAt: new Date().toISOString(),
       type,
-      data: data as never,
+      data,
     };
     this.store.appendEvent(event);
     this.store.saveEventSequence(taskId, seq);
+    this.publish(event);
+    return event;
+  }
+
+  private publish(event: TaskEvent): void {
+    const { taskId } = event;
     // 分发给详情订阅者
     const listeners = this.taskListeners.get(taskId);
     if (listeners) {
@@ -63,14 +70,13 @@ export class TaskEventHub {
     const taskClients = this.taskSse.get(taskId);
     if (taskClients) this.pushToClients(taskClients, event, encode);
     this.pushToClients([...this.globalSse].filter((c) => c.taskId === taskId || c.taskId === "*"), event, encode);
-    return event;
   }
 
   private pushToClients(clients: Iterable<SseClient>, event: TaskEvent, encode: () => string): void {
     for (const client of clients) {
       if (client.closed) continue;
       client.lastSeq = event.seq;
-      client.write(encode());
+      try { client.write(encode()); } catch { client.closed = true; }
     }
   }
 

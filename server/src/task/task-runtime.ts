@@ -1,6 +1,6 @@
 // TaskRuntime：把 pi 运行时会话适配到任务领域。
 // 负责状态机、命令执行、事件映射与审批。不直接依赖前端实现。
-// Created on 2026-12-15
+// Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 
 import { beginRound, measureRound, roundSummary } from "./round-changes.js";
@@ -107,13 +107,20 @@ export class TaskRuntime {
         const round = this.store.readRoundChanges(task.id);
         if (round && !round.completedAt) this.store.writeRoundChanges(task.id, { ...round, completedAt: new Date().toISOString(), interrupted: true, baseline: {}, head: "" });
       } catch (error) { console.error("[yf] 本轮变更记录恢复失败", (error as Error).message); }
-      if (task.workflow && task.status==="running") {
-        this.store.update(task.id,s=>{s.status="waiting_input";s.workflow!.paused=true;s.currentAction="流程中断，等待手动恢复";});
-      }
+      this.recoverSession(task);
       if (task.pendingApprovalIds.length > 0 || this.store.listInterventions(task.id).some((item) => item.status === "pending")) {
         this.invalidateInterventionsForTask(task.id);
       }
     }
+  }
+
+  private recoverSession(task: TaskState) {
+    if (task.status !== "running" || task.mode === "research" || task.assignment) return;
+    this.store.update(task.id, state => {
+      if (state.workflow) state.workflow.paused = true;
+      state.status = "waiting_input";
+      state.currentAction = state.workflow ? "流程中断，等待手动恢复" : "开发会话中断，请核对后手动继续";
+    });
   }
 
   private changes<T>(id: string, action: () => Promise<T>): Promise<T> {
@@ -160,19 +167,12 @@ export class TaskRuntime {
   // -------------------------------------------------------------------------
   // 状态机
   // -------------------------------------------------------------------------
-  private transition(state: TaskState, status: TaskStatus): void {
-    state.status = status;
-    if (status === "completed") state.completedAt = new Date().toISOString();
-    if (status === "archived") state.archivedAt = new Date().toISOString();
-  }
-
-  private attachRunWrapper(seed: { sessionId: string; cwd: string; title: string }): TaskState {
-    let state = this.store.findBySession(seed.sessionId);
-    if (!state) {
-      state = this.store.create({ ...seed, source: "task" });
-      void this.hub.emit(state.id, "task_updated", { status: state.status, phase: state.phase, currentAction: state.currentAction });
-    }
-    return state;
+  private transition(state: TaskState, status: TaskStatus, details: Partial<Pick<TaskState, "phase" | "currentAction" | "attentionReason">> = {}): void {
+    this.store.update(state.id, task => {
+      Object.assign(task, details, { status });
+      if (status === "completed") task.completedAt = new Date().toISOString();
+      if (status === "archived") task.archivedAt = new Date().toISOString();
+    });
   }
 
   // -------------------------------------------------------------------------
@@ -221,16 +221,13 @@ export class TaskRuntime {
       case "complete": {
         if (state.status === "completed") return { ok: true, already: true };
         await this.finishChanges(state.id);
-        this.transition(state, "completed");
-        state.phase = "done";
-        state.currentAction = "";
+        this.transition(state, "completed", { phase: "done", currentAction: "" });
         await this.hub.emit(taskId, "task_updated", { status: state.status, phase: state.phase });
         return { ok: true };
       }
       case "reopen": {
         if (state.status === "completed") {
-          this.transition(state, "waiting_input");
-          state.phase = "planning";
+          this.transition(state, "waiting_input", { phase: "planning" });
           await this.hub.emit(taskId, "task_updated", { status: state.status, phase: state.phase });
         }
         return { ok: true };
@@ -268,10 +265,9 @@ export class TaskRuntime {
     switch (command.type) {
       case "prompt": {
         const continuing = RUNNING_STATUSES.has(state.status);
-        this.transition(state, "running");
+        this.transition(state, "running", { phase: "planning" });
         if (!continuing) await this.beginChanges(state.id);
         else await this.changeWork.get(state.id);
-        state.phase = "planning";
         await this.hub.emit(state.id, "task_updated", { status: state.status, phase: state.phase, currentAction: "接收你的指令" });
         // 插件注入：before_agent_start（第一版：聚合返回的 message 拼接到 prompt 文本前）。
         // 持久消息注入与系统提示词修改待 pi 适配层打通。
@@ -323,21 +319,21 @@ export class TaskRuntime {
       }      case "setModel": {
         if (RUNNING_STATUSES.has(state.status)) throw new CommandRejectedError("cannot_change_while_running", "运行中禁止切换模型");
         const result = (await wrapper.send({ type: "set_model", provider: command.provider, modelId: command.modelId })) as { id?: string; provider?: string } | undefined;
-        state.model = result ? { provider: result.provider ?? command.provider, modelId: result.id ?? command.modelId } : { provider: command.provider, modelId: command.modelId };
+        this.store.update(state.id, s => { s.model = { provider: result?.provider ?? command.provider, modelId: result?.id ?? command.modelId }; });
         await this.hub.emit(state.id, "task_updated", { model: state.model });
         return result;
       }
       case "setThinkingLevel": {
         if (RUNNING_STATUSES.has(state.status)) throw new CommandRejectedError("cannot_change_while_running", "运行中禁止切换思考等级");
         await wrapper.send({ type: "set_thinking_level", level: command.level });
-        state.thinkingLevel = command.level;
+        this.store.update(state.id, s => { s.thinkingLevel = command.level; });
         await this.hub.emit(state.id, "task_updated", { thinkingLevel: state.thinkingLevel });
         return { ok: true };
       }
       case "setTools": {
         if (RUNNING_STATUSES.has(state.status)) throw new CommandRejectedError("cannot_change_while_running", "运行中禁止切换工具");
         await wrapper.send({ type: "set_tools", toolNames: command.toolNames });
-        state.activeToolNames = command.toolNames;
+        this.store.update(state.id, s => { s.activeToolNames = command.toolNames; });
         await this.hub.emit(state.id, "task_updated", { tools: state.activeToolNames });
         return { ok: true };
       }
@@ -368,8 +364,7 @@ export class TaskRuntime {
   private async toWaitingInput(state: TaskState, reason: string, action: string, failed = false): Promise<void> {
     if (state.status === "archived" || state.status === "completed") return;
     try { await this.finishChanges(state.id); } catch (error) { console.error("[yf] 本轮变更统计失败", (error as Error).message); }
-    this.transition(state, failed ? "failed" : "waiting_input");
-    state.attentionReason = action;
+    this.transition(state, failed ? "failed" : "waiting_input", { attentionReason: action });
     await this.hub.emit(state.id, failed ? "run_failed" : "run_settled", { reason, action });
     await this.hub.emit(state.id, "task_updated", {
       status: state.status,
@@ -386,8 +381,7 @@ export class TaskRuntime {
   reflectRun(state: TaskState, wrapper: AgentSessionWrapper | undefined): void {
     const running = wrapper?.isRunning() ?? false;
     if (running && !RUNNING_STATUSES.has(state.status)) {
-      this.transition(state, "running");
-      state.phase = state.phase === "done" ? "implementing" : state.phase;
+      this.transition(state, "running", { phase: state.phase === "done" ? "implementing" : state.phase });
     } else if (!running && (state.status === "running" || state.status === "waiting_approval")) {
       this.toWaitingInput(state, "agent_settled", "本段回答结束，等待继续", false);
     }

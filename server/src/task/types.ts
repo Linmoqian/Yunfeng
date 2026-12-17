@@ -1,6 +1,6 @@
 // 任务领域协议：显示任务模型、命令、事件与 API 类型。
 // TaskStore 是前端 Agent 工作台和科研检查点的状态来源。
-// Created on 2026-12-15
+// Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 
 export type TaskStatus =
@@ -40,6 +40,8 @@ export interface TaskState {
   title: string;
   source: TaskSource;
   mode?: "development" | "research";
+  runtime?: import("../runtime/progress.js").RuntimeProgress;
+  assignment?: import("../runtime/assignment.js").TeamAssignment;
   autonomy?: import("../research/types.js").ResearchCheckpoint;
   status: TaskStatus;
   phase: TaskPhase;
@@ -81,6 +83,7 @@ export type TaskCommand =
   | { type: "archive" };
 
 export type TaskEventName =
+  | "runtime_checkpoint"
   | "task_snapshot"
   | "bio_updated"
   | "task_updated"

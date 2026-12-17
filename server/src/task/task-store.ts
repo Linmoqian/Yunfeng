@@ -1,10 +1,13 @@
 // TaskStore：任务领域状态的持久化与事件日志。
-// 默认数据目录为 ~/.lin；普通任务与事件位于 tasks/<task-id>/，科研数据库位于目录根部。
-// 普通任务使用原子 JSON，科研检查点与节点关系使用 research.sqlite 同一事务；事件日志支持断线重放。
-// Created on 2026-12-15
+// 新工作流使用 runtime.sqlite，保留原任务的 JSON 和科研图存储读取能力。
+// Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 
 import { ResearchGraphStore } from "../research/decision/store.js";
+import { createProgress, type RuntimeProgress } from "../runtime/progress.js";
+import { readLegacyTasks } from "../runtime/storage/legacy.js";
+import { RuntimeCheckpoints } from "../runtime/storage/checkpoints.js";
+import { validateRelations } from "../research/decision/relations.js";
 import { randomUUID } from "node:crypto";
 import {
   closeSync,
@@ -12,7 +15,6 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
-  readdirSync,
   readSync,
   renameSync,
   unlinkSync,
@@ -93,13 +95,15 @@ export interface TaskStoreOptions {
 export type TaskStateVisitor = (task: TaskState) => void;
 
 /**
- * TaskStore 统一管理 JSON 普通任务、SQLite 科研检查点和事件日志。
+ * TaskStore 按任务选择权威存储，保留旧入口并隔离持久化执行与历史读取。
  * 实例共享底层同步文件操作；事件日志追加由 TaskEventHub 调用。
  */
 export class TaskStore {
   private readonly dataDir: string;
   private readonly now: () => string;
   private readonly research: ResearchGraphStore;
+  private readonly checkpoints: RuntimeCheckpoints;
+  onCheckpoint?: (event: TaskEvent) => void;
   private readonly states = new Map<string, TaskState>();
   private readonly seqByTask = new Map<string, number>();
 
@@ -109,41 +113,33 @@ export class TaskStore {
     const tasksDir = getTasksDir(this.dataDir);
     if (!existsSync(tasksDir)) mkdirSync(tasksDir, { recursive: true });
     this.research = new ResearchGraphStore(this.dataDir);
-    for (const state of this.research.readAll()) { this.states.set(state.id, state); this.seqByTask.set(state.id, state.lastEventSeq); }
-    this.loadAll();
-  }
-
-  private loadAll(): void {
-    const tasksDir = getTasksDir(this.dataDir);
-    if (!existsSync(tasksDir)) return;
-    let entries: string[];
-    try {
-      entries = readdirSync(tasksDir);
-    } catch {
-      return;
+    this.checkpoints = new RuntimeCheckpoints(this.dataDir);
+    for (const row of this.checkpoints.load()) {
+      const state: TaskState = JSON.parse(String(row.snapshot));
+      if (state.id !== row.id || state.runtime?.schemaVersion !== 1) throw Error("任务检查点版本或身份不匹配");
+      state.lastEventSeq = Number(row.seq);
+      this.states.set(state.id, state);
+      this.seqByTask.set(state.id, state.lastEventSeq);
     }
-    for (const entry of entries) {
-      if (this.states.has(entry)) continue;
-      const dir = path.join(tasksDir, entry);
-      const file = statePath(this.dataDir, entry);
-      if (!existsSync(file)) continue;
-      try {
-        const state = JSON.parse(readFileSync(file, "utf8")) as TaskState;
-        if (typeof state.id !== "string" || typeof state.sessionId !== "string") continue;
-        if (typeof state.lastEventSeq !== "number") {
-          state.lastEventSeq = readLastEventSeq(this.dataDir, state.id);
-        }
-        if (state.mode === "research") this.research.save(state);
-        this.states.set(state.id, state);
-        this.seqByTask.set(state.id, state.lastEventSeq);
-      } catch (error) {
-        // 损坏状态文件：不自动丢弃，记录为启动警告，跳过该任务。
-        console.error(`[yf] 损坏的任务状态文件，跳过加载: ${file}`, error instanceof Error ? error.message : error);
-      }
+    for (const old of readLegacyTasks(this.dataDir)) {
+      if (this.states.has(old.id)) continue;
+      const state: TaskState = { ...old, lastEventSeq: old.lastEventSeq ?? readLastEventSeq(this.dataDir, old.id) };
+      this.states.set(state.id, state);
+      this.seqByTask.set(state.id, state.lastEventSeq);
     }
   }
 
   private persist(state: TaskState): void {
+    if (state.runtime) {
+      if (state.autonomy?.decision) validateRelations(state.autonomy.decision);
+      if (!state.runtime.version) mkdirSync(taskDirPath(this.dataDir, state.id), { recursive: true });
+      const event = this.checkpoints.save(state, state.runtime);
+      state.runtime = event.data;
+      state.lastEventSeq = event.seq;
+      this.seqByTask.set(state.id, event.seq);
+      this.onCheckpoint?.(event);
+      return;
+    }
     if (state.mode === "research") { this.research.save(state); return; }
     const dir = taskDirPath(this.dataDir, state.id);
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
@@ -165,6 +161,8 @@ export class TaskStore {
     cwd: string;
     title: string;
     source: TaskSource;
+    business?: RuntimeProgress["business"];
+    assignment?: TaskState["assignment"];
   }): TaskState {
     const now = this.now();
     const state: TaskState = {
@@ -174,9 +172,11 @@ export class TaskStore {
       cwd: seed.cwd,
       title: seed.title.trim() || "未命名任务",
       source: seed.source,
+      ...(seed.business ? { runtime: createProgress(seed.business) } : {}),
+      ...(seed.assignment ? { assignment: seed.assignment } : {}),
       status: seed.source === "history" ? "completed" : "waiting_input",
       phase: "unknown",
-      currentAction: "",
+      currentAction: seed.assignment ? "等待成员接受指派" : "",
       activeToolNames: [],
       pendingApprovalIds: [],
       createdAt: now,
@@ -256,6 +256,7 @@ export class TaskStore {
   saveEventSequence(taskId: string, seq: number): void {
     const state = this.states.get(taskId);
     if (!state) return;
+    if (state.runtime) { state.lastEventSeq = seq; return; }
     if (state.mode !== "research") { this.update(taskId, (task) => { task.lastEventSeq = seq; }); return; }
     const updatedAt = this.now();
     this.research.saveEventSequence(taskId, seq, updatedAt);
@@ -263,6 +264,11 @@ export class TaskStore {
   }
 
   appendEvent(event: TaskEvent): void {
+    if (this.get(event.taskId)?.runtime) {
+      try { this.checkpoints.append(event); }
+      catch (error) { this.seqByTask.set(event.taskId, event.seq - 1); throw error; }
+      return;
+    }
     const file = eventsPath(this.dataDir, event.taskId);
     const dir = path.dirname(file);
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
@@ -275,6 +281,7 @@ export class TaskStore {
   }
 
   readEvents(taskId: string, afterSeq = 0): TaskEvent[] {
+    if (this.get(taskId)?.runtime) return this.checkpoints.events(taskId, afterSeq).map(raw => JSON.parse(raw));
     const file = eventsPath(this.dataDir, taskId);
     if (!existsSync(file)) return [];
     const events: TaskEvent[] = [];

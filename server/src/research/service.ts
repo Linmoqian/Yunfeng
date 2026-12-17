@@ -1,5 +1,5 @@
 /* 科研任务编排：复用 TaskStore、审批和 SSE，管理停止、恢复与文件事件。
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import { summarizeMissing } from "./decision/presentation.js";
@@ -137,7 +137,7 @@ export class ResearchService {
     const writeRoots = roots.map((value) => text(value, 500));
     for (const path of writeRoots) await projectPath(root, path);
     if (this.closed) throw new Error("科研服务已停止");
-    const task = this.context.store.create({ cwd: root, sessionId: `research-${randomUUID()}`, title: goal.slice(0, 60), source: "task" });
+    const task = this.context.store.create({ cwd: root, sessionId: `research-${randomUUID()}`, title: goal.slice(0, 60), source: "task", business: "research" });
     this.context.store.update(task.id, (s) => {
       if (typeof options.cwd === "string" && options.cwd.trim()) s.projectKey = root;
       s.mode = "research"; s.model = model; s.activeToolNames = ["observe", "plan", "execute", "reflect"];

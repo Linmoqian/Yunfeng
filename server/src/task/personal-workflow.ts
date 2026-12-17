@@ -1,8 +1,9 @@
 /* 手动选篇与本地证据验收，状态和结果只由 TaskStore 持有。
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import { randomUUID, createHash } from "node:crypto";
+import { beginActivity, finishActivity, type Activity } from "../runtime/activity.js";
 import { watch } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { realpath } from "node:fs/promises";
@@ -18,6 +19,7 @@ export type WorkflowInput = Pick<PersonalWorkflow, "version" | "steps" | "requir
 };
 
 export interface PersonalWorkflow {
+  activities?: Activity[];
   version: 1;
   steps: Step[];
   trigger?:
@@ -103,6 +105,7 @@ export async function createWorkflow(cwd: string, input: unknown) {
     sessionId: "workflow-" + randomUUID(),
     cwd: root,
     title: workflow.steps[0].id,
+    business: "personal",
     source: "task",
   });
   store.update(task.id, (s) => {
@@ -120,7 +123,10 @@ async function advance(task: TaskState): Promise<void> {
   if (flow.paused || task.status === "archived") return;
   const step = flow.steps[flow.cursor];
   if (step?.action === "notify") {
+    const id = task.id + "-" + step.id;
+    const activity = beginActivity("notification", id);
     store.update(task.id, (s) => {
+      (s.workflow!.activities ??= []).push(finishActivity(activity, "succeeded", id));
       s.workflow!.results.push({
         id: step.id,
         step: step.id,
@@ -131,7 +137,7 @@ async function advance(task: TaskState): Promise<void> {
       s.workflow!.cursor++;
     });
     await hub.emit(task.id, "message_completed", {
-      message: { id: task.id + "-" + step.id, role: "assistant", content: step.message },
+      message: { id, role: "assistant", content: step.message },
     });
     return advance(task);
   }

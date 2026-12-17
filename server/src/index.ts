@@ -1,6 +1,6 @@
 // Yunfeng Server 入口：HTTP + SSE 服务（Node 单进程，进程内嵌 pi SDK）。
 // 对外提供任务与兼容会话 API；仅监听 127.0.0.1。
-// Created on 2026-12-15
+// Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -42,7 +42,6 @@ import {
   handleTaskCommands,
   handleResearchGraph,
   handleTaskConversation,
-  handleTaskCreate,
   handleTaskEvents,
   handleTaskEventsGlobal,
   handleTaskGet,
@@ -58,6 +57,9 @@ import {
 } from "./task/task-routes.js";
 import { handleBio } from "./research/bio/route.js";
 import { getTaskContext } from "./task/task-context.js";
+import { getYunfengDataDir } from "./task/task-store.js";
+import { acceptsLocalOrigin, guardedWrite, runtimeRequest, submitTask } from "./task/runtime-http.js";
+import { claimDirectory, currentGeneration } from "./runtime/storage/owner.js";
 import { getPluginRegistry } from "./plugin/instance.js";
 import type { CollectedRoute } from "./plugin/registry.js";
 import type { RouteContext } from "./plugin/types.js";
@@ -126,6 +128,9 @@ function sendResult(res: ServerResponse, result: RouteResult): void {
   res.end(JSON.stringify(result.body ?? null));
 }
 
+const args = parseArgs(process.argv.slice(2));
+if (!args.stationHome) claimDirectory(getYunfengDataDir());
+
 /** 插件贡献的 HTTP 路由（模块级收集一次；路由是静态的）。 */
 const pluginRoutes = getPluginRegistry().collectRoutes();
 
@@ -157,12 +162,12 @@ const server = createServer(async (req, res) => {
   const method = req.method ?? "GET";
   const query = url.searchParams;
 
-  // 兼容 pi-web 的 /api 前缀
   const route = path.startsWith("/api/") ? path.slice(4) : path;
   if (args.stationHome && !route.startsWith("/hardware/") && route !== "/health") return sendResult(res, jsonError("Not found", 404));
   try {
     if (route.startsWith("/hardware/")) return sendResult(res, await station.route(req, route));
-    if (method === "GET" && route === "/health") return sendResult(res, json({ ok: true, service: "yunfeng-server", version: "0.1.0" }));
+    if (route.startsWith("/runtime/")) return sendResult(res, runtimeRequest(method, route, req.headers.origin));
+    if (method === "GET" && route === "/health") return sendResult(res, json({ ok: true, service: "yunfeng-server", version: "0.1.0", runtimeGeneration: currentGeneration() }));
 
     // Agent RPC
     if (method === "POST" && route === "/agent/new") {
@@ -191,7 +196,7 @@ const server = createServer(async (req, res) => {
       return sendResult(res, await handleTasksGet(query));
     }
     if (method === "POST" && route === "/tasks") {
-      return sendResult(res, await handleTaskCreate(await readJsonBody(req)));
+      return sendResult(res, await submitTask(await readJsonBody(req), req.headers.origin));
     }
     if (method === "POST" && route === "/tasks/import-session") {
       return sendResult(res, await handleTaskImport(await readJsonBody(req)));
@@ -216,14 +221,14 @@ const server = createServer(async (req, res) => {
     const bioMatch = route.match(/^\/tasks\/([^/]+)\/components\/bio$/);
     if (bioMatch && method === "POST") {
       if (req.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") return sendResult(res, jsonError("工作台要求 JSON", 415));
-      if (req.headers.origin && !/^(?:https?|tauri):\/\/(?:localhost|127\.0\.0\.1|tauri\.localhost|\[::1\])(?::\d+)?$/.test(req.headers.origin)) return sendResult(res, jsonError("禁止跨站操作", 403));
+      if (!acceptsLocalOrigin(req.headers.origin)) return sendResult(res, jsonError("禁止跨站操作", 403));
       return sendResult(res, await handleBio(decodeURIComponent(bioMatch[1]), await readJsonBody(req)));
     }
     const researchGraphMatch = route.match(/^\/tasks\/([^/]+)\/components\/research-graph$/);
     if (researchGraphMatch && method === "POST") return sendResult(res, await handleResearchGraph(decodeURIComponent(researchGraphMatch[1]), await readJsonBody(req)));
     const taskCommandsMatch = route.match(/^\/tasks\/([^/]+)\/commands$/);
     if (taskCommandsMatch && method === "POST") {
-      return sendResult(res, await handleTaskCommands(decodeURIComponent(taskCommandsMatch[1]), await readJsonBody(req)));
+      return sendResult(res, await guardedWrite(handleTaskCommands, decodeURIComponent(taskCommandsMatch[1]), await readJsonBody(req)));
     }
     const taskInterventionsMatch = route.match(/^\/tasks\/([^/]+)\/interventions$/);
     if (taskInterventionsMatch && method === "GET") {
@@ -256,7 +261,7 @@ const server = createServer(async (req, res) => {
     }
     const taskPatchMatch = route.match(/^\/tasks\/([^/]+)$/);
     if (taskPatchMatch && method === "PATCH") {
-      return sendResult(res, await handleTaskPatch(decodeURIComponent(taskPatchMatch[1]), await readJsonBody(req)));
+      return sendResult(res, await guardedWrite(handleTaskPatch, decodeURIComponent(taskPatchMatch[1]), await readJsonBody(req)));
     }
     if (taskPatchMatch && method === "GET") {
       return sendResult(res, await handleTaskGet(decodeURIComponent(taskPatchMatch[1])));
@@ -356,23 +361,19 @@ const server = createServer(async (req, res) => {
   }
 });
 
-const args = parseArgs(process.argv.slice(2));
 if (args.agentStation && !args.stationHome) configureHardwareAgent(args.agentStation);
 const hardware = new HardwareHost(args.hardwareBin);
 const station = new HardwareAdmin(hardware, args.stationHome, args.readStation);
 
-// 插件异步初始化完成后才开始监听（插件 init 失败只记录日志，不阻断启动）
-const initialize = args.stationHome ? Promise.resolve() : getPluginRegistry().initAll().then(recoverWorkflows);
-void initialize
-  .finally(() => {
-    server.listen(args.port, "127.0.0.1", () => {
-      if (!args.stationHome) getResearchService().recover();
-      const bound = server.address();
-      if (!bound || typeof bound === "string") throw new Error("Server 未绑定本机 TCP 端口");
-      console.log(`[server] listening on http://127.0.0.1:${bound.port}`);
-      console.log(`PI_SERVER_READY ${bound.port}`);
-    });
-  });
+// 初始化不能完成时不监听，单个插件的可恢复错误仍由注册表处理。
+if (!args.stationHome) await getPluginRegistry().initAll().then(recoverWorkflows);
+server.listen(args.port, "127.0.0.1", () => {
+  if (!args.stationHome) getResearchService().recover();
+  const bound = server.address();
+  if (!bound || typeof bound === "string") throw new Error("Server 未绑定本机 TCP 端口");
+  console.log(`[server] listening on http://127.0.0.1:${bound.port}`);
+  console.log(`PI_SERVER_READY ${bound.port}`);
+});
 
 let shuttingDown = false;
 function shutdown(): void {
