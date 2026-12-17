@@ -1,0 +1,5 @@
+{
+  "team-service": {
+    "src/node/commands.rs:command_as": 50
+  }
+}
