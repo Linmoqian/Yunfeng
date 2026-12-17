@@ -166,7 +166,7 @@ const server = createServer(async (req, res) => {
   if (args.stationHome && !route.startsWith("/hardware/") && route !== "/health") return sendResult(res, jsonError("Not found", 404));
   try {
     if (route.startsWith("/hardware/")) return sendResult(res, await station.route(req, route));
-    if (route.startsWith("/runtime/")) return sendResult(res, runtimeRequest(method, route, req.headers.origin));
+    if (route.startsWith("/runtime/")) return sendResult(res, await runtimeRequest(method, route, req.headers.origin, () => readJsonBody(req)));
     if (method === "GET" && route === "/health") return sendResult(res, json({ ok: true, service: "yunfeng-server", version: "0.1.0", runtimeGeneration: currentGeneration() }));
 
     // Agent RPC
@@ -228,7 +228,7 @@ const server = createServer(async (req, res) => {
     if (researchGraphMatch && method === "POST") return sendResult(res, await handleResearchGraph(decodeURIComponent(researchGraphMatch[1]), await readJsonBody(req)));
     const taskCommandsMatch = route.match(/^\/tasks\/([^/]+)\/commands$/);
     if (taskCommandsMatch && method === "POST") {
-      return sendResult(res, await guardedWrite(handleTaskCommands, decodeURIComponent(taskCommandsMatch[1]), await readJsonBody(req)));
+      return sendResult(res, await guardedWrite(handleTaskCommands, decodeURIComponent(taskCommandsMatch[1]), await readJsonBody(req), req.headers.origin));
     }
     const taskInterventionsMatch = route.match(/^\/tasks\/([^/]+)\/interventions$/);
     if (taskInterventionsMatch && method === "GET") {
@@ -236,11 +236,10 @@ const server = createServer(async (req, res) => {
     }
     const taskInterventionResolveMatch = route.match(/^\/tasks\/([^/]+)\/interventions\/([^/]+)$/);
     if (taskInterventionResolveMatch && method === "POST") {
-      return sendResult(res, await handleTaskInterventionResolve(
-        decodeURIComponent(taskInterventionResolveMatch[1]),
-        decodeURIComponent(taskInterventionResolveMatch[2]),
-        await readJsonBody(req),
-      ));
+      const requestId = decodeURIComponent(taskInterventionResolveMatch[2]);
+      const resolve = (id: string, input: Record<string, unknown>) => handleTaskInterventionResolve(id, requestId, input);
+      return sendResult(res, await guardedWrite(resolve,
+        decodeURIComponent(taskInterventionResolveMatch[1]), await readJsonBody(req), req.headers.origin, "approval:" + requestId));
     }
 
     // 任务 Git 闭环
@@ -261,7 +260,7 @@ const server = createServer(async (req, res) => {
     }
     const taskPatchMatch = route.match(/^\/tasks\/([^/]+)$/);
     if (taskPatchMatch && method === "PATCH") {
-      return sendResult(res, await guardedWrite(handleTaskPatch, decodeURIComponent(taskPatchMatch[1]), await readJsonBody(req)));
+      return sendResult(res, await guardedWrite(handleTaskPatch, decodeURIComponent(taskPatchMatch[1]), await readJsonBody(req), req.headers.origin));
     }
     if (taskPatchMatch && method === "GET") {
       return sendResult(res, await handleTaskGet(decodeURIComponent(taskPatchMatch[1])));

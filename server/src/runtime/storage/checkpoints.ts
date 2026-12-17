@@ -66,7 +66,8 @@ export class RuntimeCheckpoints {
     }
   }
 
-  private transaction<T>(write: (db: DatabaseSync) => T): T {
+  /** 以当前代次执行同步写入，失败关闭连接并回滚，禁止回调跨越异步边界。 */
+  transaction<T>(write: (db: DatabaseSync) => T): T {
     return this.use(db => {
       db.exec("BEGIN IMMEDIATE");
       const owner = db.prepare("SELECT generation FROM runtime_writer WHERE id=1").get();

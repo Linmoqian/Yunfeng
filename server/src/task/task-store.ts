@@ -102,7 +102,7 @@ export class TaskStore {
   private readonly dataDir: string;
   private readonly now: () => string;
   private readonly research: ResearchGraphStore;
-  private readonly checkpoints: RuntimeCheckpoints;
+  readonly checkpoints: RuntimeCheckpoints;
   onCheckpoint?: (event: TaskEvent) => void;
   private readonly states = new Map<string, TaskState>();
   private readonly seqByTask = new Map<string, number>();

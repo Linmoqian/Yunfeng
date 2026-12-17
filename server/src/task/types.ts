@@ -72,7 +72,7 @@ export type TaskCommand =
   | { type: "abort" }
   | { type: "clearQueue" }
   | { type: "getQueue" }
-  | { type: "retry" }
+  | { type: "retry"; jobReview?: unknown }
   | { type: "compact"; instructions?: string }
   | { type: "fork"; entryId: string }
   | { type: "setModel"; provider: string; modelId: string }

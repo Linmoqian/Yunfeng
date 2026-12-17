@@ -34,6 +34,7 @@
 ## 接口契约（api/）
 
 - [Agent Runtime 任务身份、检查点与恢复事件](api/2026-12-17-agent-runtime.md)、[旧任务兼容性预览](api/2026-12-17-runtime-migration.md)
+- [检查点投递、确认与重投](api/2026-12-17-runtime-delivery.md)
 
 - [backend-api.md](./api/backend-api.md)：yunfeng-server 任务 / 会话 / 审批 API
 - [个人智能体记忆、授权与工作流](api/2026-12-15-personal-agent.md)说明跨会话偏好、任务审批、恢复与触发配置。
