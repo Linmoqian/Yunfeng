@@ -197,10 +197,7 @@ export class ResearchService {
           const previous = s.autonomy!.observation;
           change(s.autonomy!);
           if (s.autonomy!.observation && previous !== s.autonomy!.observation) {
-            s.memoryUse = s.autonomy!.observation.memory.map(item => {
-              const {id,scope,source} = item as import("../plugins/memory/types.js").Memory;
-              return {id,scope,source};
-            });
+            s.memoryUse = this.memory.references(s.autonomy!.observation.memory);
           }
           const phase = s.autonomy!.phase;
           s.status = phase === "COMPLETED" ? "completed" : phase === "FAILED" ? "failed" : phase === "WAITING" || phase === "PAUSED" ? (s.autonomy!.approvalId ? "waiting_approval" : "waiting_input") : "running";

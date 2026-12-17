@@ -1,8 +1,8 @@
 // MemoryStore：分层记忆的持久化。
 // 保存到 ~/.lin/memory/memories.jsonl（追加写）；
 // 变更（更新/删除）时整文件重写为临时文件 + renameSync 原子替换。
-// 与 task-store 同一模式，不引入新依赖。
-// Created on 2026-12-15
+// 受控分区走独立索引，旧的无范围查询只返回 JSONL。
+// Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 
 import { randomUUID } from "node:crypto";
@@ -20,6 +20,7 @@ import {
 import { homedir } from "node:os";
 import path from "node:path";
 import { getYunfengDataDir } from "../../task/task-store.js";
+import { ScopedMemoryStore } from "../../runtime/storage/memory.js";
 import type { Memory } from "./types.js";
 
 const MEMORY_DIR = "memory";
@@ -43,6 +44,7 @@ export interface MemoryStoreOptions {
  * 启动时全量载入内存 Map；写操作同步落盘（当前规模完全够用）。
  */
 export class MemoryStore {
+  readonly scoped: ScopedMemoryStore;
   private readonly dataDir: string;
   private readonly now: () => string;
   private readonly memories = new Map<string, Memory>();
@@ -52,6 +54,7 @@ export class MemoryStore {
     this.now = options.now ?? (() => new Date().toISOString());
     const dir = getMemoryDir(this.dataDir);
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+    this.scoped = new ScopedMemoryStore(path.join(dir, "scoped.sqlite"));
     this.loadAll();
   }
 

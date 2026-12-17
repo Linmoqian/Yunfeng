@@ -92,6 +92,10 @@ export async function runtimeRequest(
 async function dispatchRuntime(
   method: string, path: string, input: () => Record<string, unknown> | Promise<Record<string, unknown>>,
 ) {
+  if (path === "/runtime/memory") {
+    const { memoryRequest } = await import("./runtime-memory.js");
+    return memoryRequest(method, await input());
+  }
   const budget = path.match(/^\/runtime\/(?:tasks\/([^/]+)\/)?budget$/);
   if (budget) {
     const { budgetRequest } = await import("./runtime-budget.js");

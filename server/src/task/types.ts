@@ -36,7 +36,7 @@ export interface TaskState {
   projectKey?: string;
   allowedTools?: string[];
   workflow?: import("./personal-workflow.js").PersonalWorkflow;
-  memoryUse?: Array<{ id: string; scope: "project" | "global"; source: string }>;
+  memoryUse?: Array<{ id: string; scope: "project" | "global" | "task" | "agent" | "team"; source: string; version?: number | string }>;
   title: string;
   source: TaskSource;
   mode?: "development" | "research";

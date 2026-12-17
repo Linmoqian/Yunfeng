@@ -66,12 +66,15 @@ export class ProjectCore implements AgentCore {
     private readonly horizon?: (domain: HorizonDomain) => Promise<unknown>, private readonly feedback?: FeedbackSink) {}
   async observe(): Promise<State> {
     const task = this.task();
-    const records = this.memory.effective(task.projectKey, task.autonomy!.goal);
+    const records = this.memory.forTask(task, task.autonomy!.goal);
     const state = await withToolScope({ signal: this.signal }, () => buildContext(task, records));
     const sequence=assignedSequence(task.id);
     if (sequence) state.facts.push({key:"hardware.sequence",value:sequence,timestamp:new Date().toISOString(),source:"station"});
     if (this.graphStatus) state.facts.push({ key: "component.research-graph", value: this.graphStatus(), timestamp: new Date().toISOString(), source: "UI interaction" });
     return state;
+  }
+  private forModel(state: State): State {
+    return { ...state, memory: this.memory.forModel(this.task(), state.memory) };
   }
   async plan(state: State): Promise<Plan> {
     const task = this.task();
@@ -83,11 +86,11 @@ export class ProjectCore implements AgentCore {
     }
     this.decision = tree;
     if (checkpoint.plan?.decision === "pause" && checkpoint.plan.pendingPublication) {
-      return republish(task, state, this.reason, this.signal);
+      return republish(task, this.forModel(state), this.reason, this.signal);
     }
     const prior = await missionResult(task, tree);
     if (prior) return prior;
-    const proposal = parseProposal(await this.strategy("decide", { goal: checkpoint.goal, state, tree, previous: checkpoint.learning }, AbortSignal.any([this.signal, AbortSignal.timeout(120_000)])));
+    const proposal = parseProposal(await this.strategy("decide", { goal: checkpoint.goal, state: this.forModel(state), tree, previous: checkpoint.learning }, AbortSignal.any([this.signal, AbortSignal.timeout(120_000)])));
     if (proposal.mission_condition) await projectPath(task.cwd, proposal.mission_condition.path);
     for (const path of proposal.observe_paths) await projectPath(task.cwd, path);
     tree = decide(tree, proposal); this.decision = tree;
@@ -97,7 +100,7 @@ export class ProjectCore implements AgentCore {
     if (proposal.decision !== "select" || !tree.selectedId || !tree.mission.condition) return { decision: "pause", reason: !tree.mission.condition ? `需要科学家明确长期目标的实测验收条件：${proposal.reason}` : proposal.decision === "complete" ? "决策模型声明完成，但长期目标实测验收未通过" : tree.reason, steps: [] };
     if (this.relate) { tree = await this.relate(tree, tree.selectedId, this.signal); this.decision = tree; }
     const node = tree.nodes.find((n) => n.id === tree.selectedId)!;
-    const plan = parsePlan(await this.reason("plan", { goal: node.objective, mission: tree.mission, node, state, previous: checkpoint.learning, permissions: checkpoint.permissions }, AbortSignal.any([this.signal, AbortSignal.timeout(120_000)])));
+    const plan = parsePlan(await this.reason("plan", { goal: node.objective, mission: tree.mission, node, state: this.forModel(state), previous: checkpoint.learning, permissions: checkpoint.permissions }, AbortSignal.any([this.signal, AbortSignal.timeout(120_000)])));
     return { ...plan, node_id: node.id };
   }
   async execute(plan: Plan): Promise<Result> {
@@ -136,7 +139,7 @@ export class ProjectCore implements AgentCore {
     const learning = validateLiteratureLearning(context, parseLearning(await this.reason("reflect", context, AbortSignal.any([this.signal, AbortSignal.timeout(120_000)]))));
     this.signal.throwIfAborted();
     // 重启重试反思时，用作业引用去重；候选知识不会被自动当作实测事实。
-    if (!this.memory.list({ projectKey: task.cwd }).some((m) => m.refId === result.job_id)) {
+    if (this.memory.enabled && !this.memory.list({ projectKey: task.cwd }).some((m) => m.refId === result.job_id)) {
       this.memory.add({ kind: "episode", content: learning.summary, lesson: JSON.stringify({ evaluation: result.evaluation, knowledge_update: learning.knowledge_update, next_question: learning.next_question }) },
         { source: "agent_inferred", scope: "project", projectKey: task.cwd, refId: result.job_id });
     }
