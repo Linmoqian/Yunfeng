@@ -50,20 +50,23 @@ export async function replay(flow: Awaited<ReturnType<typeof lab>>, seq: number)
 }
 
 export async function lab(
-  t: TestContext, response: (phase: string, context: unknown) => object | undefined,
-  options: Record<string, unknown> = {}, prepare?: (cwd: string) => void,
+  t: TestContext, response: (phase: string, context: unknown, messages: { role: string; content: unknown }[]) => object | undefined,
+  options: Record<string, unknown> = {},
+  prepare?: (cwd: string, api: Awaited<ReturnType<typeof start>>["api"]) => void | Promise<void>,
   usage?: { prompt_tokens: number; completion_tokens: number; total_tokens: number },
+  limits = { contextWindow: 32000, maxTokens: 4000 },
 ) {
   const root = mkdtempSync(join(tmpdir(), "yf-inference-"));
   const calls: string[] = [];
   const endpoint = createServer(async (req, res) => {
     let body = "";
     for await (const chunk of req) body += chunk;
-    const content = JSON.parse(body).messages.at(-1).content;
+    const { messages } = JSON.parse(body);
+    const content = messages.at(-1).content;
     const text = typeof content === "string" ? content : content.map((p: { text: string }) => p.text).join("");
     const { phase, context } = JSON.parse(text);
     calls.push(phase);
-    const value = response(phase, context);
+    const value = response(phase, context, messages);
     if (!value) return;
     if (value instanceof Response) {
       res.writeHead(value.status, { "Content-Type": "application/json" });
@@ -83,7 +86,7 @@ export async function lab(
   assert.ok(address && typeof address === "object");
   const provider = {
     api: "openai-completions", apiKey: "test-only", baseUrl: "http://127.0.0.1:" + address.port + "/v1",
-    models: [{ id: "lab", contextWindow: 32000, maxTokens: 4000 }],
+    models: [{ id: "lab", ...limits }],
   };
   const opened: Array<Awaited<ReturnType<typeof start>>> = [];
   const open = async () => {
@@ -98,7 +101,7 @@ export async function lab(
     await rm(root, { recursive: true, force: true, maxRetries: 9 });
   });
   let server = await open();
-  prepare?.(server.cwd);
+  await prepare?.(server.cwd, server.api);
   const { task } = await server.api("tasks", {
     mode: "research", cwd: server.cwd, message: "建立基线并保留报告",
     model: { provider: "local", modelId: "lab" }, maxCycles: 1, ...options,

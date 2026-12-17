@@ -14,12 +14,13 @@ export interface ModelActivity extends Activity {
   cycle: number;
   version: 1;
   model: TaskModelRef;
+  tokenCeiling?: number;
   costStatus: "reserved" | "unknown";
   usage?: { inputTokens: number; outputTokens: number; totalTokens: number };
 }
 
 type Update = (change: (state: ResearchCheckpoint) => void) => void;
-type Input = { phase: ModelPhase; model: TaskModelRef; context: unknown; policy: string; skills: string[] };
+type Input = { phase: ModelPhase; model: TaskModelRef; context: unknown; policy: string; skills: string[]; tokenCeiling?: number };
 export type UsageReporter = (usage: NonNullable<ModelActivity["usage"]>) => void;
 export type Trace = (input: Input, request: (report: UsageReporter) => Promise<unknown>) => Promise<unknown>;
 interface Entry { cycle: number; digest: string; attemptId: string; value?: unknown }
@@ -61,6 +62,7 @@ export function traceInference(task: TaskState, update: Update): Trace {
     const key = `research:${cycle}:${phase}` + (outcome ? `:${outcome.job_id}` : "");
     const row: ModelActivity = {
       ...beginActivity("model", key, previous), phase, cycle, version: 1, model, costStatus: "reserved",
+      tokenCeiling: input.tokenCeiling,
     };
     const entry = { cycle, digest, attemptId: row.attemptId };
     update(s => {

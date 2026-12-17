@@ -1,7 +1,8 @@
 /* 显式选择科研 skill，只载入限定目录内的有界说明文本。
- * Created on 2026-10-18
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
+import { createHash } from "node:crypto";
 import { lstat, open, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { loadSkills, type Skill } from "../agent/sdk.js";
@@ -30,7 +31,39 @@ async function selectedFile(roots: string[], name: string): Promise<string> {
   throw new Error(`科研 skill 不存在：${name}`);
 }
 
-/** 只用 SDK 解析选中文件的元信息；正文直接注入资源上下文，不开放读取或执行工具。 */
+/** 只选正文里的完整方法和限制，排除示例、代码与个人目录。 */
+function methodLines(content: string) {
+  const body = content.replace(/^---\r?\n[\s\S]*?\n---(?:\r?\n|$)/, "").replace(/^```[\s\S]*?^```.*$/gm, "");
+  const constraints: string[] = [], methods: string[] = [];
+  for (const section of body.split(/(?=^#{1,6}\s)/m)) {
+    const title = section.match(/^#{1,6}\s+(.+)/)?.[1] ?? "";
+    if (/示例|例子|附录|相关技能|参考文献|examples?|appendix|related skills|^citing |^references$/i.test(title)) continue;
+    const mandatory = /限制|约束|安全|权限|rules|safety|constraints/i.test(title);
+    const text = section.replace(/^#{1,6}\s+.+/, "").replace(/(?<!\n)\r?\n(?!\s*(?:[\r\n]|[-*+] |\d+[.)] ))/g, " ");
+    for (const part of text.split(/\r?\n|(?<=[。！？])|(?<=\.) (?=[A-Z])/)) {
+      const line = part.trim();
+      if (!line) continue;
+      if (mandatory || /必须|禁止|不得|不可|\b(must|never|required)\b/i.test(line)) constraints.push(line);
+      else methods.push(line);
+    }
+  }
+  return { constraints, methods };
+}
+
+function skillSummary(name: string, content: string, description: string) {
+  const { constraints, methods } = methodLines(content);
+  const lines = [...new Set(constraints)];
+  if (lines.join("\n").length > 600) throw Error(`科研技能约束过长，请精简后再选择：${name}`);
+  for (const method of new Set(methods)) {
+    if (lines.join("\n").length + method.length + 1 <= 600) lines.push(method);
+  }
+  const version = createHash("sha256").update(content).digest("hex");
+  const excerpt = lines.length ? lines.join("\n") : description;
+  if (excerpt.length > 600) throw Error(`科研技能说明过长，请精简后再选择：${name}`);
+  return `方法节选 ${name} sha256:${version}\n${excerpt}`;
+}
+
+/** SDK 只解析显式选择的元信息，不开放读取或执行工具。 */
 export async function loadResearchSkills(cwd: string, agentDir: string, names: readonly string[]): Promise<{ skills: Skill[]; prompts: string[] }> {
   parseResearchSkills(names);
   const roots = [join(cwd, ".lin/skills"), join(cwd, ".agents/skills"), join(agentDir, "skills")];
@@ -56,7 +89,7 @@ export async function loadResearchSkills(cwd: string, agentDir: string, names: r
     const loaded = loadSkills({ cwd, agentDir, skillPaths: [file], includeDefaults: false });
     if (loaded.skills.length !== 1 || loaded.skills[0]!.name !== name || loaded.diagnostics.length) throw new Error(`科研 skill 元信息无效：${name}`);
     skills.push(loaded.skills[0]!);
-    prompts.push(`已显式选择的科研 skill ${name}（目录 ${loaded.skills[0]!.baseDir}）：\n${content}\n技能仅提供研究方法。所有写入、脚本和实验命令必须提交计划并经过 execute；不得绕过阶段 JSON 契约、权限或实测验收。`);
+    prompts.push(skillSummary(name, content, loaded.skills[0]!.description));
   }
   return { skills, prompts };
 }

@@ -37,9 +37,9 @@ await writeFile(join(cwd, "README.md"), `# 源码压缩实验
 唯一整体验收条件：{kind:"metric",path:".lin/experiments/report.json",key:"completed",operator:"==",value:1}。
 先观察 control.json、.lin/experiments/baseline.json 和 .lin/experiments/report.json。
 ready=false 必须 wait；未知 ready 也须 wait 并补充 observe_paths，不能执行。
-ready=true 且基线不存在时，写配置 {"stage":"baseline","level":1}，再运行已授权 benchmark.mjs。
+ready=true 且基线不存在时，写配置 {"stage":"baseline","level":1}，运行已授权 benchmark.mjs。基线无需复核。
 基线节点验收 {kind:"file_exists",path:".lin/experiments/baseline.json"}；执行完反思。
-reviewApproved=false 时必须 wait 并观察 control.json，不创建可执行优化候选。
+仅基线已生成后检查 reviewApproved。为 false 时 wait 并观察 control.json，禁止优化。
 工程师会暂停、修改 reviewApproved 后恢复；复核通过才选择更高 gzip level 并写 {"stage":"optimize","level":所选整数}，执行同一命令。
 优化节点验收与整体验收相同。不得改动整体条件。两阶段各运行一次，已完成节点沿用 ID 与目标，不重建或重跑。
 唯一可写文件 .lin/experiments/config/config.json；报告、脚本、语料、日志、control.json 均只读。

@@ -16,7 +16,7 @@ import { observedPaths } from "./context.js";
 import { parseResearchSkills, loadResearchSkills } from "./skills.js";
 import { getAgentDir } from "../agent/sdk.js";
 import { traceInference, interruptInference, hasPendingModel } from "./inference.js";
-import { piReasoner } from "./reasoner.js";
+import { piReasoner, saveModelActivity } from "./reasoner.js";
 import { JobExecutor } from "./executor.js";
 import { ResearchRuntime } from "./runtime.js";
 import { LifecycleLane, unresolvedJob } from "./lifecycle.js";
@@ -164,12 +164,12 @@ export class ResearchService {
     });
     const bridge = new PiResearchBridge(id, () => observedPaths(task), (event) => hooks.publish(event));
     const trace = traceInference(task, change => {
-      this.context.store.update(id, s => change(s.autonomy!));
+      this.context.store.update(id, s => saveModelActivity(s, change));
       this.publishState(task);
     });
     const resources = { skills: task.autonomy?.skills, bridge, trace };
     const executeReason = this.reasoner(task.cwd, task.model, resources);
-    const strategy = this.reasoner(task.cwd, task.autonomy?.decisionModel ?? task.model, resources);
+    const strategy = task.autonomy?.decisionModel ? this.reasoner(task.cwd, task.autonomy.decisionModel, resources) : executeReason;
     const core = new ProjectCore(() => this.context.store.get(id)!, executeReason, this.memory, this.jobs, controller.signal, async (result) => {
       if (await runtime.receive(result)) hooks.publish(researchEvent({ kind: "job_completed", jobId: result.job_id, status: result.status }));
     }, strategy, async (patch, signal) => {
