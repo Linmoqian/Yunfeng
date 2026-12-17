@@ -1,5 +1,5 @@
 /* 移动端任务与模型请求、事件流和工作区数据接口
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 // 网关 API 客户端：移动端只通过 yunfeng-gateway 访问电脑侧 Agent。
@@ -13,6 +13,7 @@ import type {
   TaskIntervention,
   TaskListResponse,
   TaskState,
+  TaskSnapshot,
   TaskModelRef,
   TaskStreamEvent,
 } from "./types";
@@ -29,11 +30,84 @@ export interface TaskQuery {
 export type WorkspaceClient = Pick<GatewayClient,
   "loadTasks" | "createTask" | "renameTask" | "loadTaskConversation" | "sendTaskCommand" |
   "loadTaskInterventions" | "resolveIntervention" | "loadModels" | "subscribeTaskEvents" | "subscribeTaskSummary"
->;
+> & Partial<Pick<GatewayClient, "watchTask" | "loadTaskSnapshot">>;
 
 export interface GatewaySettings {
   baseUrl: string;
   token: string;
+}
+
+export interface TaskWrite { taskId: string; expectedGeneration: number; idempotencyKey: string }
+
+export function taskWrite(task: TaskState): TaskWrite | undefined {
+  if (!task.runtime) return;
+  const idempotencyKey = Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, "0")).join("");
+  return { taskId: task.id, expectedGeneration: task.serviceGeneration ?? task.runtime.generation, idempotencyKey };
+}
+
+interface TaskObserver {
+  snapshot(info: TaskSnapshot): void | Promise<void>;
+  event(event: TaskStreamEvent): void;
+  connected(online: boolean): void;
+}
+
+function taskFrame(frame: string, taskId: string) {
+  const lines = frame.split(/\r?\n/);
+  const data = lines.filter(line => line.startsWith("data:")).map(line => line.slice(5)).join("\n");
+  if (!data) return;
+  const event = JSON.parse(data) as TaskStreamEvent;
+  const id = lines.find(line => line.startsWith("id:"))?.slice(3).trim();
+  if (event.taskId !== taskId || !Number.isSafeInteger(event.seq) || String(event.seq) !== id) {
+    throw Error("事件与任务身份不匹配");
+  }
+  return event;
+}
+
+function eventSink(info: TaskSnapshot, observer: TaskObserver) {
+  let cursor = info.task.lastEventSeq;
+  return (frame: string) => {
+    const event = taskFrame(frame, info.task.id);
+    if (!event || event.seq === undefined || event.seq <= cursor) return;
+    if (event.seq !== cursor + 1) throw Error("任务事件需要补齐");
+    if (event.type === "runtime_checkpoint") {
+      const progress = event.data as TaskState["runtime"];
+      if (progress?.generation !== info.generation || progress.workflowId !== info.task.runtime?.workflowId) {
+        throw Error("任务已换代");
+      }
+    }
+    cursor = event.seq;
+    observer.event(event);
+  };
+}
+
+async function readEvents(response: Response, info: TaskSnapshot, observer: TaskObserver) {
+  if (!response.ok || !response.body || !response.headers.get("content-type")?.includes("text/event-stream")) {
+    throw Error("任务事件暂时不可用");
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  const accept = eventSink(info, observer);
+  let buffer = "";
+  try {
+    observer.connected(true);
+    for (;;) {
+      const part = await reader.read();
+      if (part.done) return;
+      buffer += part.value;
+      const frames = buffer.split(/\r?\n\r?\n/);
+      buffer = frames.pop() ?? "";
+      frames.forEach(accept);
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
+
+function writeBody(taskId: string, data: object, guard?: TaskWrite) {
+  if (!guard) return JSON.stringify(data);
+  if (guard.taskId !== taskId) throw Error("任务身份已变化，请重新核对");
+  const { expectedGeneration, idempotencyKey } = guard;
+  if (!Number.isSafeInteger(expectedGeneration) || expectedGeneration < 1 || !idempotencyKey) throw Error("请先同步任务");
+  return JSON.stringify({ ...data, expectedGeneration, idempotencyKey });
 }
 
 const BASE_URL_KEY = "yf-gateway-base-url";
@@ -90,6 +164,7 @@ export class GatewayClient {
     if (!response.ok) {
       throw new Error(await readError(response));
     }
+    if (response.status === 202) throw Error("请求仍在处理中，请稍后核对任务");
     return (await response.json()) as T;
   }
 
@@ -98,6 +173,24 @@ export class GatewayClient {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return (await response.json()) as GatewayHealth;
     });
+  }
+
+  /** 公开网关存活与通过当前凭据访问电脑是两件事。 */
+  async loadServerStatus(signal?: AbortSignal) {
+    const info = await this.request<{ ok: boolean; runtimeGeneration: number }>("/api/health", { signal });
+    if (!info.ok || !Number.isSafeInteger(info.runtimeGeneration) || info.runtimeGeneration < 1) {
+      throw Error("电脑尚未提供可核对的服务代次");
+    }
+    return info.runtimeGeneration;
+  }
+
+  async loadTaskSnapshot(taskId: string, signal?: AbortSignal): Promise<TaskSnapshot> {
+    const generation = await this.loadServerStatus(signal);
+    const { task } = await this.request<{ task: TaskState }>(`/api/tasks/${encodeURIComponent(taskId)}`, { signal });
+    if (task?.id !== taskId || !Number.isSafeInteger(task.lastEventSeq) || task.lastEventSeq < 0) {
+      throw Error("任务身份或事件编号无效，请重新同步");
+    }
+    return { task, generation };
   }
 
   loadTasks(query: TaskQuery = {}): Promise<TaskListResponse> {
@@ -131,18 +224,21 @@ export class GatewayClient {
     }));
   }
 
-  sendTaskCommand(taskId: string, command: TaskCommand): Promise<unknown> {
+  async sendTaskCommand(taskId: string, command: TaskCommand, guard?: TaskWrite): Promise<unknown> {
     return this.request(`/api/tasks/${encodeURIComponent(taskId)}/commands`, {
       method: "POST",
-      body: JSON.stringify(command),
+      body: writeBody(taskId, command, guard),
     });
   }
 
-  renameTask(taskId: string, name: string): Promise<TaskState> {
-    return this.request<{ task: TaskState }>(`/api/tasks/${encodeURIComponent(taskId)}`, {
+  async renameTask(taskId: string, name: string, guard?: TaskWrite): Promise<TaskState> {
+    const data = await this.request<{ task?: TaskState; duplicate?: boolean }>(`/api/tasks/${encodeURIComponent(taskId)}`, {
       method: "PATCH",
-      body: JSON.stringify({ name }),
-    }).then((data) => data.task);
+      body: writeBody(taskId, { name }, guard),
+    });
+    if (data.duplicate) return (await this.loadTaskSnapshot(taskId)).task;
+    if (data.task?.id !== taskId) throw Error("重命名回执与任务身份不一致");
+    return data.task;
   }
 
   loadTaskInterventions(taskId: string): Promise<TaskIntervention[]> {
@@ -151,23 +247,55 @@ export class GatewayClient {
     ).then((data) => data.interventions ?? []);
   }
 
-  resolveIntervention(
+  async resolveIntervention(
     taskId: string,
     requestId: string,
     decision: "approve" | "reject",
     value?: string,
+    guard?: TaskWrite,
   ): Promise<void> {
     return this.request(
       `/api/tasks/${encodeURIComponent(taskId)}/interventions/${encodeURIComponent(requestId)}`,
       {
         method: "POST",
-        body: JSON.stringify({ decision, ...(value ? { value } : {}) }),
+        body: writeBody(taskId, { decision, ...(value ? { value } : {}) }, guard),
       },
     ).then(() => undefined);
   }
 
   loadModels(): Promise<ModelsData> {
     return this.request<ModelsData>("/api/models");
+  }
+
+  /** 断线只重读快照和增量，订阅生命周期不保留任何写入请求。 */
+  watchTask(taskId: string, observer: TaskObserver): () => void {
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer: ReturnType<typeof setTimeout>;
+    let delay = 500;
+    const follow = async () => {
+      try {
+        const info = await this.loadTaskSnapshot(taskId, signal);
+        if (signal.aborted) return;
+        await observer.snapshot(info);
+        if (signal.aborted) return;
+        const path = `/api/tasks/${encodeURIComponent(taskId)}/events?afterSeq=${info.task.lastEventSeq}`;
+        const response = await fetch(this.baseUrl + path, {
+          headers: { Authorization: "Bearer " + this.token, Accept: "text/event-stream" },
+          redirect: "error", signal,
+        });
+        if (response.ok) delay = 500;
+        await readEvents(response, info, observer);
+      } catch {
+        // 断流、游标异常和代次变化均先重新读取权威快照。
+      }
+      if (signal.aborted) return;
+      observer.connected(false);
+      timer = setTimeout(follow, delay);
+      delay = Math.min(8000, delay * 2);
+    };
+    void follow();
+    return () => { controller.abort(); clearTimeout(timer); };
   }
 
   /**

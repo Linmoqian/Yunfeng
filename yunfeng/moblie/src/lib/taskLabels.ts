@@ -1,6 +1,15 @@
 // 任务状态展示：列表与看板共用的标签、列顺序与分组。
+// Created on 2026-12-17
+// @author: https://github.com/Linmoqian
 
 import type { TaskState, TaskStatus } from "./types";
+
+export function taskControlHint(task: TaskState | null) {
+  const business = task?.runtime?.business;
+  if (business === "personal") return "请在电脑上管理此工作流";
+  if (business === "team") return "请在所属团队工作区处理派工";
+  return "";
+}
 
 export function statusLabel(task: TaskState): string {
   switch (task.status) {

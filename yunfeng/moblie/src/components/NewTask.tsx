@@ -1,5 +1,5 @@
 /* 选择当前电脑的项目和模型，提交首条消息后才创建任务
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import { Monitor, Folder } from "lucide-react";
@@ -23,6 +23,7 @@ interface Props {
   draft: Draft;
   change: (draft: Draft) => void;
   busy: boolean;
+  offline: boolean;
   open: () => void;
   demo: boolean;
   files: () => void;
@@ -31,7 +32,7 @@ interface Props {
   send: (message: string) => Promise<void>;
 }
 
-export function NewTask({ computer, folders, models, draft, change, busy, open, demo, files, terminal, computers, send }: Props) {
+export function NewTask({ computer, folders, models, draft, change, busy, offline, open, demo, files, terminal, computers, send }: Props) {
   const defaultModel = models.models?.defaultModel;
   return <>
     <SessionBar title="新会话" computer={computer} demo={demo} open={open} files={files} />
@@ -49,7 +50,7 @@ export function NewTask({ computer, folders, models, draft, change, busy, open, 
       </label>
       <p>{busy ? "正在创建任务…" : "发送第一条消息后创建任务"}</p>
     </div>
-    <Composer terminal={terminal} disabled={busy} value={draft.message} onSend={send}
+    <Composer terminal={terminal} disabled={busy || offline} value={draft.message} onSend={send}
       onChange={message => change({ ...draft, message })}>
       <ModelMenu disabled={busy} options={models.options}
         currentModel={draft.model ?? models.findModel(defaultModel?.provider, defaultModel?.modelId)}

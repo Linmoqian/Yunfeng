@@ -1,13 +1,13 @@
 /* 协调项目导航、草稿、任务操作与会话生命周期
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useTask } from "@/hooks/useTask";
 import { useTasks } from "@/hooks/useTasks";
 import { useModels } from "@/hooks/useModels";
-import { useApprovalNotifications, useTaskNotifications } from "@/hooks/useNotifications";
-import type { WorkspaceClient } from "@/lib/gateway";
+import { useTaskNotifications } from "@/hooks/useNotifications";
+import { taskWrite, type WorkspaceClient } from "@/lib/gateway";
 import type { TaskState } from "@/lib/types";
 import { Sidebar, type Panel } from "./Sidebar";
 import { NewTask, type Draft } from "./NewTask";
@@ -81,7 +81,6 @@ function useWorkspace(props: Props) {
     return () => setBack(undefined);
   }, [previous, setBack]);
   useTaskNotifications(tasks.tasks, props.notify && !term);
-  useApprovalNotifications(task.approvals.length, task.approvals[0]?.title ?? null, props.notify);
 
   useEffect(() => {
     const timer = setTimeout(() => setTerm(query.trim()), 200);
@@ -113,19 +112,19 @@ function useWorkspace(props: Props) {
     }
   };
 
-  const sheet = action && <TaskActionSheet task={action} open onClose={closeAction}
+  const sheet = action && <TaskActionSheet task={action} open offline={props.online !== true} onClose={closeAction}
     onRename={name => apply(async () => {
-      const updated = await props.client.renameTask(action.id, name);
+      const updated = await props.client.renameTask(action.id, name, taskWrite(action));
       if (task.task?.id === action.id) pick(updated);
     })}
     onArchive={() => apply(async () => {
-      await props.client.sendTaskCommand(action.id, { type: "archive" });
+      await props.client.sendTaskCommand(action.id, { type: "archive" }, taskWrite(action));
       if (task.task?.id === action.id) { closeTask(); start(true); show(narrow); }
     })}
-    onReopen={() => apply(() => props.client.sendTaskCommand(action.id, { type: "reopen" }))}
+    onReopen={() => apply(() => props.client.sendTaskCommand(action.id, { type: "reopen" }, taskWrite(action)))}
     onRetry={() => apply(async () => {
-      await props.client.sendTaskCommand(action.id, { type: "retry" });
-      pick({ ...action, status: "running" });
+      await props.client.sendTaskCommand(action.id, { type: "retry" }, taskWrite(action));
+      pick(action);
     })} />;
   return { query, setQuery, view, setView, creating, start, setAction, toast, say, task, tasks, models, drawer, show, narrow, initial, pick, sheet };
 }
@@ -188,7 +187,7 @@ export function Workspace(props: Props) {
     <AppShell covered={!!w.view} home={home} narrow={w.narrow} open={w.drawer} change={w.show}>
       {!current && !w.creating && !w.tasks.error ? <p className="empty-hint">加载会话…</p> :
         !current ? <NewTask computer={props.computer} draft={draft} change={change}
-        folders={w.tasks.folders} models={w.models} busy={busy} send={create}
+        folders={w.tasks.folders} models={w.models} busy={busy} offline={props.online !== true} send={create}
         open={() => w.show(true)} demo={props.demo} files={() => props.onPanel("files")} terminal={() => props.onPanel("terminal")} computers={() => props.onPanel("computers", true)} /> :
         <Suspense fallback={<p className="empty-hint">加载对话…</p>}>
           <ChatPanel key={id} computer={props.computer} demo={props.demo} files={() => props.onPanel("files")} terminal={() => props.onPanel("terminal")} task={w.task} models={w.models} online={props.online}

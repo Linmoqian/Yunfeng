@@ -1,4 +1,6 @@
 // 移动端 API 联通性检测：使用与前端完全相同的 GatewayClient 调用电脑侧网关。
+// Created on 2026-12-17
+// @author: https://github.com/Linmoqian
 // 覆盖：health / 未认证拒绝 / 任务列表 / 创建任务 / 对话 / 命令 / 重命名 / SSE 事件流。
 // 设置 PROMPT 后还会真实调用模型：创建任务即发送消息，等待 Agent 完成并核对回复。
 //
@@ -11,7 +13,9 @@ import type { SessionMessage, TaskStreamEvent } from "../src/lib/types.ts";
 
 const baseUrl = (process.env.GATEWAY_URL ?? "http://127.0.0.1:8787").replace(/\/+$/, "");
 const token = process.env.GATEWAY_TOKEN ?? "";
-const prompt = (process.env.PROMPT ?? "").trim();
+// Windows 命令行自带 PROMPT，缺省值不能作为模型请求发出。
+const rawPrompt = (process.env.PROMPT ?? "").trim();
+const prompt = process.platform === "win32" && rawPrompt.toUpperCase() === "$P$G" ? "" : rawPrompt;
 const modelTimeoutMs = Number(process.env.MODEL_TIMEOUT_MS ?? 180_000);
 
 let failed = false;
@@ -123,7 +127,7 @@ async function main(): Promise<void> {
   pass(`任务对话 ok: messages=${conversation.length}`);
 
   // 6) Agent 命令转发（getQueue 无副作用，验证命令通道）
-  const commandResult = await client.sendTaskCommand(created.task.id, { type: "getQueue" } as never).catch((e: unknown) => fail(`命令转发失败: ${e instanceof Error ? e.message : String(e)}`));
+  const commandResult = await client.sendTaskCommand(created.task.id, { type: "getQueue" }).catch((e: unknown) => fail(`命令转发失败: ${e instanceof Error ? e.message : String(e)}`));
   assert(typeof commandResult === "object" || Array.isArray(commandResult), "命令返回结果异常");
   pass(`命令转发 ok: getQueue -> ${JSON.stringify(commandResult).slice(0, 80)}`);
 

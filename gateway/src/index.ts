@@ -1,5 +1,5 @@
 // 网关进程入口，转发移动端请求到桌面端 Agent 服务。
-// Created on 2026-12-15
+// Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 // 启动协议行：YF_GATEWAY_READY <host> <port> <token> <upstream>
 
@@ -48,8 +48,8 @@ server.on("error", (error) => {
 server.listen(config.port, config.host, () => {
   logger.info(`[启动] 监听 http://${config.host}:${config.port} upstream=${config.upstream}`);
   logger.info(`[启动] 局域网地址=${lanAddresses().join(",") || "未发现非回环 IPv4 地址"}`);
-  logger.info(`[启动] 认证已启用 token=${config.authToken}（移动端使用 Authorization: Bearer <token>）`);
-  logger.info(`[启动] 允许路径=${config.allowAll ? "/api/*（排除硬件服务）" : "/api/tasks*,/api/sessions*,/api/models,/api/models-config"}`);
+  logger.info("[启动] 已启用移动凭据校验");
+  logger.info(`[启动] 允许路径=/api/health,/api/tasks*,/api/sessions*,/api/models${config.allowAll ? ",GET /api/files/*" : ""}`);
   // 桌面端组件读取该行获取连接参数（保持 PI_SIDECAR_READY / YF_MOBILE_READY 风格）。
   console.log(`YF_GATEWAY_READY ${config.host} ${config.port} ${config.authToken} ${config.upstream}`);
 });

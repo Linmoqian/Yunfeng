@@ -1,5 +1,5 @@
 // 网关核心按令牌和路径授权转发 HTTP 与 SSE。
-// Created on 2026-12-15
+// Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 // 移动端只与网关通信；网关把允许的 /api 请求转发给本机桌面端服务，
 // 并在入口、SSE 生命周期与上游故障处输出关键日志。
@@ -10,6 +10,8 @@ import { once } from "node:events";
 import type { GatewayConfig } from "./config.js";
 import { createLogger, silentLogger, type Logger } from "./logger.js";
 import { SseEventParser } from "./sse-log.js";
+import { mobilePath, mobileBody } from "./mobile-access.js";
+import { mobileProjection } from "./mobile-projection.js";
 
 const SERVICE_VERSION = "0.1.0";
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
@@ -80,18 +82,6 @@ function applyCors(res: ServerResponse, config: GatewayConfig): void {
   res.setHeader("Access-Control-Max-Age", "600");
 }
 
-/** 默认最小权限：移动端看任务/对话与选择模型所需的路由。 */
-function isAllowedPath(pathname: string, config: GatewayConfig): boolean {
-  if (pathname.startsWith("/api/") === false) return false;
-  // 站点管理与工作台证据仅允许本机直连，通配模式也不扩大授权。
-  if (pathname === "/api/hardware" || pathname.startsWith("/api/hardware/")) return false;
-  if (config.allowAll) return true;
-  for (const prefix of ["/api/tasks", "/api/sessions"]) {
-    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return true;
-  }
-  return pathname === "/api/models" || pathname === "/api/models-config";
-}
-
 function filterRequestHeaders(req: IncomingMessage): Headers {
   const headers = new Headers();
   for (const [name, value] of Object.entries(req.headers)) {
@@ -145,6 +135,41 @@ export interface GatewayOptions {
   logger?: Logger;
 }
 
+async function pumpBody(
+  res: ServerResponse,
+  body: ReadableStream<Uint8Array>,
+  onDone: (bytes: number) => void,
+): Promise<void> {
+  const reader = body.getReader();
+  let bytes = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (res.writableEnded || res.destroyed) return;
+      bytes += value.byteLength;
+      const canContinue = res.write(Buffer.from(value));
+      if (canContinue === false) await once(res, "drain");
+    }
+  } finally {
+    if (res.writableEnded === false && res.destroyed === false) res.end();
+  }
+  onDone(bytes);
+}
+
+async function mobileRequest(req: IncomingMessage, res: ServerResponse, path: string, method: string, logger: Logger) {
+  if (method === "GET" || method === "HEAD") return;
+  try {
+    const body = await readRequestBody(req);
+    if (mobileBody(path, body)) return body;
+    json(res, 404, errorBody("not_found", "移动端未开放该操作"));
+  } catch (error) {
+    json(res, 413, errorBody("body_too_large", error instanceof Error ? error.message : String(error)));
+    logger.warn(`[拒绝] client=${clientIp(req)} method=${method} path=${path} reason=body_too_large`);
+  }
+  return null;
+}
+
 export function createGateway(config: GatewayConfig, options: GatewayOptions = {}): Gateway {
   const logger = options.logger ?? createLogger();
   let healthCheckedAt = 0;
@@ -176,9 +201,8 @@ export function createGateway(config: GatewayConfig, options: GatewayOptions = {
       version: SERVICE_VERSION,
       auth: { required: true, header: "Authorization: Bearer <token> 或 X-Yunfeng-Token" },
       upstream: { url: config.upstream, reachable },
-      allowedPaths: config.allowAll
-        ? ["/api/*", "!/api/hardware", "!/api/hardware/*"]
-        : ["/api/tasks*", "/api/sessions*", "/api/models", "/api/models-config"],
+      allowedPaths: ["/api/health", "/api/tasks*", "/api/sessions*", "/api/models",
+        ...(config.allowAll ? ["/api/files/*"] : [])],
     });
   }
 
@@ -191,18 +215,9 @@ export function createGateway(config: GatewayConfig, options: GatewayOptions = {
     localUrl.searchParams.delete("token");
     const target = new URL(`${localUrl.pathname}${localUrl.search}`, config.upstream);
 
-    let requestBytes = 0;
-    let body: Buffer | undefined;
-    if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
-      try {
-        body = await readRequestBody(req);
-        requestBytes = body.length;
-      } catch (error) {
-        json(res, 413, errorBody("body_too_large", error instanceof Error ? error.message : String(error)));
-        logger.warn(`[拒绝] client=${ip} method=${method} path=${localUrl.pathname} reason=body_too_large`);
-        return;
-      }
-    }
+    const body = await mobileRequest(req, res, localUrl.pathname, method, logger);
+    if (body === null) return;
+    const requestBytes = body?.length ?? 0;
 
     const headers = filterRequestHeaders(req);
     headers.set("x-forwarded-for", ip);
@@ -214,7 +229,7 @@ export function createGateway(config: GatewayConfig, options: GatewayOptions = {
         method,
         headers,
         ...(body ? { body } : {}),
-        redirect: "follow",
+        redirect: "error",
       });
     } catch (error) {
       const cause = error instanceof Error ? error.message : String(error);
@@ -223,6 +238,7 @@ export function createGateway(config: GatewayConfig, options: GatewayOptions = {
       return;
     }
 
+    upstreamRes = await mobileProjection(localUrl.pathname, upstreamRes);
     res.writeHead(upstreamRes.status, filterResponseHeaders(upstreamRes.headers));
 
     if (upstreamRes.body === null) {
@@ -251,28 +267,6 @@ export function createGateway(config: GatewayConfig, options: GatewayOptions = {
         `[请求] client=${ip} method=${method} path=${localUrl.pathname} auth=ok status=${upstreamRes.status} duration_ms=${elapsed} request_bytes=${requestBytes} response_bytes=${bytes}`,
       );
     });
-  }
-
-  async function pumpBody(
-    res: ServerResponse,
-    body: ReadableStream<Uint8Array>,
-    onDone: (bytes: number) => void,
-  ): Promise<void> {
-    const reader = body.getReader();
-    let bytes = 0;
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (res.writableEnded || res.destroyed) return;
-        bytes += value.byteLength;
-        const canContinue = res.write(Buffer.from(value));
-        if (canContinue === false) await once(res, "drain");
-      }
-    } finally {
-      if (res.writableEnded === false && res.destroyed === false) res.end();
-    }
-    onDone(bytes);
   }
 
   async function pumpSse(
@@ -353,7 +347,7 @@ export function createGateway(config: GatewayConfig, options: GatewayOptions = {
         return;
       }
 
-      if (isAllowedPath(localUrl.pathname, config) === false) {
+      if (!mobilePath(localUrl.pathname, method, config.allowAll)) {
         json(res, 404, errorBody("not_found", "未开放该路径；移动端默认只能访问 /api/tasks、/api/sessions 与 /api/models"));
         logger.warn(`[拒绝] client=${ip} method=${method} path=${localUrl.pathname} reason=path_not_allowed`);
         return;

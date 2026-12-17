@@ -1,4 +1,6 @@
 // 任务视图状态与事件归约：useTask 的纯逻辑部分。
+// Created on 2026-12-17
+// @author: https://github.com/Linmoqian
 // SSE 事件到 UI 状态的映射集中在此，便于单测与控制 hook 行数。
 
 import type { SessionMessage, TaskState, TaskStreamEvent } from "./types";
@@ -26,10 +28,14 @@ export interface TaskViewState {
 export type TaskViewAction =
   | { type: "stream-event"; event: TaskStreamEvent }
   | { type: "open"; task: TaskState }
+  | { type: "progress"; task: TaskState }
   | { type: "conversation"; messages: SessionMessage[] }
   | { type: "interventions"; approvals: ApprovalCard[] }
-  | { type: "user-message"; message: SessionMessage }
   | { type: "close" }
+  | CommandFeedback;
+
+type CommandFeedback =
+  | { type: "user-message"; message: SessionMessage }
   | { type: "stream-connected"; connected: boolean }
   | { type: "error"; message: string }
   | { type: "abort" }
@@ -168,14 +174,23 @@ export function taskViewReducer(state: TaskViewState, action: TaskViewAction): T
       return handleStreamEvent(state, action.event);
     case "open":
       return { ...initialTaskView(), task: action.task, streamStatus: "connecting" };
+    case "progress":
+      return state.task?.id === action.task.id ? { ...state, task: action.task } : state;
     case "conversation":
       return { ...state, messages: action.messages };
     case "interventions":
       return { ...state, approvals: action.approvals };
-    case "user-message":
-      return { ...state, error: null, messages: [...state.messages, action.message] };
     case "close":
       return initialTaskView();
+    default:
+      return commandFeedback(state, action);
+  }
+}
+
+function commandFeedback(state: TaskViewState, action: CommandFeedback): TaskViewState {
+  switch (action.type) {
+    case "user-message":
+      return { ...state, error: null, messages: [...state.messages, action.message] };
     case "stream-connected":
       return { ...state, streamStatus: action.connected ? "idle" : "connecting" };
     case "error":

@@ -1,5 +1,5 @@
 /* 列表与看板只映射业务状态，外观和反馈由共享组件库维护。
- * Created on 2026-10-19
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import { Capsule, type CapsuleProps } from "@yunfeng/ui";
@@ -11,8 +11,8 @@ const tones: Record<TaskStatus, CapsuleProps["tone"]> = {
   failed: "danger", completed: "success", archived: "neutral",
 };
 
-export function TaskStatusCapsule({ task }: { task: TaskState }) {
+export function TaskStatusCapsule({ task, label }: { task: TaskState; label?: string }) {
   return <Capsule tone={tones[task.status]} status={task.status} value={task.status} animateOnMount={false}>
-    {statusLabel(task)}
+    {label ?? statusLabel(task)}
   </Capsule>;
 }

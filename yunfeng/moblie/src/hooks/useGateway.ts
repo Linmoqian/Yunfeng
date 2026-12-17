@@ -1,5 +1,5 @@
 /* 仅在真实电脑模式下检测网关连接
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 // 网关连接管理：设置持久化在本地，应用启动时直接读取，不再在设备内启动任何后端进程。
@@ -15,8 +15,12 @@ import {
   type GatewaySettings,
 } from "../lib/gateway";
 
-/** 健康探测间隔；网关侧 health 有 5s 缓存，频率无需更高。 */
+/** 以当前凭据读取电脑服务代次，超时或失效时禁止提交。 */
 const HEALTH_POLL_MS = 15_000;
+
+function probe(target: GatewaySettings) {
+  return new GatewayClient(target.baseUrl, target.token).loadServerStatus(AbortSignal.timeout(8_000));
+}
 
 export interface UseGatewayResult {
   connectionId: number;
@@ -38,7 +42,7 @@ export function useGateway(enabled = true): UseGatewayResult {
   const [online, setOnline] = useState<boolean | null>(null);
   const [testing, setTesting] = useState(false);
   const [testError, setTestError] = useState<string | null>(null);
-  const checking = useRef(false);
+  const checking = useRef(0);
 
   const configured = isGatewayConfigured(settings);
   const client = useMemo(
@@ -47,24 +51,22 @@ export function useGateway(enabled = true): UseGatewayResult {
   );
 
   const checkOnline = useCallback(async () => {
-    if (checking.current) return;
+    const attempt = ++checking.current;
     const current = loadGatewaySettings();
     if (isGatewayConfigured(current) === false) {
       setOnline(null);
       return;
     }
-    checking.current = true;
     try {
-      const health = await new GatewayClient(current.baseUrl, current.token).checkHealth();
-      setOnline(health.ok && health.upstream?.reachable !== false);
+      await probe(current);
+      if (attempt === checking.current) setOnline(true);
     } catch {
-      setOnline(false);
-    } finally {
-      checking.current = false;
+      if (attempt === checking.current) setOnline(false);
     }
   }, []);
 
   const save = useCallback((next: GatewaySettings) => {
+    ++checking.current;
     saveGatewaySettings(next);
     changeConnection(n => n + 1);
     setOnline(null);
@@ -79,11 +81,8 @@ export function useGateway(enabled = true): UseGatewayResult {
     setTesting(true);
     setTestError(null);
     try {
-      const health = await new GatewayClient(target.baseUrl, target.token).checkHealth();
-      if (target.baseUrl === settings.baseUrl && target.token === settings.token) {
-        setOnline(health.ok && health.upstream?.reachable !== false);
-      }
-      return health.ok && health.upstream?.reachable !== false;
+      await probe(target);
+      return true;
     } catch (e) {
       setTestError(e instanceof Error ? e.message : String(e));
       return false;
@@ -98,7 +97,7 @@ export function useGateway(enabled = true): UseGatewayResult {
     void checkOnline();
     const timer = window.setInterval(() => void checkOnline(), HEALTH_POLL_MS);
     const onWindowOnline = () => void checkOnline();
-    const onWindowOffline = () => setOnline(false);
+    const onWindowOffline = () => { ++checking.current; setOnline(false); };
     const onVisibility = () => {
       if (document.visibilityState === "visible") void checkOnline();
     };
@@ -106,12 +105,13 @@ export function useGateway(enabled = true): UseGatewayResult {
     window.addEventListener("offline", onWindowOffline);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
+      ++checking.current;
       window.clearInterval(timer);
       window.removeEventListener("online", onWindowOnline);
       window.removeEventListener("offline", onWindowOffline);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [configured, enabled, checkOnline]);
+  }, [configured, enabled, checkOnline, connectionId]);
 
   return { connectionId, settings, configured, client, online, testing, testError, save, testConnection, checkOnline };
 }

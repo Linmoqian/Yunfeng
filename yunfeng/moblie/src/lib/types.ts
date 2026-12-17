@@ -1,4 +1,6 @@
 // 移动端薄客户端协议类型：镜像电脑侧 yunfeng-server / yunfeng-gateway 的任务契约。
+// Created on 2026-12-17
+// @author: https://github.com/Linmoqian
 // 后端事实来源在电脑侧，这里只定义 API 边界类型。
 
 export type TaskStatus =
@@ -24,6 +26,10 @@ export interface TaskModelRef {
 }
 
 export interface TaskState {
+  /** 当前连接已核实的服务代次，与上次落盘的任务代次分开。 */
+  serviceGeneration?: number;
+  runtime?: RuntimeProgress;
+  summary?: RuntimeSummary;
   schemaVersion: number;
   id: string;
   sessionId: string;
@@ -45,7 +51,37 @@ export interface TaskState {
   lastEventSeq: number;
 }
 
+export interface RuntimeProgress {
+  schemaVersion: 1;
+  workflowId: string;
+  goalId: string;
+  runId: string;
+  agentId: string;
+  version: number;
+  generation: number;
+  business: "development" | "research" | "team" | "personal";
+  desired: "active" | "paused" | "stopped";
+  actual: "running" | "waiting" | "approval" | "paused" | "completed" | "failed" | "archived" | "reconciling";
+}
+
+export interface RuntimeSummary {
+  nodeId?: string;
+  cycle?: number;
+  phase?: string;
+  planVersion?: number;
+  trigger?: string;
+  assignmentStatus?: string;
+  activities: Array<{
+    activityId: string; kind: string; attempt: number; startedAt: string; completedAt?: string;
+    receipt?: string; status: "running" | "succeeded" | "failed" | "unknown" | "cancelled";
+  }>;
+  receipts: Array<{ id: string; action: string; at: string; late?: boolean }>;
+}
+
+export interface TaskSnapshot { task: TaskState; generation: number }
+
 export type TaskCommand =
+  | { type: "getQueue" }
   | { type: "prompt"; message: string }
   | { type: "steer"; message: string }
   | { type: "followUp"; message: string }

@@ -1,5 +1,5 @@
 // 网关集成测试，使用 mock 上游验证认证、路径白名单、SSE 透传与故障日志。
-// Created on 2026-12-15
+// Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 
 import assert from "node:assert/strict";
@@ -43,6 +43,26 @@ async function startUpstream(): Promise<UpstreamFixture> {
     lastEventId = req.headers["last-event-id"];
 
     if (url.pathname === "/health") return json(res, 200, { ok: true });
+
+    if (url.pathname === "/api/sessions/redirect") {
+      res.writeHead(302, { Location: "/api/files/a" });
+      return res.end();
+    }
+
+    if (url.pathname === "/api/tasks/legacy/events") {
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
+      res.write(':\n\nid: 7\r\ndata: {"type":"thinking_delta","taskId":"legacy",');
+      await new Promise<void>(resolve => setImmediate(resolve));
+      res.write('\r\ndata: "seq":7,"data":{"delta":"internal-marker"}}\r\n\r\n');
+      return res.end('id: 8\ndata: {"type":"message_delta","taskId":"legacy","seq":8,"data":{"delta":"公开内容"}}\n\n');
+    }
+
+    if (url.pathname.endsWith("/conversation") || url.pathname.endsWith("/context")) {
+      return json(res, 200, { context: { messages: [{ role: "assistant", content: [
+        { type: "thinking", thinking: "internal-marker", thinkingSignature: "internal-marker" },
+        { type: "text", text: "已核对" },
+      ] }], entryIds: ["msg-1"] } });
+    }
 
     if (req.method === "GET" && url.pathname === "/api/tasks") {
       return json(res, 200, {
@@ -172,6 +192,22 @@ test("POST 命令体原样转发并保留 Content-Type", async (t) => {
   assert.deepEqual(body.result.echo, command);
 });
 
+test("旧版上游的会话和任务历史仅向移动端提供公开回答", async t => {
+  const upstream = await startUpstream();
+  const gateway = await startGateway(upstream.port);
+  t.after(() => Promise.all([closeServer(upstream.server), closeServer(gateway.server)]));
+  for (const path of ["tasks/task-1/conversation", "sessions/s1/context"]) {
+    const result = await fetch("http://127.0.0.1:" + gateway.port + "/api/" + path, {
+      headers: { Authorization: "Bearer test-token" },
+    });
+    assert.equal(result.status, 200);
+    const body = await result.json();
+    assert.equal(JSON.stringify(body).includes("internal-marker"), false);
+    assert.deepEqual(body.context.messages[0].content, [{ type: "text", text: "已核对" }]);
+    assert.deepEqual(body.context.entryIds, ["msg-1"]);
+  }
+});
+
 test("SSE 事件流透传并输出连接/事件/关闭日志", async (t) => {
   const upstream = await startUpstream();
   const gateway = await startGateway(upstream.port);
@@ -191,6 +227,22 @@ test("SSE 事件流透传并输出连接/事件/关闭日志", async (t) => {
   assert.ok(gateway.logs.some((line) => line.includes("[SSE] 连接")));
   assert.ok(gateway.logs.some((line) => line.includes("[SSE] 事件") && line.includes("type=agent_start")));
   assert.ok(gateway.logs.some((line) => line.includes("[SSE] 关闭") && line.includes("events=3") && line.includes("key_events=2")));
+});
+
+test("分块 SSE 仅保留内部推理事件的游标，随后公开内容和心跳不丢失", async t => {
+  const upstream = await startUpstream();
+  const gateway = await startGateway(upstream.port);
+  t.after(() => Promise.all([closeServer(upstream.server), closeServer(gateway.server)]));
+  const result = await fetch("http://127.0.0.1:" + gateway.port + "/api/tasks/legacy/events", {
+    headers: { Authorization: "Bearer test-token" },
+  });
+  const text = await result.text();
+  assert.doesNotMatch(text, /internal-marker|thinking_delta/);
+  assert.match(text, /^:\n\nid: 7\n/);
+  const events = text.split("\n").filter(line => line.startsWith("data: ")).map(line => JSON.parse(line.slice(6)));
+  assert.deepEqual(events[0], { type: "runtime_cursor", taskId: "legacy", seq: 7 });
+  assert.equal(events[1].data.delta, "公开内容");
+  assert.equal(gateway.logs.some(line => line.includes("internal-marker")), false);
 });
 
 test("默认白名单拒绝 /api/files，--allow-all 可开放文件接口", async (t) => {
@@ -213,6 +265,17 @@ test("默认白名单拒绝 /api/files，--allow-all 可开放文件接口", asy
     headers: { Authorization: "Bearer test-token" },
   });
   assert.equal(allowed.status, 200);
+});
+
+test("会话重定向不得将移动请求转发到白名单外的文件接口", async t => {
+  const upstream = await startUpstream();
+  const gateway = await startGateway(upstream.port);
+  t.after(() => Promise.all([closeServer(upstream.server), closeServer(gateway.server)]));
+  const response = await fetch("http://127.0.0.1:" + gateway.port + "/api/sessions/redirect", {
+    headers: { Authorization: "Bearer test-token" },
+  });
+  assert.equal(response.status, 502);
+  assert.deepEqual(upstream.seenPaths, ["/api/sessions/redirect"]);
 });
 
 test("OPTIONS 预检免认证并返回 CORS 头", async (t) => {

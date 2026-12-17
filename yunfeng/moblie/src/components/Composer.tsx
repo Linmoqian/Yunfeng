@@ -1,5 +1,5 @@
 /* 会话和新建任务共用的模型选择、输入与发送区域
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -44,7 +44,7 @@ export function Composer({ value, onChange, disabled, isStreaming, onSend, onAbo
             submit();
           }
         }} />
-      {isStreaming ? <button className="composer-button is-danger" title="停止生成"
+      {isStreaming ? <button className="composer-button is-danger" title="停止生成" disabled={disabled}
           onClick={() => void onAbort?.()}><Square size={15} /></button> :
           <button className="composer-button" title="发送" disabled={disabled || !value.trim()}
             onClick={submit}><ArrowUp size={19} /></button>}

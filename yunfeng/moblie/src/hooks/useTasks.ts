@@ -1,5 +1,5 @@
 /* 按当前电脑检索、分页刷新任务并维护可选择的项目目录
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -54,7 +54,7 @@ export function useTasks(client: WorkspaceClient, query: string) {
       timer = window.setTimeout(refresh, 160);
     };
     const unsubscribe = client.subscribeTaskSummary(event => {
-      if (["task_snapshot", "task_updated", "run_settled", "run_failed"].includes(event.type)) update();
+      if (["task_snapshot", "task_updated", "approval_requested", "runtime_checkpoint", "run_settled", "run_failed"].includes(event.type)) update();
     }, connected => { if (connected) update(); });
     return () => {
       currentQuery.current = null;

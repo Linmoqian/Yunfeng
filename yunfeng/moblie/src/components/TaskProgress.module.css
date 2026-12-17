@@ -1,0 +1,36 @@
+/* 沿用会话的分隔线和色彩，移动端保留 44 像素触摸高度。
+ * Created on 2026-12-17
+ * @author: https://github.com/Linmoqian
+ */
+.progress { border-bottom: 1px solid var(--yf-border-divider); flex: none; min-width: 0; }
+.toggle {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  gap: 10px;
+  padding: 5px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--yf-text-primary);
+  text-align: left;
+  font-size: 13px;
+  cursor: pointer;
+}
+.toggle:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: -3px; }
+.toggle[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.action { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.records {
+  max-height: min(34dvh, 260px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 0 16px 10px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.records div { display: grid; grid-template-columns: 4em minmax(0, 1fr); gap: 8px; padding-block: 4px; }
+.records dt, .records code { color: var(--yf-text-secondary); }
+.records dd { margin: 0; overflow-wrap: anywhere; }
+.records code { display: block; font-size: 12px; user-select: text; }
+@media (hover: hover) { .toggle:hover { background: var(--yf-bg-secondary); } }
