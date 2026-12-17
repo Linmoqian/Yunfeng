@@ -251,7 +251,7 @@ const server = createServer(async (req, res) => {
       return sendResult(res, await handleTaskGit(decodeURIComponent(taskGitMatch[1])));
     }
     if (taskGitMatch && method === "POST") {
-      return sendResult(res, await handleTaskGitPush(decodeURIComponent(taskGitMatch[1])));
+      return sendResult(res, await guardedWrite(handleTaskGitPush, decodeURIComponent(taskGitMatch[1]), {}, req.headers.origin, "git-push"));
     }
     const taskGitDiffMatch = route.match(/^\/tasks\/([^/]+)\/git\/diff$/);
     if (taskGitDiffMatch && method === "GET") {
@@ -259,7 +259,7 @@ const server = createServer(async (req, res) => {
     }
     const taskGitCommitMatch = route.match(/^\/tasks\/([^/]+)\/git\/commit$/);
     if (taskGitCommitMatch && method === "POST") {
-      return sendResult(res, await handleTaskGitCommit(decodeURIComponent(taskGitCommitMatch[1]), await readJsonBody(req)));
+      return sendResult(res, await guardedWrite(handleTaskGitCommit, decodeURIComponent(taskGitCommitMatch[1]), await readJsonBody(req), req.headers.origin, "git-commit"));
     }
     const taskPatchMatch = route.match(/^\/tasks\/([^/]+)$/);
     if (taskPatchMatch && method === "PATCH") {

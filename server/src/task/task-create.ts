@@ -14,6 +14,7 @@ import { getTaskContext } from "./task-context.js";
 import { apiError, toApiErrorBody } from "./types.js";
 import { createWorkflow } from "./personal-workflow.js";
 import { validateTaskAgent } from "./runtime-profiles.js";
+import { controlBlock } from "../runtime/storage/control.js";
 
 type Body = Record<string, unknown>;
 
@@ -96,7 +97,7 @@ export async function handleTaskCreate(body: Body): Promise<RouteResult> {
     return problem("bad_request", "工作模式无效");
   }
   if (!existsSync(config.cwd)) return problem("bad_request", `目录不存在: ${config.cwd}`);
-  const denied = validateTaskAgent(body);
+  const denied = controlDenied(body, config.agentId);
   if (denied) return denied;
   try {
     if (body.assignment !== undefined) return await assign(body, config);
@@ -107,4 +108,10 @@ export async function handleTaskCreate(body: Body): Promise<RouteResult> {
   } catch (error) {
     return creationFailure(error);
   }
+}
+
+function controlDenied(body: Body, agentId = "local") {
+  const reason = controlBlock(getTaskContext().store.checkpoints, { runtime: { agentId } });
+  if (reason) return problem("control_held", reason, 409);
+  return validateTaskAgent(body);
 }

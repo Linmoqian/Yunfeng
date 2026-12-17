@@ -2,6 +2,7 @@
 // Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 import { json, jsonError, type RouteResult } from "../routes.js";
+import { controlBlock } from "../runtime/storage/control.js";
 import { currentGeneration } from "../runtime/storage/owner.js";
 import { watchedDirectories } from "../runtime/directory-watch.js";
 import { reserveCommand, settleCommand } from "../runtime/storage/command.js";
@@ -21,6 +22,17 @@ export function submitTask(body: Record<string, unknown>, origin?: string) {
   return handleTaskCreate(body);
 }
 
+function blockedByControl(id: string, scope: string, input: Record<string, unknown>) {
+  const allowed = ["abort", "archive", "complete", "getQueue", "pauseWorkflow", "disableWorkflow"];
+  if (scope === "command" && allowed.includes(String(input.type))) return;
+  if (scope.startsWith("approval:") && input.decision === "reject") return;
+  const { store } = getTaskContext();
+  const task = store.get(id);
+  if (task && controlBlock(store.checkpoints, task)) {
+    return json({ error: { code: "control_held", message: "任务受本机控制，请先核对停止状态", retryable: false } }, 409);
+  }
+}
+
 /** 新客户端可以附带读取时的服务代次，旧连接不能把过期写入带到新进程。 */
 export function guardedWrite(
   action: typeof handleTaskPatch,
@@ -31,6 +43,8 @@ export function guardedWrite(
   if (expectedGeneration !== undefined && expectedGeneration !== currentGeneration()) {
     return json({ error: { code: "stale_generation", message: "服务已换代，请刷新任务后核对", retryable: false } }, 409);
   }
+  const held = blockedByControl(id, scope, input);
+  if (held) return held;
   if (idempotencyKey === undefined) return action(id, input);
   if (typeof idempotencyKey !== "string" || !/^[a-zA-Z0-9_.:-]{1,128}$/.test(idempotencyKey)) return jsonError("无效请求标识", 400);
   return keyedWrite(action, id, input, idempotencyKey, scope);
@@ -82,17 +96,23 @@ export async function runtimeRequest(
   method: string, path: string, origin: string | undefined, read: () => Promise<Record<string, unknown>>,
 ) {
   if (!acceptsLocalOrigin(origin)) return jsonError("禁止跨站访问运行时", 403);
-  if (method === "POST" && path === "/runtime/authority") {
-    const { authorityRequest } = await import("./runtime-authority.js");
-    return authorityRequest(await read());
-  }
-  if (method === "POST" && path === "/runtime/team") {
-    const { teamRequest } = await import("./runtime-team.js");
-    return teamRequest(await read());
-  }
-  if (method === "POST" && path === "/runtime/skills") {
-    const { skillsRequest } = await import("./runtime-skills.js");
-    return skillsRequest(await read());
+  if (method === "POST") {
+    if (path === "/runtime/control") {
+      const { controlRequest } = await import("./runtime-control.js");
+      return controlRequest(await read());
+    }
+    if (path === "/runtime/authority") {
+      const { authorityRequest } = await import("./runtime-authority.js");
+      return authorityRequest(await read());
+    }
+    if (path === "/runtime/team") {
+      const { teamRequest } = await import("./runtime-team.js");
+      return teamRequest(await read());
+    }
+    if (path === "/runtime/skills") {
+      const { skillsRequest } = await import("./runtime-skills.js");
+      return skillsRequest(await read());
+    }
   }
   return dispatchRuntime(method, path, method === "POST" ? read : () => ({}));
 }

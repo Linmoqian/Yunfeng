@@ -123,3 +123,12 @@ test("分歧议题记录参与范围、材料和双方证据，管理者结论�
     { action: "review", ...flow.intent(), decision: "approve", evidence: "receipt.retested" });
   assert.equal(reviewed.assignment.status, "approved");
 });
+
+test("全局紧停后已取得派工的正式成员也不能继续执行", async t => {
+  const flow = await accepted(t);
+  await flow.api("runtime/control", { action: "emergency", scope: "global" });
+  const execute = { action: "execute" as const, ...flow.intent() };
+  await assert.rejects(flow.worker.member.teamTask(flow.url(), execute), /control_held/);
+  const task = (await flow.api("tasks/" + flow.taskId)).task;
+  assert.equal(task.assignment.execution.result, undefined);
+});

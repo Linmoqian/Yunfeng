@@ -3,27 +3,8 @@
 // @author: https://github.com/Linmoqian
 import { digest } from "./workflow-watch.js";
 import { atDeadline } from "../runtime/deadlines.js";
-import { validDeadline } from "../runtime/signals.js";
-
-type Verification = { kind: "verify"; path: string; sha256: string };
-type Missed = Verification | { kind: "skip" | "coalesce" | "review" } | { kind: "catchup"; maxDelayMs: number };
-export type TimeTrigger = { kind: "time"; at: string; missed?: Missed };
-
-function missedPolicy(policy: Missed): Missed {
-  if (policy?.kind === "skip" || policy?.kind === "coalesce" || policy?.kind === "review") return { kind: policy.kind };
-  if (policy?.kind === "catchup" && Number.isSafeInteger(policy.maxDelayMs) && policy.maxDelayMs > 0) {
-    return { kind: "catchup", maxDelayMs: policy.maxDelayMs };
-  }
-  if (policy?.kind === "verify" && typeof policy.path === "string" && /^[0-9a-f]{64}$/.test(policy.sha256)) {
-    return { kind: policy.kind, path: policy.path, sha256: policy.sha256 };
-  }
-  throw Error("无效的漏触发策略");
-}
-
-export function timeTrigger({ at, missed }: TimeTrigger): TimeTrigger {
-  if (!validDeadline(at)) throw Error("需要带时区的计划时间");
-  return { kind: "time", at, missed: missed === undefined ? undefined : missedPolicy(missed) };
-}
+import type { TimeTrigger, Verification } from "./workflow-definition.js";
+export { timeTrigger, type TimeTrigger } from "./workflow-definition.js";
 
 function verify(cwd: string, policy: Verification, wake: () => void, missed: (review: boolean) => void) {
   let active = true;

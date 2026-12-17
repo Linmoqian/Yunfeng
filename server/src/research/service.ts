@@ -7,33 +7,30 @@ import { RelevanceAnalyzer } from "./relevance/analysis.js";
 import { moveRelations } from "./decision/relations.js";
 import { ResearchGraphComponent } from "./graph-component.js";
 import { randomUUID } from "node:crypto";
-import { realpath, stat } from "node:fs/promises";
+import { controlBlock } from "../runtime/storage/control.js";
+import { researchSettings, returnToObservation } from "./settings.js";
 import { getTaskContext } from "../task/task-context.js";
 import { getMemoryContext } from "../plugins/memory/index.js";
 import { ProjectCore, planAuthorized } from "./core.js";
 import { PiResearchBridge } from "./hooks/pi-bridge.js";
 import { observedPaths } from "./context.js";
-import { parseResearchSkills } from "./skills.js";
-import { pinSkills, skillGuard } from "./skill-guard.js";
+import { skillGuard } from "./skill-guard.js";
 import { getAgentDir } from "../agent/sdk.js";
 import { traceInference, interruptInference, hasPendingModel } from "./inference.js";
 import { piReasoner, saveModelActivity } from "./reasoner.js";
 import { JobExecutor } from "./executor.js";
 import { ResearchRuntime } from "./runtime.js";
 import { LifecycleLane, unresolvedJob } from "./lifecycle.js";
-import { researchPermissions } from "./permission.js";
 import { approvalPrompt, approvalScope, refusalReason } from "./risk.js";
 import { validTrust, saveApproval } from "./authority-grants.js";
-import { record, text } from "./validation.js";
+import { text } from "./validation.js";
 import { CommandRejectedError } from "../task/task-runtime.js";
-import { acceptanceFor } from "./acceptance.js";
-import { createDecision } from "./decision/engine.js";
 import { HookLayer } from "./hooks/layer.js";
 import { FileHooks } from "./hooks/files.js";
 import { researchEvent } from "./hooks/types.js";
 import { researchMessageRole } from "./messages.js";
 import { researchComponents } from "./components.js";
-import type { Plan } from "./types.js";
+import type { Plan, Result } from "./types.js";
 import { expireApproval, invalidatePlan, markInterrupted, resumeCheckpoint } from "./recovery.js";
 import { pauseResearch } from "./revisions.js";
 import { guardJobResume, reviewJob } from "./job-review.js";
@@ -41,9 +38,7 @@ import { jobFeedback } from "./tool-feedback.js";
 import { toolArbiter } from "./tool-arbiter.js";
 import { stopResearchJob } from "./terminal.js";
 import { taskHorizon } from "./horizon-ports.js";
-import { projectAgent } from "../runtime/storage/profiles.js";
 import { ResearchScheduler } from "./scheduler.js";
-import { parseBudget } from "../runtime/budget.js";
 import type { TaskCommand, TaskModelRef, TaskState } from "../task/types.js";
 
 const phaseLabels = { OBSERVING: "观察项目", PLANNING: "制定计划", EXECUTING: "提交实验", WAITING: "等待事件", REFLECTING: "核对与反思", PAUSED: "已暂停", COMPLETED: "目标已验收", FAILED: "需要处理" };
@@ -59,7 +54,11 @@ export class ResearchService {
   private readonly lifecycle = new LifecycleLane();
   private readonly recovering = new Map<string, Promise<void>>();
   private readonly graphs = new Map<string, ResearchGraphComponent>();
-  reviewSlot(id: string) { return this.scheduler.graph(id); }
+  private requireControl(id: string) {
+    const reason = controlBlock(this.context.store.checkpoints, this.context.store.get(id)!);
+    if (reason) throw new CommandRejectedError("control_held", reason);
+  }
+  reviewSlot(id: string) { this.requireControl(id); return this.scheduler.graph(id); }
   horizon(id: string) {
     const read = () => {
       const task = this.context.store.get(id);
@@ -86,6 +85,7 @@ export class ResearchService {
     await this.context.hub.emit(id, "task_updated", publicResearchTask(task));
   }
   private async analyzeGraph(id: string, revision: number, node?: string) {
+    this.requireControl(id);
     const task = this.context.store.get(id)!;
     const check = () => {
       if (this.closed || task.lastEventSeq !== revision) throw new Error("GRAPH_CONFLICT：请重新读取关系图版本");
@@ -114,27 +114,13 @@ export class ResearchService {
     } finally { analysis.close(); }
   }
   async create(cwd: string, goal: string, model: TaskModelRef | undefined, options: Record<string, unknown>): Promise<TaskState> {
-    text(goal, 10000);
-    const root = await realpath(cwd);
-    if (!(await stat(root)).isDirectory()) throw new Error("科研范围必须是项目目录");
-    const rights = await researchPermissions(root, options);
-    const skills = parseResearchSkills(options.skills);
-    const skillPins = await pinSkills(root, getAgentDir(), skills, this.context.store.checkpoints, options.agentId);
+    const { root, agentId, autonomy } = await researchSettings(this.context.store.checkpoints, cwd, goal, options);
     if (this.closed) throw new Error("科研服务已停止");
-    const maxCycles = options.maxCycles ?? 20;
-    if (!Number.isInteger(maxCycles) || Number(maxCycles) < 1 || Number(maxCycles) > 1000) throw new Error("轮次预算必须在 1 到 1000 之间");
-    const decisionBudget = options.decisionBudget ?? 10;
-    const budget = parseBudget(options.budget);
-    const acceptance = await acceptanceFor(root, options.acceptance);
-    if (typeof decisionBudget !== "number" || !Number.isFinite(decisionBudget) || decisionBudget <= 0 || decisionBudget > 1000) throw new Error("决策成本预算必须在 0 到 1000 之间");
-    const decisionModel = options.decisionModel === undefined ? undefined : record(options.decisionModel);
-    const strategyModel = decisionModel ? { provider: text(decisionModel.provider, 200), modelId: text(decisionModel.modelId, 200) } : undefined;
-    if (this.closed) throw new Error("科研服务已停止");
-    const task = this.context.store.create({ cwd: root, sessionId: `research-${randomUUID()}`, title: goal.slice(0, 60), source: "task", business: "research", agentId: projectAgent(this.context.store.checkpoints, options.agentId, root) });
+    const task = this.context.store.create({ cwd: root, sessionId: `research-${randomUUID()}`, title: goal.slice(0, 60), source: "task", business: "research", agentId });
     this.context.store.update(task.id, (s) => {
       if (typeof options.cwd === "string" && options.cwd.trim()) s.projectKey = root;
       s.mode = "research"; s.model = model; s.activeToolNames = ["observe", "plan", "execute", "reflect"];
-      s.autonomy = { schemaVersion: 1, goal, budget, phase: "OBSERVING", cycle: 0, maxCycles: Number(maxCycles), reason: "开始观察项目", ...(skills.length ? { skills, skillPins } : {}), ...rights, decision: { ...createDecision(goal, decisionBudget), acceptance }, ...(strategyModel ? { decisionModel: strategyModel } : {}) };
+      s.autonomy = autonomy;
     });
     await this.message(task.id, goal, "user");
     this.start(task.id);
@@ -143,6 +129,7 @@ export class ResearchService {
   private start(id: string, action: "started" | "resumed" | "recovered" = "started"): void {
     if (this.closed || this.instances.has(id)) return;
     const task = this.context.store.get(id)!;
+    if (controlBlock(this.context.store.checkpoints, task)) return;
     const controller = new AbortController();
     let runtime: ResearchRuntime;
     const hooks = new HookLayer(() => task.autonomy!, (signals) => !runtime.busy && !task.autonomy!.approvalId && (!task.autonomy!.jobId || (!!task.autonomy!.result && signals.some((s) => s.event.kind === "job_completed" || s.event.kind === "lifecycle"))), (signals) => runtime.trigger(signals));
@@ -159,7 +146,7 @@ export class ResearchService {
     const executeReason = this.reasoner(task.cwd, task.model, resources);
     const strategy = task.autonomy?.decisionModel ? this.reasoner(task.cwd, task.autonomy.decisionModel, resources) : executeReason;
     const core = new ProjectCore(() => this.context.store.get(id)!, executeReason, this.memory, this.jobs, controller.signal, async (result) => {
-      if (await runtime.receive(result)) hooks.publish(researchEvent({ kind: "job_completed", jobId: result.job_id, status: result.status }));
+      await this.receiveJob(id, result);
     }, strategy, async (patch, signal) => {
       const jobId = task.autonomy!.jobId!;
       const components = researchComponents(task.cwd, jobId, () => task.autonomy!.component, async (view) => toolArbiter.run({ tool: "horizon", resources: [{ key: `component:${task.cwd}`, write: true }], signal }, async () => {
@@ -263,6 +250,7 @@ export class ResearchService {
   }
   private async runCommand(id: string, command: TaskCommand, task: TaskState): Promise<unknown> {
     if (["prompt", "steer", "followUp"].includes(command.type)) {
+      this.requireControl(id);
       const message = text((command as { message: string }).message, 10000);
       await this.pauseTask(id, "更新目标", message);
       await this.message(id, message, "user");
@@ -278,6 +266,13 @@ export class ResearchService {
     else throw new Error("科研模式仅通过四个核心接口运行，此命令不适用");
     await this.context.hub.emit(id, "task_updated", publicResearchTask(task));
     return { ok: true };
+  }
+  /** 只供已绑定的本机作业适配器回报，重复、过期和跨任务回执不唤醒任务。 */
+  async receiveJob(id: string, result: Result): Promise<boolean> {
+    const instance = this.instances.get(id);
+    if (!instance || !await instance.runtime.receive(result)) return false;
+    instance.hooks.publish(researchEvent({ kind: "job_completed", jobId: result.job_id, status: result.status }));
+    return true;
   }
   /** 本地受信适配器报告观察文件变化；暂停或不在观察范围时返回 false。 */
   notify(id: string, paths: readonly string[]): boolean {
@@ -324,16 +319,21 @@ export class ResearchService {
   resume(id: string): Promise<void> {
     return this.lifecycle.run(id, () => this.resumeTask(id));
   }
-  private async resumeTask(id: string, retry = false): Promise<void> {
+  returnControl(id: string): Promise<void> {
+    return this.lifecycle.run(id, () => this.resumeTask(id, false, true));
+  }
+  private async resumeTask(id: string, retry = false, returning = false): Promise<void> {
     if (this.closed) throw new Error("科研服务已停止");
+    this.requireControl(id);
     const current = this.context.store.get(id)!;
+    if (returning && (current.autonomy?.phase !== "PAUSED" || current.status !== "waiting_input")) return;
     if (current.autonomy?.phase === "COMPLETED") return this.publishState(current);
     guardJobResume(current.autonomy!);
     const instance = this.instances.get(id);
     if (instance && !instance.controller.signal.aborted) return;
     await this.pauseTask(id, "准备继续");
     if (this.closed) throw new Error("科研服务已停止");
-    this.context.store.update(id, s => resumeCheckpoint(s.autonomy!, retry));
+    this.context.store.update(id, s => returning ? returnToObservation(s.autonomy!) : resumeCheckpoint(s.autonomy!, retry));
     this.start(id, "resumed");
   }
   private canRecover(task: TaskState): boolean {

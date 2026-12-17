@@ -3,6 +3,7 @@
 // @author: https://github.com/Linmoqian
 import { createHash, randomUUID } from "node:crypto";
 import { json, type RouteResult } from "../routes.js";
+import { controlBlock } from "../runtime/storage/control.js";
 import { getTaskContext } from "./task-context.js";
 import { loadMaterial, saveMaterials } from "../runtime/storage/team-materials.js";
 import type { TeamAssignment, TeamReceipt } from "../runtime/assignment.js";
@@ -106,6 +107,9 @@ function updateOrder(actor: Actor, request: Input) {
   if (request.action === "material") return readMaterial(taskId, task.assignment, actor, request.materialId);
   const result = receiptFor(task.assignment, actor, request);
   if (!result.duplicate) {
+    if (request.action !== "cancel" && request.action !== "reject" && controlBlock(store.checkpoints, task)) {
+      return json({ error: { code: "control_held", message: "本机控制已暂停任务" } }, 409);
+    }
     store.update(taskId, state => {
       const order = state.assignment!;
       const currentAction = applyOrder(order, actor, request, result.receipt,

@@ -35,7 +35,7 @@ export interface TaskState {
   /** 仅显式选择的项目参与记忆检索，旧任务默认只读全局。 */
   projectKey?: string;
   allowedTools?: string[];
-  workflow?: import("./personal-workflow.js").PersonalWorkflow;
+  workflow?: import("./workflow-definition.js").PersonalWorkflow;
   memoryUse?: Array<{ id: string; scope: "project" | "global" | "task" | "agent" | "team"; source: string; version?: number | string }>;
   title: string;
   source: TaskSource;
