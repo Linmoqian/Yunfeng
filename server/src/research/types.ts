@@ -50,6 +50,7 @@ export interface AgentCore {
 }
 export type ResearchPhase = "OBSERVING" | "PLANNING" | "EXECUTING" | "WAITING" | "REFLECTING" | "PAUSED" | "COMPLETED" | "FAILED";
 export interface ResearchCheckpoint {
+  revisions?: import("./revisions.js").GoalRevision[];
   budget?: import("../runtime/budget.js").BudgetPolicy;
   schemaVersion: 1;
   goal: string;

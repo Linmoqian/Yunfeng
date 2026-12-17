@@ -1,5 +1,5 @@
 /* 将 Hook 通知与最新项目事实组成决策上下文，通知本身不充当实验指标。
- * Created on 2026-10-18
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import type { TaskState } from "../task/types.js";
@@ -38,6 +38,8 @@ export async function buildContext(task: TaskState, memory: unknown[]): Promise<
   const result = checkpoint.result ?? checkpoint.lastResult;
   const state = await observeProject(task.cwd, observedPaths(task), memory, [...triggers, ...(result ? [result] : [])]);
   state.facts.push({ key: "task.status", value: task.status, timestamp: new Date().toISOString(), source: "TaskStore" });
+  const instructions = new Set(checkpoint.revisions?.map(revision => revision.message));
+  for (const message of instructions) state.constraints.push("工程师补充：" + message);
   state.constraints.push("Hook 是变更通知；动作价值由 Decision Layer 判断，未知状态须重新观察");
   return state;
 }

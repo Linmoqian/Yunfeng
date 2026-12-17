@@ -30,6 +30,7 @@ import { researchMessageRole } from "./messages.js";
 import { researchComponents } from "./components.js";
 import type { Plan } from "./types.js";
 import { expireApproval, invalidatePlan, markInterrupted, resumeCheckpoint } from "./recovery.js";
+import { pauseResearch } from "./revisions.js";
 import { guardJobResume, reviewJob } from "./job-review.js";
 import { jobFeedback } from "./tool-feedback.js";
 import { toolArbiter } from "./tool-arbiter.js";
@@ -65,7 +66,7 @@ export class ResearchService {
     const task = this.context.store.get(id);
     if (!task?.autonomy || task.mode !== "research") throw new Error("科研任务不存在");
     let graph = this.graphs.get(id);
-    if (!graph) { graph = new ResearchGraphComponent(() => this.context.store.get(id)!, Date.now, (node, parent, revision) => this.moveNode(id, node, parent, revision), (node, revision) => this.relateNode(id, node, revision), (revision) => this.summarizeNodes(id, revision)); this.graphs.set(id, graph); }
+    if (!graph) { graph = new ResearchGraphComponent(() => this.context.store.get(id)!, Date.now, (node, parent, revision) => this.moveNode(id, node, parent, revision), (node, revision) => this.analyzeGraph(id, revision, node), (revision) => this.analyzeGraph(id, revision)); this.graphs.set(id, graph); }
     return graph;
   }
   private async moveNode(id: string, node: string, parent: string, revision: number): Promise<void> {
@@ -78,37 +79,31 @@ export class ResearchService {
     this.context.store.update(id, (state) => { state.autonomy!.decision = decision; });
     await this.context.hub.emit(id, "task_updated", publicResearchTask(task));
   }
-  private async relateNode(id: string, node: string, revision: number): Promise<void> {
-    const task = this.context.store.get(id)!;
-    const check = () => {
-      if (this.closed || task.lastEventSeq !== revision) throw new Error("GRAPH_CONFLICT：请重新读取关系图版本");
-      if (this.instances.get(id)?.runtime.busy) throw new Error("GRAPH_BUSY：等待当前科研阶段完成后再分析");
-    };
-    check();
-    if (!task.autonomy?.decision) throw new Error("目标树尚未建立");
-    const analysis = this.scheduler.graph(id);
-    try {
-      const decision = await this.relevance.analyze(task.autonomy.decision, node, this.reasoner(task.cwd, task.autonomy.decisionModel ?? task.model, { skills: task.autonomy.skills }), analysis.signal);
-      check();
-      if (JSON.stringify(decision) === JSON.stringify(task.autonomy.decision)) return;
-      this.context.store.update(id, (state) => { state.autonomy!.decision = decision; });
-      await this.context.hub.emit(id, "task_updated", publicResearchTask(task));
-    } finally { analysis.close(); }
-  }
-  private async summarizeNodes(id: string, revision: number): Promise<void> {
+  private async analyzeGraph(id: string, revision: number, node?: string) {
     const task = this.context.store.get(id)!;
     const check = () => {
       if (this.closed || task.lastEventSeq !== revision) throw new Error("GRAPH_CONFLICT：请重新读取关系图版本");
       if (this.instances.get(id)?.runtime.busy) throw new Error("GRAPH_BUSY：等待当前科研阶段或组件操作完成");
     };
     check();
-    if (!task.autonomy?.decision) throw new Error("节点摘要暂不可用");
+    if (!task.autonomy?.decision) throw new Error("目标树尚未建立");
     const analysis = this.scheduler.graph(id);
     try {
-      const decision = await summarizeMissing(task.autonomy.decision, this.reasoner(task.cwd, task.autonomy.decisionModel ?? task.model, { skills: task.autonomy.skills }), AbortSignal.any([analysis.signal, AbortSignal.timeout(45_000)]));
+      // 仅允许本次推理登记、结算带来的序号前移，外部变化仍使原分析失效。
+      const trace = traceInference(task, change => {
+        const current = task.lastEventSeq === revision;
+        this.context.store.update(id, s => saveModelActivity(s, change));
+        if (current) revision = task.lastEventSeq;
+      }, "graph:" + randomUUID());
+      const reason = this.reasoner(task.cwd, task.autonomy.decisionModel ?? task.model, {
+        skills: task.autonomy.skills, trace,
+      });
+      const decision = node === undefined
+        ? await summarizeMissing(task.autonomy.decision, reason, AbortSignal.any([analysis.signal, AbortSignal.timeout(45_000)]))
+        : await this.relevance.analyze(task.autonomy.decision, node, reason, analysis.signal);
       check();
       if (JSON.stringify(decision) === JSON.stringify(task.autonomy.decision)) return;
-      this.context.store.update(id, (state) => { state.autonomy!.decision = decision; });
+      this.context.store.update(id, s => { s.autonomy!.decision = decision; });
       await this.context.hub.emit(id, "task_updated", publicResearchTask(task));
     } finally { analysis.close(); }
   }
@@ -264,9 +259,7 @@ export class ResearchService {
   private async runCommand(id: string, command: TaskCommand, task: TaskState): Promise<unknown> {
     if (["prompt", "steer", "followUp"].includes(command.type)) {
       const message = text((command as { message: string }).message, 10000);
-      const goal = text(`${task.autonomy!.goal}\n补充指令：${message}`, 10000);
-      await this.pauseTask(id, "更新目标");
-      this.context.store.update(id, (s) => { invalidatePlan(s.autonomy!); s.autonomy!.goal = goal; });
+      await this.pauseTask(id, "更新目标", message);
       await this.message(id, message, "user");
       await this.resumeTask(id);
     } else if (["abort", "complete", "archive"].includes(command.type)) {
@@ -288,9 +281,9 @@ export class ResearchService {
   pause(id: string, reason: string): Promise<void> {
     return this.lifecycle.run(id, () => this.pauseTask(id, reason));
   }
-  private async pauseTask(id: string, reason: string): Promise<void> {
+  private async pauseTask(id: string, reason: string, instruction?: string): Promise<void> {
     const item = this.instances.get(id), task = this.context.store.get(id)!;
-    this.context.store.update(id, (s) => { s.autonomy!.phase = "PAUSED"; s.autonomy!.reason = reason; s.status = "waiting_input"; s.currentAction = `已暂停：${reason}`; delete s.autonomy!.authorizedPlan; });
+    this.context.store.update(id, s => pauseResearch(s, reason, instruction));
     this.context.runtime.invalidateInterventionsForTask(id);
     this.context.store.update(id, (s) => { delete s.autonomy!.approvalId; });
     this.scheduler.stopGraph(id);

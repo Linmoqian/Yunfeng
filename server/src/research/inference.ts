@@ -51,15 +51,22 @@ function lookup(task: TaskState, input: Input) {
   return { digest, previous };
 }
 
+function inferenceKey(state: ResearchCheckpoint, phase: ModelPhase) {
+  const job = phase === "reflect" ? state.result?.job_id : undefined;
+  return `research:${state.cycle}:${phase}` + (job ? `:${job}` : "");
+}
+
 /** 仅对同轮同版本和同输入的结构化结果复用；重试保留原活动身份。 */
-export function traceInference(task: TaskState, update: Update): Trace {
+export function traceInference(task: TaskState, update: Update, manualKey?: string): Trace {
+  let manualAttempt: ModelActivity | undefined;
   return async (input, request) => {
     const { phase, model } = input;
     const cycle = task.autonomy!.cycle;
-    const { digest, previous, value } = lookup(task, input);
+    const { digest, previous, value } = manualKey
+      ? { digest: "", previous: manualAttempt, value: undefined }
+      : lookup(task, input);
     if (previous?.status === "succeeded") return value;
-    const outcome = phase === "reflect" ? task.autonomy!.result : undefined;
-    const key = `research:${cycle}:${phase}` + (outcome ? `:${outcome.job_id}` : "");
+    const key = manualKey ?? inferenceKey(task.autonomy!, phase);
     const row: ModelActivity = {
       ...beginActivity("model", key, previous), phase, cycle, version: 1, model, costStatus: "reserved",
       tokenCeiling: input.tokenCeiling,
@@ -67,11 +74,14 @@ export function traceInference(task: TaskState, update: Update): Trace {
     const entry = { cycle, digest, attemptId: row.attemptId };
     update(s => {
       s.modelActivities = [...(s.modelActivities ?? []), row];
-      s.inferenceCache = { ...s.inferenceCache, [phase]: entry };
+      if (!manualKey) s.inferenceCache = { ...s.inferenceCache, [phase]: entry };
     });
     let usage: ModelActivity["usage"];
     const finish = (status: "succeeded" | "failed" | "unknown", result?: unknown) => update(s => {
-      s.modelActivities = s.modelActivities!.map(item => item.attemptId === row.attemptId ? close(item, status, usage, result) : item);
+      const closed = close(row, status, usage, result);
+      if (manualKey) manualAttempt = closed;
+      s.modelActivities = s.modelActivities!.map(item => item.attemptId === row.attemptId ? closed : item);
+      if (manualKey || s.inferenceCache?.[phase]?.attemptId !== entry.attemptId) return;
       s.inferenceCache = { ...s.inferenceCache, [phase]: { ...entry, value: result } };
       if (status === "unknown" && s.phase !== "PAUSED") s.interruptedPhase = s.phase;
     });
