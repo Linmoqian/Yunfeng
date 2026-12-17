@@ -3,7 +3,8 @@
 // Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 
-import { approveWorkflow, resumeWorkflow, disableWorkflow, pauseWorkflow } from "./personal-workflow.js";
+import { resolveTaskApproval } from "./task-approval.js";
+import { resumeWorkflow, disableWorkflow, pauseWorkflow } from "./personal-workflow.js";
 import { saveTaskFeedback } from "./task-feedback.js";
 import { getTaskContext } from "./task-context.js";
 import { apiError, toApiErrorBody, type TaskCommand, type TaskState } from "./types.js";
@@ -271,15 +272,8 @@ export async function handleTaskInterventionResolve(id: string, requestId: strin
   if (decision !== "approve" && decision !== "reject") {
     return jsonApi(json({ error: apiError("bad_request", "decision 必须是 approve 或 reject", { status: 400 }) }), null);
   }
-  const value = decision === "approve" ? true : false;
-  if(state.workflow) {
-    const ok=await approveWorkflow(state,requestId,value,body.value);
-    return ok?json({ok}):json({error:apiError("invalid_approval","审批已失效或选择无效")},409);
-  }
-  if (state.mode === "research") {
-    const ok = await getResearchService().resolve(id, requestId, value);
-    return ok ? json({ ok: true }) : jsonApi(json({ error: apiError("intervention_not_found", "科研授权已失效", { status: 404 }) }), null);
-  }
+  const value = decision === "approve";
+  if (state.workflow || state.mode === "research") return resolveTaskApproval(state, requestId, value, body);
   const pending = runtime.listInterventions(id).find(item=>item.id===requestId);
   if(value && pending?.pushDigest && (await pushIdentity(state.cwd))?.digest!==pending.pushDigest) {
     runtime.resolveIntervention(id,requestId,false);

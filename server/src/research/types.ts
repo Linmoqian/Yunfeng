@@ -50,6 +50,7 @@ export interface AgentCore {
 }
 export type ResearchPhase = "OBSERVING" | "PLANNING" | "EXECUTING" | "WAITING" | "REFLECTING" | "PAUSED" | "COMPLETED" | "FAILED";
 export interface ResearchCheckpoint {
+  authority?: import("./authority.js").Authority;
   revisions?: import("./revisions.js").GoalRevision[];
   budget?: import("../runtime/budget.js").BudgetPolicy;
   schemaVersion: 1;
@@ -67,6 +68,7 @@ export interface ResearchCheckpoint {
   jobId?: string;
   component?: import("./components.js").ResearchSnapshot;
   approvalId?: string;
+  approvalScope?: import("./risk.js").ApprovalScope;
   authorizedPlan?: string;
   decision?: import("./decision/types.js").DecisionState;
   /** 显式选择的 skill 名称；省略时保持无 skill 的旧任务行为。 */

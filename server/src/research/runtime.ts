@@ -6,6 +6,9 @@ import { proofCurrent } from "./acceptance.js";
 import { ModelFailure } from "./inference.js";
 import { requiresJobApproval } from "./job-review.js";
 import { verifyFileRetry } from "./file-retry.js";
+import { verifyObjects } from "./risk.js";
+import { consumeTrust } from "./authority-grants.js";
+import { executionPermission } from "./permission.js";
 import { needsDecision, sameObservation } from "./recovery.js";
 import { reserveJob, settleJob } from "./job-activities.js";
 import { randomUUID } from "node:crypto";
@@ -119,17 +122,20 @@ export class ResearchRuntime {
     }
   }
   private async turn(signals: HookSignal[]): Promise<void> {
-    let state = this.ports.read().autonomy!;
+    const state = this.ports.read().autonomy!;
     if (["PAUSED", "COMPLETED", "FAILED"].includes(state.phase)) return;
     await this.ports.verifySkills?.();
     if (!state.result && !await notifiedFilesChanged(this.ports.read(), signals)) return;
     if (this.stopped) return;
     await this.ports.save((s) => { s.trigger = { signals, receivedAt: new Date().toISOString() }; });
-    const completedResult = state.result && state.result.status !== "running";
     if (state.result && state.result.status !== "running") {
       if (await this.reflectResult(state, state.result)) return;
-    } else if (state.jobId || state.approvalId) return;
-    state = this.ports.read().autonomy!;
+      return this.continuePlan(signals, true);
+    }
+    if (!state.jobId && !state.approvalId) await this.continuePlan(signals, false);
+  }
+  private async continuePlan(signals: HookSignal[], completedResult: boolean) {
+    const state = this.ports.read().autonomy!;
     if (state.authorizedPlan && state.plan) { await this.execute(state.plan); return; }
     if (state.phase === "PLANNING" && state.plan?.fileRetry) return this.dispatch(state.plan);
     if (state.phase === "PLANNING" && state.observation) {
@@ -138,9 +144,16 @@ export class ResearchRuntime {
       if (!sameObservation(state.observation, current)) throw new DecisionBlocked("项目事实已变化，请核对后重新规划");
       return this.plan(state.observation);
     }
+    return this.observe(state, signals, completedResult);
+  }
+  private async observe(state: ResearchCheckpoint, signals: HookSignal[], completedResult: boolean) {
     await this.phase("OBSERVING", "读取项目真实状态");
     const observation = await this.core.observe();
     if (this.stopped) return;
+    if (state.authority?.level === "L0") {
+      await this.ports.save(s => { s.observation = observation; });
+      return this.phase("WAITING", "L0 仅观察，等待项目变化");
+    }
     if (!completedResult && !needsDecision(state, observation, signals)) { await this.phase("WAITING", "通知对应的事实已观察过，继续等待事件"); return; }
     if (state.cycle >= state.maxCycles) { await this.phase("PAUSED", "本次自主工作轮次预算已用完"); return; }
     await this.ports.save((s) => {
@@ -185,20 +198,30 @@ export class ResearchRuntime {
   private async verifyApproval(plan: Plan) {
     const task = this.ports.read();
     // 补交时已有部分产物，使用对应文件的回执与空位逐件核对。
-    if (plan.fileRetry) return verifyFileRetry(task, plan);
+    if (plan.fileRetry) { await verifyFileRetry(task, plan); return; }
     const { authorizedPlan, observation } = task.autonomy!;
-    if (!authorizedPlan) return;
+    if (!authorizedPlan && !task.autonomy!.authority?.trust) return;
     if (!observation || !sameObservation(observation, await this.core.observe())) {
       throw new DecisionBlocked("项目事实已变化，请核对后重新规划并授权");
     }
+    if (authorizedPlan) { await verifyObjects(task, plan); return; }
+    const permit = await executionPermission(task, plan);
+    if (!permit) throw new DecisionBlocked("授权对象或有效期已变化，请重新批准");
+    return permit === true ? undefined : permit;
   }
   private async execute(plan: Plan): Promise<void> {
-    await this.verifyApproval(plan);
+    const trust = await this.verifyApproval(plan);
     await this.ports.verifySkills?.();
     if (this.stopped) return;
     const jobId = randomUUID();
     // 在触发副作用之前持久化身份，崩溃后只标记中断，不自动重跑。
-    await this.ports.save((s) => { reserveExecution(s, plan, jobId); reserveJob(s, jobId); s.jobId = jobId; s.phase = "EXECUTING"; s.reason = "提交实验作业"; });
+    const task = this.ports.read();
+    await this.ports.save(s => {
+      reserveExecution(s, plan, jobId);
+      consumeTrust(task, s, jobId, trust);
+      reserveJob(s, jobId);
+      s.jobId = jobId; s.phase = "EXECUTING"; s.reason = "提交实验作业";
+    });
     if (this.stopped) return;
     // 执行器同步返回 running，只有真实终态回执到达才可释放执行槽。
     const receipt = new Promise<boolean>(resolve => { this.finishJob = resolve; });

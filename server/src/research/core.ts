@@ -7,10 +7,10 @@ import type { MemoryService } from "../plugins/memory/service.js";
 import { projectPath } from "./project.js";
 import { missionResult, republish } from "./publication.js";
 import { buildContext } from "./context.js";
-import { isAbsolute, relative } from "node:path";
+import { planAuthorized } from "./permission.js";
 import { parsePlan, parseLearning } from "./validation.js";
 import type { Reasoner } from "./reasoner.js";
-import type { AgentCore, Plan, Result, State, Step } from "./types.js";
+import type { AgentCore, Plan, Result, State } from "./types.js";
 import type { JobExecutor } from "./executor.js";
 import { createDecision, decide } from "./decision/engine.js";
 import { parseProposal } from "./decision/proposal.js";
@@ -22,38 +22,7 @@ import type { HorizonDomain } from "./horizon.js";
 import { agentStation, assignedSequence, hardwareRun } from "../hardware/agent-run.js";
 import { literatureEvidence, validateLiteratureLearning } from "./literature/evidence.js";
 
-async function writeAllowed(task: TaskState, path: string) {
-  const target = await projectPath(task.cwd, path);
-  const roots = await Promise.all(task.autonomy!.permissions.writeRoots.map(root => projectPath(task.cwd, root)));
-  return roots.some(root => {
-    const rel = relative(root, target);
-    return Boolean(rel) && !rel.startsWith("..") && !isAbsolute(rel);
-  });
-}
-
-async function stepAllowed(task: TaskState, step: Step) {
-  if (step.action === "hardware") return false;
-  if (step.action === "read_horizon") {
-    if (step.query === undefined) return true;
-    await projectPath(task.cwd, step.path!);
-    return false;
-  }
-  if (step.action === "write_file" || step.action === "patch_file") return writeAllowed(task, step.path);
-  if (step.action === "read_file") await projectPath(task.cwd, step.path);
-  if (step.action === "update_component") await projectPath(task.cwd, step.patch.source);
-  if (step.action !== "run_command") return true;
-  return task.autonomy!.permissions.commands.some(cmd =>
-    cmd.program === step.program && JSON.stringify(cmd.args) === JSON.stringify(step.args));
-}
-
-export async function planAuthorized(task: TaskState, plan: Plan): Promise<boolean> {
-  let allowed = true;
-  // 即使计划需要整单授权，也须先核对每一步的实际路径。
-  for (const step of plan.steps) {
-    if (!await stepAllowed(task, step)) allowed = false;
-  }
-  return allowed || task.autonomy!.authorizedPlan === JSON.stringify(plan);
-}
+export { planAuthorized };
 
 function decisionHold(tree: DecisionState, proposal: DecisionProposal): Plan | undefined {
   const condition = tree.mission.condition;

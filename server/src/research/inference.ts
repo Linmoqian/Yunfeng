@@ -3,6 +3,7 @@
 // @author: https://github.com/Linmoqian
 import { createHash } from "node:crypto";
 import { DecisionBlocked } from "./decision/engine.js";
+import { verifyModelUse } from "./authority.js";
 import { beginActivity, finishActivity, type Activity } from "../runtime/activity.js";
 import type { TaskModelRef, TaskState } from "../task/types.js";
 import type { ResearchCheckpoint } from "./types.js";
@@ -60,6 +61,7 @@ function inferenceKey(state: ResearchCheckpoint, phase: ModelPhase) {
 export function traceInference(task: TaskState, update: Update, manualKey?: string): Trace {
   let manualAttempt: ModelActivity | undefined;
   return async (input, request) => {
+    verifyModelUse(task.autonomy!);
     const { phase, model } = input;
     const cycle = task.autonomy!.cycle;
     const { digest, previous, value } = manualKey

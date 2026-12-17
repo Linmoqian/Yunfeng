@@ -21,8 +21,10 @@ import { piReasoner, saveModelActivity } from "./reasoner.js";
 import { JobExecutor } from "./executor.js";
 import { ResearchRuntime } from "./runtime.js";
 import { LifecycleLane, unresolvedJob } from "./lifecycle.js";
-import { projectPath } from "./project.js";
-import { record, step, text } from "./validation.js";
+import { researchPermissions } from "./permission.js";
+import { approvalPrompt, approvalScope, refusalReason } from "./risk.js";
+import { validTrust, saveApproval } from "./authority-grants.js";
+import { record, text } from "./validation.js";
 import { CommandRejectedError } from "../task/task-runtime.js";
 import { acceptanceFor } from "./acceptance.js";
 import { createDecision } from "./decision/engine.js";
@@ -115,6 +117,7 @@ export class ResearchService {
     text(goal, 10000);
     const root = await realpath(cwd);
     if (!(await stat(root)).isDirectory()) throw new Error("科研范围必须是项目目录");
+    const rights = await researchPermissions(root, options);
     const skills = parseResearchSkills(options.skills);
     const skillPins = await pinSkills(root, getAgentDir(), skills, this.context.store.checkpoints, options.agentId);
     if (this.closed) throw new Error("科研服务已停止");
@@ -126,23 +129,12 @@ export class ResearchService {
     if (typeof decisionBudget !== "number" || !Number.isFinite(decisionBudget) || decisionBudget <= 0 || decisionBudget > 1000) throw new Error("决策成本预算必须在 0 到 1000 之间");
     const decisionModel = options.decisionModel === undefined ? undefined : record(options.decisionModel);
     const strategyModel = decisionModel ? { provider: text(decisionModel.provider, 200), modelId: text(decisionModel.modelId, 200) } : undefined;
-    const permissions = options.permissions === undefined ? {} : record(options.permissions);
-    const commands = permissions.commands ?? [];
-    const roots = permissions.writeRoots ?? [".lin/experiments"];
-    if (!Array.isArray(commands) || commands.length > 20 || !Array.isArray(roots) || roots.length > 8) throw new Error("科研权限清单无效");
-    const parsedCommands = commands.map((cmd) => {
-      const row = step({ ...record(cmd), action: "run_command" });
-      if (row.action !== "run_command") throw new Error("命令清单无效");
-      return { program: row.program, args: row.args };
-    });
-    const writeRoots = roots.map((value) => text(value, 500));
-    for (const path of writeRoots) await projectPath(root, path);
     if (this.closed) throw new Error("科研服务已停止");
     const task = this.context.store.create({ cwd: root, sessionId: `research-${randomUUID()}`, title: goal.slice(0, 60), source: "task", business: "research", agentId: projectAgent(this.context.store.checkpoints, options.agentId, root) });
     this.context.store.update(task.id, (s) => {
       if (typeof options.cwd === "string" && options.cwd.trim()) s.projectKey = root;
       s.mode = "research"; s.model = model; s.activeToolNames = ["observe", "plan", "execute", "reflect"];
-      s.autonomy = { schemaVersion: 1, goal, budget, phase: "OBSERVING", cycle: 0, maxCycles: Number(maxCycles), reason: "开始观察项目", ...(skills.length ? { skills, skillPins } : {}), permissions: { commands: parsedCommands, writeRoots }, decision: { ...createDecision(goal, decisionBudget), acceptance }, ...(strategyModel ? { decisionModel: strategyModel } : {}) };
+      s.autonomy = { schemaVersion: 1, goal, budget, phase: "OBSERVING", cycle: 0, maxCycles: Number(maxCycles), reason: "开始观察项目", ...(skills.length ? { skills, skillPins } : {}), ...rights, decision: { ...createDecision(goal, decisionBudget), acceptance }, ...(strategyModel ? { decisionModel: strategyModel } : {}) };
     });
     await this.message(task.id, goal, "user");
     this.start(task.id);
@@ -236,22 +228,25 @@ export class ResearchService {
   private async requestApproval(id: string, plan: Plan): Promise<void> {
     const signal = this.instances.get(id)?.controller.signal;
     if (!signal || signal.aborted) return;
-    const item = await this.context.runtime.createIntervention(id, { kind: "confirm", title: "执行科研计划", message: `${plan.reason}\n\n${JSON.stringify({ steps: plan.steps, success_condition: plan.success_condition }, null, 2)}`, impact: "命令使用本机权限执行，请核对文件内容、项目脚本与参数" });
+    const scope = await approvalScope(this.context.store.get(id)!, plan);
+    if (signal.aborted) return;
+    const item = await this.context.runtime.createIntervention(id, approvalPrompt(plan, scope));
     if (signal.aborted) { this.context.runtime.invalidateInterventionsForTask(id); return; }
-    this.context.store.update(id, (s) => { s.autonomy!.approvalId = item.id; });
+    this.context.store.update(id, (s) => { s.autonomy!.approvalId = item.id; s.autonomy!.approvalScope = scope; });
     await this.context.hub.emit(id, "task_updated", publicResearchTask(this.context.store.get(id)!));
   }
-  resolve(id: string, requestId: string, approved: boolean): Promise<boolean> {
-    return this.lifecycle.run(id, () => this.resolveApproval(id, requestId, approved));
+  resolve(id: string, requestId: string, approved: boolean, trust?: unknown): Promise<boolean> {
+    return this.lifecycle.run(id, () => this.resolveApproval(id, requestId, approved, trust));
   }
-  private async resolveApproval(id: string, requestId: string, approved: boolean): Promise<boolean> {
+  private async resolveApproval(id: string, requestId: string, approved: boolean, trust?: unknown): Promise<boolean> {
     if (this.closed) return false;
     const task = this.context.store.get(id);
     if (!task?.autonomy || task.autonomy.approvalId !== requestId || !this.context.store.listInterventions(id).some((i) => i.id === requestId && i.status === "pending")) return false;
+    if (trust !== undefined && (!approved || !validTrust(task.autonomy, trust))) return false;
     this.context.runtime.resolveIntervention(id, requestId, approved);
-    this.context.store.update(id, (s) => { delete s.autonomy!.approvalId; if (approved) s.autonomy!.authorizedPlan = JSON.stringify(s.autonomy!.plan); });
+    this.context.store.update(id, s => saveApproval(s.autonomy!, approved, trust));
     if (approved) this.instances.get(id)?.hooks.publish(researchEvent({ kind: "approval_granted", requestId }));
-    else await this.pauseTask(id, "科学家拒绝了实验计划");
+    else await this.pauseTask(id, refusalReason(task.autonomy.plan!));
     return true;
   }
   command(id: string, command: TaskCommand): Promise<unknown> {

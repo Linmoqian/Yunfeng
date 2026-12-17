@@ -82,6 +82,10 @@ export async function runtimeRequest(
   method: string, path: string, origin: string | undefined, read: () => Promise<Record<string, unknown>>,
 ) {
   if (!acceptsLocalOrigin(origin)) return jsonError("禁止跨站访问运行时", 403);
+  if (method === "POST" && path === "/runtime/authority") {
+    const { authorityRequest } = await import("./runtime-authority.js");
+    return authorityRequest(await read());
+  }
   if (method === "POST" && path === "/runtime/team") {
     const { teamRequest } = await import("./runtime-team.js");
     return teamRequest(await read());
