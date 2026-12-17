@@ -9,14 +9,14 @@ function branches(n, name = 'route') {
   return 'function ' + name + '(n) {\n' + '  if (n) work();\n'.repeat(n) + '}\n';
 }
 
-test('短函数按圈复杂度独立限制在 15 以内', t => {
+test('短函数按圈复杂度独立限制在 10 以内', t => {
   const repo = project(t);
   repo.commit();
-  repo.write('server/src/route.ts', branches(15));
+  repo.write('server/src/route.ts', branches(10));
   const failed = repo.check();
   assert.equal(failed.status, 1, failed.output);
-  assert.match(failed.output, /route\.ts:1.*route.*圈复杂度.*新增.*16.*15/);
-  repo.write('server/src/route.ts', branches(14));
+  assert.match(failed.output, /route\.ts:1.*route.*圈复杂度.*新增.*11.*10/);
+  repo.write('server/src/route.ts', branches(9));
   assert.equal(repo.check().status, 0);
 });
 
@@ -24,13 +24,13 @@ test('嵌套预算只计控制流，连续 else if 同级，内部回调独立',
   const repo = project(t);
   repo.commit();
   const view = n => 'const render = () => { /* if (x) {} */\n'
-    + 'if (a) stop(); else if (b) { while (c) { for (;;) { switch(x) { default: '
-    + (n === 5 ? 'return check ? yes : no;' : 'return <A><B><C><D><E>{() => ok ? 1 : 2}</E></D></C></B></A>;')
-    + '} } } } };';
-  repo.write('view.tsx', view(5));
-  const bad = repo.check();
-  assert.match(bad.output, /view\.tsx:1.*render.*嵌套.*新增.*5.*4/);
+    + 'if (a) stop(); else if (b) { while (c) { switch(x) { default: '
+    + (n === 4 ? 'return check ? yes : no;' : 'return <A><B><C><D><E>{() => ok ? 1 : 2}</E></D></C></B></A>;')
+    + '} } } };';
   repo.write('view.tsx', view(4));
+  const bad = repo.check();
+  assert.match(bad.output, /view\.tsx:1.*render.*嵌套.*新增.*4.*3/);
+  repo.write('view.tsx', view(3));
   assert.equal(repo.check().status, 0);
 });
 
@@ -44,8 +44,8 @@ test('按非默认分支、循环、捕获、条件和短路逻辑赋值累计�
     'for (;;) break; while (a) break; do {} while (b); for (a in xs) {} for (b of xs) {}',
   ].join('\n');
   repo.write('choice.cjs', 'function pick() { ' + body + ' if (done) return; }');
-  assert.match(repo.check().output, /pick.*圈复杂度.*16.*15/);
-  repo.write('choice.cjs', 'function pick() { ' + body + ' /* if (done) */ }');
+  assert.match(repo.check().output, /pick.*圈复杂度.*16.*10/);
+  repo.write('choice.cjs', 'function pick() { ' + body.split('\n').slice(0, 3).join('\n') + ' /* if (done) */ }');
   assert.equal(repo.check().status, 0);
 });
 
@@ -61,8 +61,8 @@ test('不同类的同名方法和同一调用的两个匿名回调不能交换�
   repo.commit();
   repo.write('legacy.js', source(16, 17));
   const bad = repo.check();
-  assert.match(bad.output, /legacy\.js:1.*A\.run.*16.*17.*15/);
-  assert.match(bad.output, /legacy\.js:3.*pair.*16.*17.*15/);
+  assert.match(bad.output, /legacy\.js:1.*A\.run.*16.*17.*10/);
+  assert.match(bad.output, /legacy\.js:3.*pair.*16.*17.*10/);
   assert.doesNotMatch(bad.output, /B\.run/);
   repo.write('legacy.js', '// moved\n' + source(15, 16));
   assert.equal(repo.check().status, 0);
@@ -81,13 +81,13 @@ test('复杂度读取正确的 Git 视图，重命名保留原上限，未跟踪
   const extensions = ['js', 'jsx', 'ts', 'tsx', 'mjs', 'cjs', 'cts', 'mts'];
   for (const suffix of extensions) repo.write('extra.' + suffix, branches(15));
   const index = repo.check('--staged');
-  assert.match(index.output, /new\.mts:1.*route.*17.*18.*15/);
+  assert.match(index.output, /new\.mts:1.*route.*17.*18.*10/);
   assert.doesNotMatch(index.output, /extra/);
   const work = repo.check();
   for (const suffix of extensions) assert.ok(work.output.includes('extra.' + suffix + ':1'), work.output);
   assert.doesNotMatch(work.output, /new\.mts/);
   repo.commit();
-  assert.match(repo.check(base).output, /extra\.cts:1.*16.*15/);
+  assert.match(repo.check(base).output, /extra\.cts:1.*16.*10/);
   assert.equal(repo.check().status, 0);
 });
 

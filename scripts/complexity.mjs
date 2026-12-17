@@ -32,6 +32,18 @@ function localName(node, tree) {
   return node.name?.getText(tree) ?? parent.name?.getText(tree) ?? '<anonymous>';
 }
 
+function containerName(node, tree) {
+  if (!ts.isClassLike(node) && !ts.isObjectLiteralExpression(node)) return '';
+  const name = node.name?.getText(tree) ?? node.parent.name?.getText(tree) ?? '<object>';
+  return name + '.';
+}
+
+function nestedDepth(node, depth) {
+  if (!control.has(node.kind)) return depth;
+  const sameLevel = ts.isIfStatement(node) && ts.isIfStatement(node.parent) && node.parent.elseStatement === node;
+  return sameLevel ? depth : depth + 1;
+}
+
 // 使用包含作用域的名称与同名出现次序，行号变化不重置存量。
 function functions(file, text) {
   const metrics = new Map();
@@ -39,9 +51,7 @@ function functions(file, text) {
   if (!text || file.endsWith('.rs') || /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file)) return metrics;
   const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   function visit(node, owner, depth = 0, scope = '') {
-    if (ts.isClassLike(node) || ts.isObjectLiteralExpression(node)) {
-      scope += (node.name?.getText(tree) ?? node.parent.name?.getText(tree) ?? '<object>') + '.';
-    }
+    scope += containerName(node, tree);
     if (ts.isFunctionLike(node) && node.body) {
       const name = scope + localName(node, tree);
       const occurrence = (occurrences.get(name) ?? 0) + 1;
@@ -53,10 +63,9 @@ function functions(file, text) {
       metrics.set(key, owner);
       scope = key + '.';
     }
-    if (owner && branch(node)) owner.paths++;
-    if (owner && control.has(node.kind)) {
-      const sameLevel = ts.isIfStatement(node.parent) && node.parent.elseStatement === node && ts.isIfStatement(node);
-      if (!sameLevel) depth++;
+    if (owner) {
+      if (branch(node)) owner.paths++;
+      depth = nestedDepth(node, depth);
       owner.nesting = Math.max(depth, owner.nesting);
     }
     ts.forEachChild(node, child => visit(child, owner, depth, scope));
@@ -70,7 +79,7 @@ export function complexityFailures(file, before, after) {
   const original = functions(file, before);
   const failures = [];
   for (const [key, metric] of functions(file, after)) {
-    for (const [field, name, limit] of [['paths', '圈复杂度', 15], ['nesting', '嵌套深度', 4]]) {
+    for (const [field, name, limit] of [['paths', '圈复杂度', 10], ['nesting', '嵌套深度', 3]]) {
       const old = original.get(key)?.[field];
       if (metric[field] > Math.max(limit, old ?? 0)) {
         failures.push(`${file}:${metric.line} ${metric.name} ${name} ${old ?? '新增'} → ${metric[field]}，上限 ${limit}。`);
