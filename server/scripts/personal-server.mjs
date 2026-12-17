@@ -46,9 +46,25 @@ export async function start(root, provider, alternate) {
       }),
     );
   }
+  return startIsolated(root, cwd, agent);
+}
+
+/** 明确授权的真实验收只使用原配置，目录和进程均独立。 */
+export function startLive(root) {
+  const agent = process.env.YUNFENG_AGENT_DIR;
+  if (!agent) throw Error("需明确指定本机模型配置目录");
+  const locks = ["auth.json", "settings.json", "models.json"].map(name => "--allow-fs-write=" + join(agent, name + ".lock"));
+  return startIsolated(root, join(root, "A"), agent, [
+    "--permission", "--allow-fs-read=*", "--allow-fs-write=" + root, ...locks,
+    "--allow-worker", "--allow-child-process", "--allow-addons",
+  ], { YUNFENG_ENV_FILE: join(root, ".env"), TMPDIR: root, TEMP: root, TMP: root });
+}
+
+async function startIsolated(root, cwd, agent, flags = [], env = {}) {
   const proc = spawn(
     process.execPath,
     [
+      ...flags,
       "--import",
       import.meta.resolve("tsx"),
       fileURLToPath(new URL("../src/index.ts", import.meta.url)),
@@ -61,6 +77,7 @@ export async function start(root, provider, alternate) {
       stdio: ["ignore", "pipe", "pipe"],
       env: {
         ...process.env,
+        ...env,
         YUNFENG_AGENT_DIR: agent,
         YUNFENG_RUNTIME_HOME: root,
         YUNFENG_DATA_DIR: join(root, "data"),
