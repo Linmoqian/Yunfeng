@@ -97,7 +97,7 @@ function nodeSummary(node: unknown) {
   const { id, parent, objective, kind, priority, cost, status, attempts, relevance, result } = node;
   return {
     id, parent, objective, kind, priority, cost, status, attempts,
-    matches: isItem(relevance) ? relevance.matches : undefined,
+    hypothesis: node.hypothesis, matches: isItem(relevance) ? relevance.matches : undefined,
     evaluation: isItem(result) ? result.evaluation : undefined,
   };
 }
@@ -127,6 +127,16 @@ function recentLearning(previous: unknown, terms: string[]) {
   };
 }
 
+function experimentsSummary(raw: unknown) {
+  if (!isItem(raw)) return;
+  const last = items(raw.rounds).at(-1);
+  if (!last) return;
+  const best = items(raw.best).find(trial => trial.inputVersion === last.inputVersion
+    && JSON.stringify(trial.criterion) === JSON.stringify(last.criterion));
+  const { jobId, criterion, actual, passed } = last;
+  return { latest: { jobId, criterion, actual, passed }, best: best?.actual, stalled: raw.stalled };
+}
+
 function treeSummary(tree: unknown, goal: unknown) {
   if (!isItem(tree)) return;
   const { horizon, budget, mission } = tree;
@@ -134,6 +144,7 @@ function treeSummary(tree: unknown, goal: unknown) {
   const active = nodes.filter(n => Array.isArray(horizon) && horizon.includes(n.id));
   const recent = nodes.filter(n => n.status !== "pending").slice(-4);
   return {
+    experiments: experimentsSummary(tree.experiments),
     mission: missionSummary(mission, goal, tree.acceptance), acceptance: acceptanceSummary(tree), budget, horizon,
     nodes: [...new Set([...active, ...recent])].map(nodeSummary), total: nodes.length,
   };

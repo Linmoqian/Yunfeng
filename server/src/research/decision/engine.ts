@@ -1,7 +1,8 @@
 /* 有界目标树、确定性评分、滚动选择和执行预算；无模型调用或系统副作用。
- * Created on 2026-10-19
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
+import { recordTrial } from "./experiments.js";
 import { moveRelations } from "./relations.js";
 import { createHash } from "node:crypto";
 import type { Plan, ResearchCheckpoint, Result } from "../types.js";
@@ -14,6 +15,44 @@ export function createDecision(goal: string, budget = 10): DecisionState {
 }
 export function score(node: Pick<TaskNode, "expected_gain" | "confidence" | "cost">): number {
   return Number((node.expected_gain * 0.5 + node.confidence * 0.3 - node.cost * 0.2).toFixed(6));
+}
+function priority(node: TaskNode, stalled = 0) {
+  const base = score(node);
+  if (!node.estimate) return base;
+  const { information, risk, novelty, duration } = node.estimate;
+  const noveltyWeight = stalled > 0 ? 0.2 : 0.1;
+  return Number((base + noveltyWeight * (information + novelty) - 0.3 * risk - 0.1 * duration).toFixed(6));
+}
+
+function restriction(state: DecisionState, node: TaskNode) {
+  const relation = node.estimate?.relation;
+  if (relation === "conflict") return "与目标约束冲突，停止该方案";
+  if (relation === "outside") return "方案越出授权范围，请核对目标";
+  if (relation === "indirect") {
+    const budget = state.exploration;
+    if (!budget || node.cost <= 0 || budget.spent + node.cost > budget.limit + 1e-9) return "需要独立探索额度和有效成本";
+  }
+  if (node.cost + state.budget.spent > state.budget.limit + 1e-9) return "决策预算不足，请调整预算或方案";
+}
+
+function eligible(state: DecisionState, node: TaskNode) {
+  if (node.kind === "group" || !["pending", "failed"].includes(node.status)) return false;
+  node.priority = priority(node, state.experiments?.stalled);
+  node.deferred = restriction(state, node);
+  if (node.attempts >= 2) node.deferred = "该方案已达尝试上限";
+  else if (node.priority <= 0) node.deferred ??= "预期收益不足，请补充新证据";
+  return !node.deferred;
+}
+
+function rateCandidate(state: DecisionState, node: TaskNode, candidate: DecisionProposal["candidates"][number]) {
+  if (!["pending", "failed"].includes(node.status)) return;
+  const prior = candidate.hypothesis?.evidenceJobId;
+  if (prior && !state.experiments?.rounds.some(r => r.jobId === prior)) {
+    throw new DecisionBlocked("假设引用了未核实的作业，请核对当前任务的历史实验");
+  }
+  if (candidate.hypothesis) node.hypothesis = candidate.hypothesis;
+  Object.assign(node, { confidence: candidate.confidence, cost: candidate.cost, expected_gain: candidate.expected_gain });
+  if (candidate.estimate) node.estimate = candidate.estimate;
 }
 function depth(state: DecisionState, id: string): number {
   const visited = new Set<string>();
@@ -52,38 +91,67 @@ export function decide(previous: DecisionState, proposal: DecisionProposal): Dec
       state.nodes.push(node);
     }
     if (candidate.presentation) node.presentation = candidate.presentation;
-    if (["pending", "failed"].includes(node.status)) {
-      Object.assign(node, { confidence: candidate.confidence, cost: candidate.cost, expected_gain: candidate.expected_gain });
-      node.priority = score(node);
-    }
+    rateCandidate(state, node, candidate);
   }
   state = moveRelations(state, proposal.relations ?? []);
-  const eligible = state.nodes.filter((n) => n.kind !== "group" && ["pending", "failed"].includes(n.status) && n.attempts < 2 && n.priority > 0 && n.cost <= state.budget.limit - state.budget.spent + 1e-9);
-  state.horizon = eligible.sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id)).slice(0, 5).map((n) => n.id);
+  state.horizon = state.nodes.filter(node => eligible(state, node)).sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id)).slice(0, 5).map((n) => n.id);
   if (proposal.decision === "select") {
     state.selectedId = state.horizon[0];
-    if (!state.selectedId) state.reason = "没有可执行候选：检查预算、已完成任务或重复失败，需要科学家补充方向";
+    if (!state.selectedId) state.reason = blockedReason(state);
   }
   return state;
 }
+function blockedReason(state: DecisionState) {
+  const reasons = [...new Set(state.nodes.map(node => node.deferred).filter(Boolean))];
+  return "没有可执行候选：" + (reasons.slice(0, 3).join("，") || "请补充可验证的替代方案或新数据");
+}
 export class DecisionBlocked extends Error {}
+function planFingerprint(checkpoint: ResearchCheckpoint, plan: Plan) {
+  const input = checkpoint.decision?.assessment?.inputSha256;
+  if (input) return digest({ steps: plan.steps, input });
+  const facts = (checkpoint.observation?.facts ?? [])
+    .filter(f => f.key === "git.status" || f.key.startsWith("file:"))
+    .map(f => [f.key, f.value]).sort(([a], [b]) => String(a).localeCompare(String(b)));
+  return digest({ steps: plan.steps, facts });
+}
+
+function checkedNode(state: DecisionState, id: string) {
+  const node = state.nodes.find(n => n.id === id);
+  if (!node || state.selectedId !== id || !["pending", "failed"].includes(node.status) || node.attempts >= 2) {
+    throw new DecisionBlocked("当前任务节点不可再次执行");
+  }
+  return node;
+}
+
+function attempted(state: DecisionState, fingerprint: string) {
+  return state.nodes.some(n => n.fingerprint === fingerprint)
+    || state.experiments?.rounds.some(round => round.fingerprint === fingerprint);
+}
+
 /** 先预留估计预算并记录身份，再允许执行；重启不退还已预留成本。 */
 export function reserveExecution(checkpoint: ResearchCheckpoint, plan: Plan, jobId: string): void {
   if (!plan.node_id) return;
   const state = checkpoint.decision;
-  const node = state?.nodes.find((n) => n.id === plan.node_id);
-  if (!state || !node || state.selectedId !== node.id || !["pending", "failed"].includes(node.status) || node.attempts >= 2) throw new DecisionBlocked("当前任务节点不可再次执行");
-  const facts = (checkpoint.observation?.facts ?? []).filter((f) => f.key === "git.status" || f.key.startsWith("file:")).map((f) => [f.key, f.value]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
-  // 修改验收阈值不会改变实际动作，不允许借此绕过重复执行限制。
-  const fingerprint = digest({ steps: plan.steps, facts });
-  if (plan.decision === "act" && state.nodes.some((n) => n.fingerprint === fingerprint)) {
+  if (!state) throw new DecisionBlocked("缺少决策记录，无法执行");
+  const node = checkedNode(state, plan.node_id);
+  // 修改验收阈值、结果文件或候选名称都不能重置同一输入下的尝试。
+  const fingerprint = planFingerprint(checkpoint, plan);
+  if (plan.decision === "act" && attempted(state, fingerprint)) {
     node.status = "blocked";
     throw new DecisionBlocked("相同项目事实下已尝试相同计划，暂停以避免无效重复");
   }
+  const blocked = restriction(state, node);
+  if (blocked) throw new DecisionBlocked(blocked);
   const cost = plan.decision === "act" ? node.cost : 0;
-  if (state.budget.spent + cost > state.budget.limit + 1e-9) throw new DecisionBlocked("估计成本预算已用完");
+  if (state.exploration && node.estimate?.relation === "indirect") {
+    state.exploration.spent = Number((state.exploration.spent + cost).toFixed(6));
+  }
   state.budget.spent = Number((state.budget.spent + cost).toFixed(6));
-  node.attempts += 1; node.status = "running"; node.jobId = jobId; delete node.reflection; node.fingerprint = fingerprint;
+  node.attempts += 1;
+  node.status = "running";
+  node.jobId = jobId;
+  delete node.reflection;
+  node.fingerprint = fingerprint;
 }
 /** 仅实测验收通过才将节点标为成功，反思文本不能修改验收状态。 */
 export function feedback(checkpoint: ResearchCheckpoint, result: Result): void {
@@ -91,4 +159,5 @@ export function feedback(checkpoint: ResearchCheckpoint, result: Result): void {
   if (!node || node.jobId !== result.job_id || node.result?.job_id === result.job_id) return;
   node.result = { job_id: result.job_id, status: result.status, evaluation: result.evaluation, completedAt: result.completedAt };
   node.status = result.status === "succeeded" && result.evaluation?.passed ? "succeeded" : node.attempts >= 2 ? "blocked" : "failed";
+  recordTrial(checkpoint, node, result);
 }

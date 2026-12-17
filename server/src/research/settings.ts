@@ -25,6 +25,14 @@ function limits(options: Record<string, unknown>) {
   return { maxCycles: Number(maxCycles), decisionBudget };
 }
 
+function exploration(limit: unknown, total: number) {
+  if (limit === undefined || limit === 0) return;
+  if (typeof limit !== "number" || !Number.isFinite(limit) || limit <= 0 || limit > total) {
+    throw new Error("探索额度须在零和总决策预算之间");
+  }
+  return { limit, spent: 0 };
+}
+
 export async function researchSettings(checkpoints: RuntimeCheckpoints, cwd: string, goal: string, options: Record<string, unknown>) {
   text(goal, 10000);
   const root = await realpath(cwd);
@@ -42,7 +50,9 @@ export async function researchSettings(checkpoints: RuntimeCheckpoints, cwd: str
   if (blocked) throw new CommandRejectedError("control_held", blocked);
   const autonomy: ResearchCheckpoint = {
     schemaVersion: 1, goal, budget, phase: "OBSERVING", cycle: 0, maxCycles, reason: "开始观察项目",
-    ...(skills.length ? { skills, skillPins } : {}), ...rights, decision: { ...createDecision(goal, decisionBudget), acceptance },
+    ...(skills.length ? { skills, skillPins } : {}), ...rights, decision: {
+      ...createDecision(goal, decisionBudget), acceptance, exploration: exploration(options.explorationBudget, decisionBudget),
+    },
     ...(strategyModel ? { decisionModel: strategyModel } : {}),
   };
   return { root, agentId, autonomy };

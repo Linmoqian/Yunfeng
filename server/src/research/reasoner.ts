@@ -41,7 +41,7 @@ const assessmentContract = '只读评测。只输出 {"decision":"wait"|"ask"|"s
 const decisionContract = `仅提出当前目标树的局部候选，服务端负责评分与实测验收。事件仅提示变更，依据现场事实判断。
 输出 {decision:"select"|"wait"|"ask"|"stop"|"complete",reason,candidates,relations?,mission_presentation?,mission_condition,observe_paths}。
 首次确定 mission_condition 为 {kind:"file_exists",path} 或 {kind:"metric",path,key,operator:">"|">="|"<"|"<="|"==",value:数值}，后续不可变。无法确定用 ask，缺数据用 wait 并给出项目内相对路径（最多8个，优先监听前3个），无收益用 stop。
-每轮最多5个具体任务、5个分组。候选 {key,parent,objective,kind:"group"|"explore"|"execute",presentation,confidence,cost,expected_gain}，三个估计值均在0到1之间。
+每轮最多5个具体任务、5个分组。候选 {key,parent,objective,kind:"group"|"explore"|"execute",presentation,confidence,cost,expected_gain}，估计值在0到1。探索可附 estimate:{relation:"direct"|"indirect"|"outside"|"conflict",information,novelty,risk,duration}。试验可附 hypothesis:{support,refute,method,stop,evidenceJobId?}，失败后据实引用原作业。
 parent 为 mission、已有节点 ID 或先出现的分组 key。已有节点使用原 ID、父节点、类型和目标，不改名重试。考虑已用成本与尝试，避免重复。相关性仅作推断。调整层级用 relations:[{node,parent}]，最多10条，不成环、不跨任务、不移动运行中分组，树深最多4层。
 mission_presentation 和 presentation 为 {title,summary}，单行标题最多32字，目的或方法说明最多100字，避免复制指令或宣称实测。已有摘要准确可省略。`;
 const planContract = `仅规划当前节点所需最少动作。输出 {decision:"act"|"wait"|"complete",reason,steps,success_condition,observe_paths}。act 需1到8步，wait 和 complete 的步骤为空。act 和 complete 须给出 {kind:"file_exists",path} 或 {kind:"metric",path,key,operator:">"|">="|"<"|"<="|"==",value:数值}。缺少事实选 wait，观察最多8个文件，验收路径优先监听前3个。
