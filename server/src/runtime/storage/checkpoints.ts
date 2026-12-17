@@ -28,6 +28,7 @@ function insertEvent(db: DatabaseSync, event: RecordEvent) {
 /** 每个数据目录一份权威检查点。短事务内不等待模型、文件和网络。 */
 export class RuntimeCheckpoints {
   private readonly file: string;
+  private readonly writer?: DatabaseSync;
   private readonly generation = currentGeneration();
 
   constructor(directory: string) {
@@ -54,20 +55,34 @@ export class RuntimeCheckpoints {
       db.exec("COMMIT");
     });
     chmodSync(this.file, 0o600);
-  }
-
-  private use<T>(read: (db: DatabaseSync) => T): T {
-    const db = new DatabaseSync(this.file);
-    try {
-      db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=1000;");
-      return read(db);
-    } finally {
-      // 关闭前未提交的事务由 SQLite 回滚。
-      db.close();
+    if (this.generation) {
+      // 仅持目录写权的服务复用连接。脱离服务的旧调用仍按操作释放文件。
+      const db = this.open();
+      db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;");
+      this.writer = db;
+      process.once("exit", () => db.close());
     }
   }
 
-  /** 以当前代次执行同步写入，失败关闭连接并回滚，禁止回调跨越异步边界。 */
+  private open() {
+    const db = new DatabaseSync(this.file);
+    db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=1000;");
+    return db;
+  }
+
+  private use<T>(read: (db: DatabaseSync) => T): T {
+    const db = this.writer ?? this.open();
+    try {
+      return read(db);
+    } catch (error) {
+      if (db.isTransaction) db.exec("ROLLBACK");
+      throw error;
+    } finally {
+      if (!this.writer) db.close();
+    }
+  }
+
+  /** 以当前代次执行同步写入，失败立即回滚，禁止回调跨越异步边界。 */
   transaction<T>(write: (db: DatabaseSync) => T): T {
     return this.use(db => {
       db.exec("BEGIN IMMEDIATE");

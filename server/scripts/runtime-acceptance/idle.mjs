@@ -13,7 +13,8 @@ if (!process.argv[2]) throw Error("需要尚不存在的隔离证据目录");
 const root = resolve(process.argv[2]);
 mkdirSync(root);
 const smoke = process.argv[3] === "--smoke";
-const duration = smoke ? 1000 : 1_800_000;
+const burst = process.argv[3] === "--burst";
+const duration = smoke || burst ? 1000 : 1_800_000;
 const interval = smoke ? 500 : 60_000;
 const count = smoke ? 35 : 500;
 const wakeCount = smoke ? 10 : 100;
@@ -129,7 +130,7 @@ async function recover() {
 
 async function simultaneous(tasks) {
   const start = performance.now();
-  const times = await Promise.all(tasks.slice(0, wakeCount).map(async ({ id, agentId, subject }) => {
+  const results = await Promise.allSettled(tasks.slice(0, wakeCount).map(async ({ id, agentId, subject }) => {
     const input = { cwd: server.cwd, subject, agentId, name: "ready", version: 1 };
     const { eventId } = await server.api("runtime/signals", input);
     const done = await until(async () => {
@@ -144,6 +145,12 @@ async function simultaneous(tasks) {
     assert.equal((await server.api("tasks/" + id)).task.runtime.version, done.runtime.version);
     return latency;
   }));
+  const errors = results.filter(row => row.status === "rejected").map(row => row.reason);
+  if (errors.length) {
+    log("failed", { failures: errors.length, first: String(errors[0]?.cause ?? errors[0]), snapshot: await server.api("runtime/metrics") });
+    throw errors[0];
+  }
+  const times = results.map(row => row.value);
   times.sort((a, b) => a - b);
   return { woke: times.length, p50Ms: times[Math.ceil(times.length * .5) - 1],
     p95Ms: times[Math.ceil(times.length * .95) - 1], maxMs: times.at(-1) };
@@ -162,7 +169,7 @@ try {
   assert.equal(last.waits, tasks.length - wakeCount);
   assert.equal(requests, 1);
   const result = {
-    smoke, agents: count, waits: tasks.length, elapsedMs, extraRequests: requests - 1, recoveryMs, ...wake,
+    smoke, burst, agents: count, waits: tasks.length, elapsedMs, extraRequests: requests - 1, recoveryMs, ...wake,
     samples: trace.length, heapPeak: Math.max(...trace.map(row => row.heapUsed)),
     rssPeak: Math.max(...trace.map(row => row.rss)), last,
   };
