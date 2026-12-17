@@ -5023,10 +5023,12 @@ name = "yunfeng-desktop"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "hex",
  "image",
  "libc",
  "portable-pty",
  "pulldown-cmark",
+ "ring",
  "rusqlite",
  "serde",
  "serde_json",
@@ -5036,6 +5038,8 @@ dependencies = [
  "tempfile",
  "url",
  "uuid",
+ "windows-sys 0.61.2",
+ "winreg 0.55.0",
  "yunfeng-research-kernel",
  "yunfeng-team",
  "zip",

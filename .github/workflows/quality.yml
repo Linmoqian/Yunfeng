@@ -104,6 +104,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - if: matrix.crate == 'yunfeng/desktop/src-tauri'
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.5
+      - if: matrix.crate == 'yunfeng/desktop/src-tauri'
+        working-directory: .
+        run: pnpm --filter yunfeng-server install --frozen-lockfile --ignore-scripts
       - run: rustup toolchain install 1.95.0 --profile minimal --component rustfmt,clippy
       - if: matrix.crate == 'hardware-service'
         working-directory: .

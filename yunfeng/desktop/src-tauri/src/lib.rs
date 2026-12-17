@@ -2,23 +2,26 @@
 // - 窗口 + 系统托盘（状态展示与分项快捷操作见 tray.rs）
 // - 一键启动编排：yunfeng-server + yunfeng-gateway + yunfeng-mobile-backend + RustDesk
 // - 支持 YUNFENG_RUNTIME_HOME 将整套后端切到可写 HOME，并派生 LIN_CODING_AGENT_DIR
-// Created on 2026-12-16
+// Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 
 mod collaboration;
 mod component_sharing;
+pub mod desktop_service;
 mod desktop_window;
 #[cfg(test)]
 mod layout_tests;
+mod service_autostart;
+mod service_client;
 mod terminal;
 mod tray;
+pub mod user_service;
 
 use std::{
     io::{BufRead, BufReader},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{Arc, Mutex},
-    time::{SystemTime, UNIX_EPOCH},
 };
 
 use serde::Serialize;
@@ -49,8 +52,9 @@ struct ServiceChild {
     info: Option<String>,
 }
 
-#[derive(Default)]
-struct ServerState {
+#[derive(Clone)]
+pub struct ServerState {
+    independent: bool,
     inner: Arc<Mutex<Option<ServiceChild>>>,
 }
 
@@ -258,19 +262,6 @@ fn apply_runtime_env(command: &mut Command) {
     command.env_remove("PI_CODING_AGENT_SESSION_DIR");
 }
 
-fn gateway_token() -> String {
-    if let Ok(token) = std::env::var("YUNFENG_GATEWAY_TOKEN") {
-        if !token.is_empty() {
-            return token;
-        }
-    }
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    format!("{:x}{:x}", nanos, std::process::id())
-}
-
 fn service_command(
     dir: &Path,
     dist_entry: &str,
@@ -328,20 +319,10 @@ fn env_port(name: &str, fallback: u16) -> u16 {
 fn server_service() -> Result<(Command, Vec<String>), String> {
     let port = env_port("YUNFENG_SERVER_PORT", SERVER_PORT);
     let dir = server_dir();
-    let mut entry = if let Ok(value) = std::env::var("YUNFENG_SERVER_ENTRY") {
-        let path = PathBuf::from(&value);
-        if path.exists() {
-            vec![value]
-        } else {
-            Vec::new()
-        }
-    } else {
-        Vec::new()
+    let mut args = match std::env::var("YUNFENG_SERVER_ENTRY") {
+        Ok(value) if Path::new(&value).is_file() => vec![value],
+        _ => node_service_entry(&dir, "dist/index.js", "src/index.ts")?,
     };
-    if entry.is_empty() {
-        entry = node_service_entry(&dir, "dist/index.js", "src/index.ts")?;
-    }
-    let mut args = entry;
     args.push("--port".to_string());
     args.push(port.to_string());
     let mut command = Command::new("node");
@@ -349,19 +330,19 @@ fn server_service() -> Result<(Command, Vec<String>), String> {
     Ok((command, args))
 }
 
-fn gateway_service(server_port: u16) -> Result<(Command, Vec<String>), String> {
+fn gateway_service(server_port: u16, independent: bool) -> Result<(Command, Vec<String>), String> {
     let port = env_port("YUNFENG_GATEWAY_PORT", GATEWAY_PORT);
-    let token = gateway_token();
-    let args = vec![
+    let mut args = vec![
         "--host".to_string(),
         "127.0.0.1".to_string(),
         "--port".to_string(),
         port.to_string(),
         "--upstream".to_string(),
         format!("http://127.0.0.1:{server_port}"),
-        "--auth-token".to_string(),
-        token,
     ];
+    if independent {
+        args.push("--user-service".into());
+    }
     service_command(&gateway_dir(), "dist/index.js", "src/index.ts", &args, port)
 }
 
@@ -450,7 +431,7 @@ fn monitor_service(
         let info = trimmed
             .strip_prefix(ready_prefix)
             .map(|rest| rest.trim().to_string());
-        if let Some(info_value) = info {
+        if let Some(info_value) = info.as_ref() {
             if let Ok(mut guard) = state.lock() {
                 if let Some(entry) = guard.as_mut() {
                     if entry.pid == pid {
@@ -463,11 +444,14 @@ fn monitor_service(
                 ServiceStatus {
                     running: true,
                     port: Some(port),
-                    info: Some(info_value),
+                    info: Some(info_value.clone()),
                 },
             );
         }
-        println!("[{event_name}] {trimmed}");
+        // READY 行中含移动配对信息，不能写到桌面进程日志。
+        if info.is_none() {
+            println!("[{event_name}] {trimmed}");
+        }
     }
 
     let exit_code = {
@@ -604,11 +588,6 @@ pub(crate) fn rustdesk_close_impl(child: &Arc<Mutex<Option<Child>>>) {
 }
 
 #[tauri::command]
-fn server_status(state: State<'_, ServerState>) -> ServiceStatus {
-    service_status(&state.inner)
-}
-
-#[tauri::command]
 fn gateway_status(state: State<'_, GatewayState>) -> ServiceStatus {
     service_status(&state.inner)
 }
@@ -619,55 +598,23 @@ fn mobile_backend_status(state: State<'_, MobileBackendState>) -> ServiceStatus 
 }
 
 #[tauri::command]
-fn orchestration_status(
-    server: State<'_, ServerState>,
-    gateway: State<'_, GatewayState>,
-    mobile_backend: State<'_, MobileBackendState>,
-    rustdesk: State<'_, RustDeskState>,
-) -> OrchestrationStatus {
-    OrchestrationStatus {
-        server: service_status(&server.inner),
-        gateway: service_status(&gateway.inner),
-        mobile_backend: service_status(&mobile_backend.inner),
-        rustdesk: rustdesk_status_impl(&rustdesk.child),
-    }
-}
-
-/// 启动 server 服务；与 #[tauri::command] 包装分离，供托盘等内部模块复用。
-pub(crate) fn spawn_server_service(
-    app: tauri::AppHandle,
-    inner: Arc<Mutex<Option<ServiceChild>>>,
-) -> Result<ServiceStatus, String> {
-    let (mut command, args) = server_service()?;
-    app.state::<terminal::AgentBridge>().configure(&mut command);
-    spawn_service(
-        inner,
-        app,
-        (command, args),
-        env_port("YUNFENG_SERVER_PORT", SERVER_PORT),
-        "PI_SERVER_READY",
-        "server-ready",
-    )
-}
-
-#[tauri::command]
-fn start_server(
-    app: tauri::AppHandle,
-    state: State<'_, ServerState>,
-) -> Result<ServiceStatus, String> {
-    spawn_server_service(app, state.inner.clone())
-}
-
-#[tauri::command]
-fn stop_server(state: State<'_, ServerState>) {
-    stop_service(&state.inner);
+async fn orchestration_status(app: tauri::AppHandle) -> Result<OrchestrationStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || OrchestrationStatus {
+        server: app.state::<ServerState>().status(),
+        gateway: service_status(&app.state::<GatewayState>().inner),
+        mobile_backend: service_status(&app.state::<MobileBackendState>().inner),
+        rustdesk: rustdesk_status_impl(&app.state::<RustDeskState>().child),
+    })
+    .await
+    .map_err(|_| "service_unverified".to_owned())
 }
 
 pub(crate) fn spawn_gateway_service(
     app: tauri::AppHandle,
     inner: Arc<Mutex<Option<ServiceChild>>>,
 ) -> Result<ServiceStatus, String> {
-    let (command, args) = gateway_service(env_port("YUNFENG_SERVER_PORT", SERVER_PORT))?;
+    let (port, independent) = app.state::<ServerState>().gateway_target()?;
+    let (command, args) = gateway_service(port, independent)?;
     spawn_service(
         inner,
         app,
@@ -679,11 +626,14 @@ pub(crate) fn spawn_gateway_service(
 }
 
 #[tauri::command]
-fn start_gateway(
+async fn start_gateway(
     app: tauri::AppHandle,
     state: State<'_, GatewayState>,
 ) -> Result<ServiceStatus, String> {
-    spawn_gateway_service(app, state.inner.clone())
+    let gateway = state.inner.clone();
+    tauri::async_runtime::spawn_blocking(move || spawn_gateway_service(app, gateway))
+        .await
+        .map_err(|_| "launch_failed")?
 }
 
 #[tauri::command]
@@ -722,14 +672,16 @@ fn stop_mobile_backend(state: State<'_, MobileBackendState>) {
 /// 启动全部服务；内部复用函数，供托盘与启动编排调用。
 pub(crate) fn start_all_inner(
     app: tauri::AppHandle,
-    server: Arc<Mutex<Option<ServiceChild>>>,
+    server: ServerState,
     gateway: Arc<Mutex<Option<ServiceChild>>>,
     mobile_backend: Arc<Mutex<Option<ServiceChild>>>,
     rustdesk: Arc<Mutex<Option<Child>>>,
 ) -> Result<OrchestrationStatus, String> {
     // 播种须先于 server 启动：server 进程启动时即读取 agent dir 的扩展与上下文。
-    ensure_lin_assets();
-    let server_status = spawn_server_service(app.clone(), server)?;
+    if !server.independent {
+        ensure_lin_assets();
+    }
+    let server_status = server.start(app.clone())?;
     let gateway_status = spawn_gateway_service(app.clone(), gateway)?;
     let mobile_backend_status = spawn_mobile_backend_service(app.clone(), mobile_backend)?;
     let rustdesk_status =
@@ -743,47 +695,45 @@ pub(crate) fn start_all_inner(
 }
 
 #[tauri::command]
-fn start_all(
-    app: tauri::AppHandle,
-    server: State<'_, ServerState>,
-    gateway: State<'_, GatewayState>,
-    mobile_backend: State<'_, MobileBackendState>,
-    rustdesk: State<'_, RustDeskState>,
-) -> Result<OrchestrationStatus, String> {
-    start_all_inner(
-        app,
-        server.inner.clone(),
-        gateway.inner.clone(),
-        mobile_backend.inner.clone(),
-        rustdesk.child.clone(),
-    )
+async fn start_all(app: tauri::AppHandle) -> Result<OrchestrationStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        start_all_inner(
+            app.clone(),
+            app.state::<ServerState>().inner().clone(),
+            app.state::<GatewayState>().inner.clone(),
+            app.state::<MobileBackendState>().inner.clone(),
+            app.state::<RustDeskState>().child.clone(),
+        )
+    })
+    .await
+    .map_err(|_| "launch_failed")?
 }
 
 pub(crate) fn stop_all_inner(
-    server: &Arc<Mutex<Option<ServiceChild>>>,
+    server: &ServerState,
     gateway: &Arc<Mutex<Option<ServiceChild>>>,
     mobile_backend: &Arc<Mutex<Option<ServiceChild>>>,
     rustdesk: &Arc<Mutex<Option<Child>>>,
-) {
-    stop_service(server);
+) -> Result<(), String> {
+    let result = server.stop();
     stop_service(gateway);
     stop_service(mobile_backend);
     rustdesk_close_impl(rustdesk);
+    result
 }
 
 #[tauri::command]
-fn stop_all(
-    server: State<'_, ServerState>,
-    gateway: State<'_, GatewayState>,
-    mobile_backend: State<'_, MobileBackendState>,
-    rustdesk: State<'_, RustDeskState>,
-) {
-    stop_all_inner(
-        &server.inner,
-        &gateway.inner,
-        &mobile_backend.inner,
-        &rustdesk.child,
-    );
+async fn stop_all(app: tauri::AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        stop_all_inner(
+            &app.state::<ServerState>(),
+            &app.state::<GatewayState>().inner,
+            &app.state::<MobileBackendState>().inner,
+            &app.state::<RustDeskState>().child,
+        )
+    })
+    .await
+    .map_err(|_| "stop_failed")?
 }
 
 #[tauri::command]
@@ -808,35 +758,35 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         Some(app.handle().clone()),
     )?);
     app.manage(terminal);
+    let desktop = match runtime_home() {
+        Some(home) => home.join(".lin/desktop"),
+        None => app.path().app_data_dir()?,
+    };
     app.manage(component_sharing::Runtime::new(
-        app.path()
-            .app_data_dir()?
-            .join("paper-writing/store.sqlite3"),
+        desktop.join("paper-writing/store.sqlite3"),
     ));
     app.manage(collaboration::Runtime::new(
-        app.path()
-            .app_data_dir()?
-            .join("collaboration/store.sqlite3"),
+        desktop.join("collaboration/store.sqlite3"),
     ));
-    app.manage(ServerState::default());
+    let server = ServerState::default();
+    let attached = server.independent;
+    app.manage(server);
     app.manage(GatewayState::default());
     app.manage(MobileBackendState::default());
     app.manage(RustDeskState::default());
 
+    desktop_service::open_isolated_view(app)?;
     tray::setup(app)?;
     desktop_window::show_main(app.handle()).map_err(std::io::Error::other)?;
 
-    // 自动拉起全部后端服务。
+    // 已显式启动的独立服务只附着客户端，额外网关与远程工具需明确启动。
+    if attached {
+        return Ok(());
+    }
+    // 常规桌面保留原启动编排。
     let app_handle = app.handle().clone();
-    std::thread::spawn(move || {
-        let result = start_all(
-            app_handle.clone(),
-            app_handle.state::<ServerState>(),
-            app_handle.state::<GatewayState>(),
-            app_handle.state::<MobileBackendState>(),
-            app_handle.state::<RustDeskState>(),
-        );
-        if let Err(error) = result {
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = start_all(app_handle).await {
             eprintln!("[yunfeng-desktop] start_all failed: {error}");
         }
     });
@@ -845,6 +795,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    desktop_service::prepare_view(&mut context);
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(component_sharing::export::ExportRuntime::default())
@@ -858,9 +810,10 @@ pub fn run() {
             component_sharing::component_read,
             component_sharing::component_patch,
             component_sharing::component_window,
-            start_server,
-            stop_server,
-            server_status,
+            user_service::service_proof,
+            desktop_service::start_server,
+            desktop_service::stop_server,
+            desktop_service::server_status,
             start_gateway,
             stop_gateway,
             gateway_status,
@@ -875,7 +828,7 @@ pub fn run() {
             rustdesk_status
         ])
         .setup(setup)
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|app, event| {
             #[cfg(target_os = "macos")]
@@ -887,7 +840,10 @@ pub fn run() {
             if let RunEvent::Exit = event {
                 app.state::<terminal::Runtime>().stop_all();
                 let server = app.state::<ServerState>();
-                stop_service(&server.inner);
+                // 退出窗口仅清理自有子进程，停止独立服务必须显式发起管理命令。
+                if !server.independent {
+                    stop_service(&server.inner);
+                }
                 let gateway = app.state::<GatewayState>();
                 stop_service(&gateway.inner);
                 let mobile_backend = app.state::<MobileBackendState>();

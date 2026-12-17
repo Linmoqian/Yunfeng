@@ -1,6 +1,6 @@
 // 系统托盘：服务状态展示 + 分项快捷操作 + 连接信息复制。
-// 状态项文本由周期同步线程刷新（2s），服务启停后立即刷新一次。
-
+// Created on 2026-12-17
+// @author: https://github.com/Linmoqian
 use std::{
     io::Write,
     sync::{Arc, Mutex},
@@ -15,9 +15,8 @@ use tauri::{
 
 use crate::{
     rustdesk_close_impl, rustdesk_open_impl, rustdesk_status_impl, service_status,
-    spawn_gateway_service, spawn_mobile_backend_service, spawn_server_service, start_all_inner,
-    stop_all_inner, stop_service, GatewayState, MobileBackendState, RustDeskState, ServerState,
-    ServiceStatus,
+    spawn_gateway_service, spawn_mobile_backend_service, start_all_inner, stop_all_inner,
+    stop_service, GatewayState, MobileBackendState, RustDeskState, ServerState, ServiceStatus,
 };
 
 /// 托盘菜单中需要刷新文本的状态项。
@@ -99,7 +98,7 @@ fn snapshot_status(
     crate::RustDeskStatus,
 ) {
     (
-        service_status(&server.inner),
+        server.status(),
         service_status(&gateway.inner),
         service_status(&mobile.inner),
         rustdesk_status_impl(&rustdesk.child),
@@ -183,11 +182,9 @@ fn handle_menu_event(app: &AppHandle, id: &str, items: &Arc<Mutex<Option<TrayMen
             action_result = crate::desktop_window::show_main(app);
         }
         "server-start" => {
-            action_result =
-                spawn_server_service(app.clone(), app.state::<ServerState>().inner.clone())
-                    .map(|_| ());
+            action_result = app.state::<ServerState>().start(app.clone()).map(|_| ());
         }
-        "server-stop" => stop_service(&app.state::<ServerState>().inner),
+        "server-stop" => action_result = app.state::<ServerState>().stop(),
         "gateway-start" => {
             action_result =
                 spawn_gateway_service(app.clone(), app.state::<GatewayState>().inner.clone())
@@ -213,7 +210,7 @@ fn handle_menu_event(app: &AppHandle, id: &str, items: &Arc<Mutex<Option<TrayMen
             let rustdesk = app.state::<RustDeskState>();
             action_result = start_all_inner(
                 app.clone(),
-                server.inner.clone(),
+                server.inner().clone(),
                 gateway.inner.clone(),
                 mobile.inner.clone(),
                 rustdesk.child.clone(),
@@ -225,12 +222,7 @@ fn handle_menu_event(app: &AppHandle, id: &str, items: &Arc<Mutex<Option<TrayMen
             let gateway = app.state::<GatewayState>();
             let mobile = app.state::<MobileBackendState>();
             let rustdesk = app.state::<RustDeskState>();
-            stop_all_inner(
-                &server.inner,
-                &gateway.inner,
-                &mobile.inner,
-                &rustdesk.child,
-            );
+            action_result = stop_all_inner(&server, &gateway.inner, &mobile.inner, &rustdesk.child);
         }
         "copy-conn" => {
             let (_, gateway_status, mobile_status, _) = snapshot_status(
@@ -359,7 +351,10 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
             .menu(&menu)
             .show_menu_on_left_click(false)
             .on_menu_event(move |app, event| {
-                handle_menu_event(app, event.id.as_ref(), &items);
+                let (app, items) = (app.clone(), items.clone());
+                tauri::async_runtime::spawn_blocking(move || {
+                    handle_menu_event(&app, event.id.as_ref(), &items)
+                });
             })
             .build(app)?;
     }
