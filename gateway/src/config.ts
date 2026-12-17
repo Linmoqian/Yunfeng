@@ -3,8 +3,11 @@
 // @author: https://github.com/Linmoqian
 
 import { randomBytes } from "node:crypto";
+import { serviceFile } from "./user-service.js";
 
 export interface GatewayConfig {
+  /** 只读本机用户服务描述文件，移动请求不能指定。 */
+  userServiceFile?: string;
   /** 对外监听地址。 */
   host: string;
   /** 对外监听端口。 */
@@ -88,8 +91,12 @@ export function loadConfig(
     DEFAULT_UPSTREAM,
   ).replace(/\/+$/, "");
   validateUpstream(upstream);
+  const allowAll = pickBoolean(args["allow-all"], env.YUNFENG_GATEWAY_ALLOW_ALL, false);
+  const service = args["user-service"] !== undefined;
+  if (service && args["user-service"] !== "true") throw Error("启用用户服务请使用独立 --user-service 开关");
 
   return {
+    userServiceFile: service ? serviceFile(upstream, allowAll, env) : undefined,
     host: pickString(args.host, env.YUNFENG_GATEWAY_HOST, "0.0.0.0"),
     port: pickPort(args.port, env.YUNFENG_GATEWAY_PORT, 8787),
     upstream,
@@ -98,7 +105,7 @@ export function loadConfig(
       env.YUNFENG_GATEWAY_TOKEN,
       randomBytes(18).toString("base64url"),
     ),
-    allowAll: pickBoolean(args["allow-all"], env.YUNFENG_GATEWAY_ALLOW_ALL, false),
+    allowAll,
     corsOrigin: pickString(args["cors-origin"], env.YUNFENG_GATEWAY_CORS_ORIGIN, "*"),
   };
 }

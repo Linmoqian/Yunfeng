@@ -25,7 +25,9 @@ if (args.includes("--help") || args.includes("-h")) {
   console.log(`yunfeng-gateway：把桌面端 Agent API 安全暴露给局域网移动端
 
 用法:
-  node dist/index.js [--host 0.0.0.0] [--port 8787] [--upstream http://127.0.0.1:8000] [--auth-token <token>] [--cors-origin *] [--allow-all]
+  node dist/index.js [--host 0.0.0.0] [--port 8787] [--upstream http://127.0.0.1:8000] [--auth-token <token>] [--cors-origin *] [--allow-all | --user-service]
+
+  --user-service  仅连接同一用户启动的本机后台服务，按目标端口核对服务身份。
 
 环境变量:
   YUNFENG_GATEWAY_HOST / PORT / UPSTREAM / TOKEN / CORS_ORIGIN / ALLOW_ALL`);

@@ -42,6 +42,18 @@ CLI 参数优先，其次环境变量，最后默认值。
 | `--auth-token` | `YUNFENG_GATEWAY_TOKEN` | 随机生成 | 移动端访问凭证 |
 | `--cors-origin` | `YUNFENG_GATEWAY_CORS_ORIGIN` | `*` | CORS 允许来源 |
 | `--allow-all` | `YUNFENG_GATEWAY_ALLOW_ALL` | `false` | 调试时额外开放 `GET /api/files/*`，电脑端仍核对目录权限 |
+| `--user-service` | 无 | 关闭 | 连接同一用户启动的独立后台服务，不能同时指定 `--allow-all` |
+
+### 连接独立后台服务
+
+先在电脑上启动[用户服务](../docs/api/2026-12-17-runtime-service.md)，从服务状态查询当前监听端口。网关和服务使用同一用户及受控目录。若启动时指定了 `YUNFENG_DATA_DIR`，请为两个进程设置相同的本机绝对目录。命令中的 `$servicePort` 代表已核对的端口。
+
+```powershell
+pnpm build
+node dist/index.js --user-service --upstream "http://127.0.0.1:$servicePort"
+```
+
+网关先验证移动凭据，再核对本机进程和监听者证明，使用业务密钥逐请求签名。身份核验失败时停止转发。服务重启后会重新核验。如果端口改变，请按新端口重启网关。停服和管理操作只能从电脑管理入口发起。
 
 ## 移动端接入
 

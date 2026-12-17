@@ -59,6 +59,7 @@ import { handleBio } from "./research/bio/route.js";
 import { getTaskContext } from "./task/task-context.js";
 import { getYunfengDataDir } from "./task/task-store.js";
 import { acceptsLocalOrigin, guardedWrite, runtimeRequest, submitTask } from "./task/runtime-http.js";
+import { userService } from "./task/runtime-service.js";
 import { runMigration } from "./task/runtime-migration.js";
 import { claimDirectory, currentGeneration } from "./runtime/storage/owner.js";
 import { getPluginRegistry } from "./plugin/instance.js";
@@ -133,6 +134,7 @@ const argv = process.argv.slice(2);
 if (await runMigration(getYunfengDataDir(), argv)) process.exit(process.exitCode ?? 0);
 const args = parseArgs(argv);
 if (!args.stationHome) claimDirectory(getYunfengDataDir());
+const service = userService(argv, getYunfengDataDir());
 
 /** 插件贡献的 HTTP 路由（模块级收集一次；路由是静态的）。 */
 const pluginRoutes = getPluginRegistry().collectRoutes();
@@ -159,13 +161,13 @@ function matchPluginRoute(candidates: CollectedRoute[], method: string, path: st
   return undefined;
 }
 
-const server = createServer(async (req, res) => {
-  const url = new URL(req.url ?? "/", "http://127.0.0.1");
-  const path = url.pathname;
+const server = createServer(async (input, res) => {
+  const req = await service.authorize(input, res, shutdown);
+  if (!req) return;
+  const { pathname, searchParams: query } = new URL(req.url ?? "/", "http://127.0.0.1");
+  const route = pathname.replace(/^\/api(?=\/)/, "");
   const method = req.method ?? "GET";
-  const query = url.searchParams;
 
-  const route = path.startsWith("/api/") ? path.slice(4) : path;
   if (args.stationHome && !route.startsWith("/hardware/") && route !== "/health") return sendResult(res, jsonError("Not found", 404));
   try {
     if (route.startsWith("/hardware/")) return sendResult(res, await station.route(req, route));
@@ -373,6 +375,7 @@ server.listen(args.port, "127.0.0.1", () => {
   if (!args.stationHome) getResearchService().recover();
   const bound = server.address();
   if (!bound || typeof bound === "string") throw new Error("Server 未绑定本机 TCP 端口");
+  service.publish(bound.port);
   console.log(`[server] listening on http://127.0.0.1:${bound.port}`);
   console.log(`PI_SERVER_READY ${bound.port}`);
 });
