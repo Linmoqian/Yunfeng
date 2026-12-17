@@ -4,6 +4,7 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { validateRelations } from "../relations.js";
 
 const taskSources = ["task", "legacy", "history"] as const;
 const phases = ["understanding", "planning", "implementing", "verifying", "committing", "done", "unknown"] as const;
@@ -43,6 +44,10 @@ function strings(input: unknown): input is string[] {
   return Array.isArray(input) && input.every(item => typeof item === "string");
 }
 
+function objects(input: unknown): input is Record<string, unknown>[] {
+  return Array.isArray(input) && input.every(object);
+}
+
 function snapshot(input: Record<string, unknown>): input is Record<string, unknown> & LegacySnapshot {
   const text = ["id", "sessionId", "title", "cwd", "currentAction", "createdAt", "updatedAt"];
   return text.every(key => typeof input[key] === "string")
@@ -54,14 +59,64 @@ function snapshot(input: Record<string, unknown>): input is Record<string, unkno
 }
 
 const researchPhases = ["OBSERVING", "PLANNING", "EXECUTING", "WAITING", "REFLECTING", "PAUSED", "COMPLETED", "FAILED"];
+const activityStates = ["running", "succeeded", "failed", "unknown", "cancelled"];
+
+function nonempty(value: unknown) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function activity(row: Record<string, unknown>) {
+  return [row.key, row.activityId, row.attemptId, row.startedAt].every(nonempty)
+    && typeof row.attempt === "number" && Number.isSafeInteger(row.attempt) && row.attempt >= 1
+    && activityStates.some(status => row.status === status);
+}
+
+function modelIssue(rows: unknown): Problem | undefined {
+  if (rows === undefined) return;
+  if (!objects(rows)) return "invalid_record";
+  if (rows.some(row => row.version !== 1)) return "unsupported_version";
+  if (!rows.every(row => activity(row) && row.kind === "model" && object(row.model)
+    && nonempty(row.model.provider) && nonempty(row.model.modelId))) return "invalid_record";
+}
+
+function activityIssue(checkpoint: Record<string, unknown>): Problem | undefined {
+  const { modelActivities, jobActivities } = checkpoint;
+  if (jobActivities !== undefined && (!objects(jobActivities)
+    || !jobActivities.every(job => activity(job) && nonempty(job.jobId) && nonempty(job.kind)))) {
+    return "invalid_record";
+  }
+  return modelIssue(modelActivities);
+}
+
+function report(input: unknown) {
+  return input === undefined || (object(input) && object(input.state) && nonempty(input.state.jobId));
+}
+
+function reportsValid({ component, decision }: Record<string, unknown>) {
+  if (!report(component)) return false;
+  if (decision === undefined) return true;
+  if (!object(decision) || !object(decision.mission) || !objects(decision.nodes)) return false;
+  validateRelations({ nodes: decision.nodes });
+  return decision.nodes.every(node => report(node.report));
+}
+
+function subscriptionsValid({ observation, plan }: Record<string, unknown>) {
+  if (plan !== undefined && (!object(plan) || (plan.observe_paths !== undefined && !strings(plan.observe_paths)))) return false;
+  return observation === undefined || (object(observation) && objects(observation.facts)
+    && observation.facts.every(fact => nonempty(fact.key)));
+}
+
+function permissionsValid(input: unknown) {
+  return object(input) && strings(input.writeRoots) && Array.isArray(input.commands);
+}
 
 function researchIssue(checkpoint: unknown): Problem | undefined {
   if (!object(checkpoint)) return "invalid_record";
   if (checkpoint.schemaVersion !== 1) return "unsupported_version";
   if (!researchPhases.some(phase => phase === checkpoint.phase)) return "invalid_record";
   if (typeof checkpoint.goal !== "string" || !Number.isInteger(checkpoint.cycle)) return "invalid_record";
-  const permissions = checkpoint.permissions;
-  if (!object(permissions) || !strings(permissions.writeRoots) || !Array.isArray(permissions.commands)) return "invalid_record";
+  if (!permissionsValid(checkpoint.permissions) || !reportsValid(checkpoint) || !subscriptionsValid(checkpoint)) return "invalid_record";
+  return activityIssue(checkpoint);
 }
 
 function workflowIssue(flow: unknown): Problem | undefined {

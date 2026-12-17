@@ -45,7 +45,7 @@ test("按记录隔离损坏和不支持的旧任务，其他任务仍从原接�
 });
 
 // 仅按旧版公开存储格式准备输入，不查询内部数据表作断言。
-function legacyResearch(root: string, rows: [string, string][], nodes: [string, string][] = []) {
+function legacyResearch(root: string, rows: [string, string][], nodes: [string, string, string?][] = []) {
   const folder = join(root, "data");
   mkdirSync(folder, { recursive: true });
   const file = join(folder, "research.sqlite");
@@ -55,7 +55,8 @@ function legacyResearch(root: string, rows: [string, string][], nodes: [string, 
       CREATE TABLE research_task(id TEXT PRIMARY KEY, checkpoint TEXT NOT NULL);
       CREATE TABLE research_node(task_id TEXT, id TEXT, parent TEXT, ordinal INTEGER, payload TEXT);`);
     for (const [id, value] of rows) db.prepare("INSERT INTO research_task VALUES(?,?)").run(id, value);
-    for (const [id, value] of nodes) db.prepare("INSERT INTO research_node VALUES(?,'first','mission',1,?)").run(id, value);
+    const insert = db.prepare("INSERT INTO research_node VALUES(?,'first',?,1,?)");
+    for (const [id, value, parent = "mission"] of nodes) insert.run(id, parent, value);
   } finally { db.close(); }
   return file;
 }
@@ -236,4 +237,150 @@ test("只读预览列出旧 JSON 任务，保留原身份且不披露材料", as
   assert.deepEqual(await server.api("runtime/migration"), expected);
   assert.equal((await server.api("tasks/legacy-one")).task.sessionId, "session-legacy-one");
   assert.equal(readFileSync(path, "utf8"), text);
+});
+
+function pausedTask(id: string, checkpoint: Record<string, unknown>) {
+  const task = researchTask(id);
+  return JSON.stringify({ ...task, status: "waiting_input", autonomy: {
+    ...task.autonomy, phase: "PAUSED", reason: "已暂停", ...checkpoint,
+  } });
+}
+
+test("损坏推理活动逐项隔离，服务可启动且保留正常暂停任务", async t => {
+  const fixture = sandbox(t);
+  const file = legacyResearch(fixture.root, [
+    ["broken", pausedTask("broken", { modelActivities: {} })],
+    ["valid", pausedTask("valid", { modelActivities: [] })],
+  ]);
+  fixture.save("null-item", pausedTask("null-item", { modelActivities: [null] }));
+  const before = readFileSync(file);
+  const server = await fixture.open();
+  assert.deepEqual((await server.api("runtime/migration")).items, [
+    { id: "broken", source: "research", status: "isolated", reason: "invalid_record" },
+    { id: "valid", source: "research", status: "ready" },
+    { id: "null-item", source: "json", status: "isolated", reason: "invalid_record" },
+  ]);
+  assert.equal((await server.api("tasks/valid")).task.autonomy.phase, "PAUSED");
+  assert.equal((await server.api("tasks")).total, 1);
+  assert.deepEqual(readFileSync(file), before);
+});
+
+const historicalActivity = {
+  key: "previous", activityId: "operation", attemptId: "first-attempt", attempt: 1,
+  status: "succeeded", startedAt: "2026-10-16T00:00:00Z",
+};
+
+test("作业活动损坏时不进入中断处理，保留有效历史回执", async t => {
+  const fixture = sandbox(t);
+  const job = { ...historicalActivity, kind: "job", jobId: "previous" };
+  fixture.save("broken", pausedTask("broken", { jobId: "missing-job", jobActivities: [null] }));
+  fixture.save("malformed", pausedTask("malformed", { jobActivities: {} }));
+  fixture.save("no-id", pausedTask("no-id", { jobActivities: [{ ...job, jobId: "" }] }));
+  fixture.save("valid", pausedTask("valid", { jobActivities: [job] }));
+  const server = await fixture.open();
+  assert.deepEqual((await server.api("runtime/migration")).items, [
+    { id: "broken", source: "json", status: "isolated", reason: "invalid_record" },
+    { id: "malformed", source: "json", status: "isolated", reason: "invalid_record" },
+    { id: "no-id", source: "json", status: "isolated", reason: "invalid_record" },
+    { id: "valid", source: "json", status: "ready" },
+  ]);
+  assert.equal((await server.api("tasks")).total, 1);
+  assert.equal((await server.api("tasks/valid")).task.autonomy.jobActivities[0].attemptId, job.attemptId);
+});
+
+test("活动身份与版本按行校验，不把无效尝试充作已确认的推理结果", async t => {
+  const fixture = sandbox(t);
+  const row = { ...historicalActivity, kind: "model", phase: "plan", cycle: 1, version: 1,
+    model: { provider: "local", modelId: "old-model" }, costStatus: "unknown" };
+  const record = (id: string, activity: object) => fixture.save(id, pausedTask(id, { modelActivities: [activity] }));
+  record("attempt", { ...row, attempt: 0 });
+  record("future", { ...row, version: 2 });
+  record("missing", { ...row, attemptId: "" });
+  record("status", { ...row, status: "future" });
+  record("valid", row);
+  const server = await fixture.open();
+  assert.deepEqual((await server.api("runtime/migration")).items, [
+    { id: "attempt", source: "json", status: "isolated", reason: "invalid_record" },
+    { id: "future", source: "json", status: "isolated", reason: "unsupported_version" },
+    { id: "missing", source: "json", status: "isolated", reason: "invalid_record" },
+    { id: "status", source: "json", status: "isolated", reason: "invalid_record" },
+    { id: "valid", source: "json", status: "ready" },
+  ]);
+  assert.deepEqual((await server.api("tasks/valid")).task.autonomy.modelActivities, [row]);
+  assert.equal((await server.api("tasks")).total, 1);
+});
+
+test("残缺的作业报告不阻塞恢复，保留旧任务的有效组件", async t => {
+  const fixture = sandbox(t);
+  const report = { component: "research", revision: 1,
+    state: { jobId: "finished", source: "report.json", updatedAt: historicalActivity.startedAt, metrics: [] } };
+  const decision = { mission: { id: "mission" }, budget: { limit: 5, spent: 1 }, nodes: [{ report: {} }] };
+  fixture.save("broken", pausedTask("broken", { jobId: "missing-job", component: {} }));
+  fixture.save("node", pausedTask("node", { decision }));
+  fixture.save("valid", pausedTask("valid", { component: report }));
+  const server = await fixture.open();
+  assert.deepEqual((await server.api("runtime/migration")).items, [
+    { id: "broken", source: "json", status: "isolated", reason: "invalid_record" },
+    { id: "node", source: "json", status: "isolated", reason: "invalid_record" },
+    { id: "valid", source: "json", status: "ready" },
+  ]);
+  assert.deepEqual((await server.api("tasks/valid")).task.autonomy.component, report);
+});
+
+test("重新挂接等待前检查观察事实、任务节点与文件订阅列表", async t => {
+  const fixture = sandbox(t);
+  const task = researchTask("facts");
+  fixture.save("facts", JSON.stringify({ ...task, cwd: join(fixture.root, "A"), status: "waiting_input",
+    autonomy: { ...task.autonomy, phase: "WAITING", observation: { facts: [null] } } }));
+  fixture.save("mission", pausedTask("mission", { decision: { nodes: [] } }));
+  fixture.save("paths", pausedTask("paths", { plan: { decision: "wait", observe_paths: {} } }));
+  fixture.save("valid", pausedTask("valid", { observation: { facts: [{ key: "file:input.csv", value: "OK" }] } }));
+  const server = await fixture.open();
+  assert.deepEqual((await server.api("runtime/migration")).items, [
+    { id: "facts", source: "json", status: "isolated", reason: "invalid_record" },
+    { id: "mission", source: "json", status: "isolated", reason: "invalid_record" },
+    { id: "paths", source: "json", status: "isolated", reason: "invalid_record" },
+    { id: "valid", source: "json", status: "ready" },
+  ]);
+  assert.equal((await server.api("tasks")).total, 1);
+});
+
+test("循环与失联父节点只隔离各自的旧科研任务，不妨碍正常记录启动", async t => {
+  const fixture = sandbox(t);
+  const row = (id: string, parent: string, pending: boolean) => {
+    const node = { id: "first", parent, kind: "group", objective: "准备实验", status: "ready" };
+    const decision = { mission: { id: "mission", objective: "旧目标" }, nodes: [node], horizon: [],
+      budget: { limit: 3, spent: 1 }, reason: "等待" };
+    return pausedTask(id, { decision, approvalId: pending ? "old-approval" : undefined });
+  };
+  const cycle = row("cycle", "first", true);
+  const path = fixture.save("cycle", cycle);
+  fixture.save("orphan", row("orphan", "absent", true));
+  fixture.save("valid", row("valid", "mission", false));
+  const server = await fixture.open();
+  assert.deepEqual((await server.api("runtime/migration")).items, [
+    { id: "cycle", source: "json", status: "isolated", reason: "invalid_record" },
+    { id: "orphan", source: "json", status: "isolated", reason: "invalid_record" },
+    { id: "valid", source: "json", status: "ready" },
+  ]);
+  assert.equal((await server.api("tasks")).total, 1);
+  assert.equal((await server.api("tasks/valid")).task.autonomy.decision.nodes[0].id, "first");
+  assert.equal(readFileSync(path, "utf8"), cycle);
+});
+
+test("旧科研库的失联分组不得阻断其他记录恢复或触发源库写回", async t => {
+  const fixture = sandbox(t);
+  const decision = { mission: { id: "mission" }, nodes: [], budget: { limit: 3, spent: 1 } };
+  const file = legacyResearch(fixture.root, [
+    ["orphan", pausedTask("orphan", { decision, approvalId: "old-approval" })],
+    ["valid", JSON.stringify(researchTask("valid"))],
+  ], [["orphan", JSON.stringify({ kind: "group" }), "absent"]]);
+  const before = readFileSync(file);
+  const server = await fixture.open();
+  assert.deepEqual((await server.api("runtime/migration")).items, [
+    { id: "orphan", source: "research", status: "isolated", reason: "invalid_record" },
+    { id: "valid", source: "research", status: "ready" },
+  ]);
+  assert.equal((await server.api("tasks/valid")).task.autonomy.phase, "COMPLETED");
+  assert.deepEqual(readFileSync(file), before);
 });
