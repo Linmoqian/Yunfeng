@@ -1,7 +1,7 @@
 // 组织任务看板的项目视图、议题交互和工作流入口。
-// Created on 2026-12-02
+// Created on 2026-12-17
 // @author: https://github.com/Linmoqian
-
+import { openServiceEvents } from "../../services/userService";
 import {
   lazy,
   Suspense,
@@ -473,7 +473,7 @@ function LocalRealtimeSync({
   setAttachmentsRevision,
 }: LocalRealtimeSyncProps) {
   useEffect(() => {
-    const source = new EventSource("/api/events");
+    const source = openServiceEvents("/api/events");
     let refreshTimer: number | undefined;
     let refreshProjectsPending = false;
     let refreshTasksPending = false;

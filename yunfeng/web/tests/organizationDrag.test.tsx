@@ -1,8 +1,9 @@
 /* 拖放关系的核心边界：候选隔离、权限、取消及失败不伪造图状态。
- * Created on 2026-10-17
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { DraggableMember } from "../src/features/workbench/components/DraggableMember";
 import { afterEach, expect, test, vi } from "vitest";
 import { organizationDropCandidates, useOrganizationDrag } from "../src/features/workbench/hooks/useOrganizationDrag";
 import type { TeamWorkspace } from "../src/features/workbench/hooks/useTeamWorkspace";
@@ -54,8 +55,6 @@ test("候选限定当前图，取消不写入；保存等待确认、拒绝重�
 });
 
 test("首帧前释放的快速拖放也按真实候选提交，不残留浮起状态", async () => {
-  const { fireEvent, render, screen, waitFor } = await import("@testing-library/react");
-  const { DraggableMember } = await import("../src/features/workbench/components/DraggableMember");
   class Pointer extends MouseEvent { pointerId = 1; isPrimary = true; pointerType = "mouse"; }
   vi.stubGlobal("PointerEvent", Pointer);
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });

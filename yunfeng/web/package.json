@@ -19,6 +19,7 @@
     "@xyflow/react": "^12.11.2",
     "antd": "^6.5.4",
     "dhtmlx-gantt": "^10.0.1",
+    "eventsource": "3.0.7",
     "lucide-react": "^1.29.0",
     "motion": "^13.0.0",
     "react": "^19.1.0",

@@ -1,4 +1,6 @@
 // 工作台全局状态：跨页面/跨组件的任务编排工作流状态。
+// Created on 2026-12-17
+// @author: https://github.com/Linmoqian
 // 局部 UI 状态（弹窗开关、主题偏好、消息草稿）保留在组件内 useState/useReducer，不进入 Redux。
 
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
@@ -50,6 +52,13 @@ const workbenchSlice = createSlice({
     tasksSnapshot: (state, action: PayloadAction<TaskState[]>) => {
       state.tasks = action.payload;
       state.attentionCount = selectAttentionCount(action.payload);
+    },
+    titleUpdated: (state, action: PayloadAction<{ id: string; title: string; seq: number }>) => {
+      const { id, title, seq } = action.payload;
+      const task = state.tasks.find(item => item.id === id);
+      if (!task || task.lastEventSeq >= seq) return;
+      task.title = title;
+      task.lastEventSeq = seq;
     },
     taskUpdated: (state, action: PayloadAction<TaskState>) => {
       const task = action.payload;

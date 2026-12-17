@@ -304,6 +304,9 @@ importers:
       dhtmlx-gantt:
         specifier: ^10.0.1
         version: 10.0.2
+      eventsource:
+        specifier: 3.0.7
+        version: 3.0.7
       lucide-react:
         specifier: ^1.29.0
         version: 1.33.0(react@19.2.8)

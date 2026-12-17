@@ -1,5 +1,5 @@
 /* LianAgent 的 6px 间隙、圆角停靠面板与标签结构，颜色来自 Yunfeng token。
- * Created on 2026-10-16
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 .shell { display: flex; flex: 1; min-height: 0; overflow: hidden; color: var(--yf-text-primary); font-size: 14px; }
@@ -31,6 +31,12 @@
 .recall button[aria-pressed="true"] { color: var(--yf-brand-primary); }
 .navigation { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 0 12px; }
 .navButton { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 8px 10px; border: 0; border-radius: var(--yf-radius-sm); background: transparent; color: var(--yf-text-primary); text-align: left; font-size: 13px; cursor: pointer; }
+.start { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.panel[data-compact="true"] .start { grid-template-columns: 1fr; justify-items: center; }
+.notices { width: min(340px, 75vw); max-height: 65dvh; overflow-y: auto; overflow-wrap: anywhere; }
+.notices h4 { margin: 8px 0 2px; font-size: 13px; }
+.notices p, .notices small { margin: 6px 0 0; color: var(--yf-text-secondary); font-size: 12px; }
+@media (pointer: coarse) { .start .iconButton, .notices .navButton { min-width: 44px; min-height: 44px; } }
 .navButton svg { flex: 0 0 auto; color: var(--yf-text-secondary); }
 .navButton img { flex: 0 0 auto; width: 18px; height: 18px; object-fit: contain; }
 .navButton > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

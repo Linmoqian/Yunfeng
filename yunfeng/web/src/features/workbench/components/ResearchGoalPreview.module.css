@@ -1,0 +1,14 @@
+/* 在同一弹窗中按需核对验收指标，窄窗口保持确认操作可达。
+ * Created on 2026-12-17
+ * @author: https://github.com/Linmoqian
+ */
+.body { max-height: 65dvh; overflow: auto; padding: 4px; }
+.body :global(.ant-form-item) { margin-bottom: 12px; }
+.body :global(.ant-input-number) { width: 100%; }
+.limits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.metric { display: grid; grid-template-columns: minmax(100px, 1fr) 88px minmax(84px, 1fr) auto; gap: 8px; align-items: center; }
+.remove { align-self: center; margin-top: 16px; }
+@media (max-width: 480px) {
+  .metric { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .remove:global(.ant-btn) { width: 44px; height: 44px; }
+}

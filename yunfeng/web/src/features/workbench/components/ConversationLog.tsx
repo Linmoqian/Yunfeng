@@ -1,5 +1,5 @@
 /* 通用对话日志，科研正文与待确认计划通过独立呈现组件接入。
- * Created on 2026-10-19
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import ReactMarkdown from "react-markdown";
@@ -10,6 +10,8 @@ import { forwardRef, Fragment, useState, type ReactNode } from "react";
 import { Capsule, Details, MapleCloudLoading } from "../../../components/common";
 import { ConversationLoading } from "./ConversationLoading";
 import { ResearchApprovalPlan, ResearchMessage } from "./ResearchMessage";
+import type { TrustRequest } from "../../../services/taskService";
+import { TrustApproval } from "./TrustApproval";
 import {
   type ConversationItem,
   type ConversationRole,
@@ -23,6 +25,7 @@ import type { ToolCallInfo } from "../toolFeedback";
 export type { ToolCallInfo, ApprovalInfo };
 
 interface ApprovalInfo {
+  trustDigest?: string;
   requestId: string;
   kind: "confirm" | "select" | "input";
   title: string;
@@ -49,7 +52,7 @@ interface ConversationLogProps {
   onCopy: (text: string) => void;
   onFork: (entryId: string) => void;
   onResend: (itemId: string, text: string) => void;
-  onApproval: (requestId: string, decision: "approve" | "reject", value?: string) => void;
+  onApproval: (requestId: string, decision: "approve" | "reject", value?: string | TrustRequest) => void;
 }
 
 const ROLE_LABEL: Record<ConversationRole, string> = {
@@ -107,7 +110,7 @@ function ApprovalCard({
   approval: ApprovalInfo;
   research?: boolean;
   busy: boolean;
-  onApprove: (value?: string) => void;
+  onApprove: (value?: string | TrustRequest) => void;
   onReject: () => void;
 }) {
   const [draft, setDraft] = useState<string>("");
@@ -136,6 +139,7 @@ function ApprovalCard({
           disabled={busy}
         />
       ) : null}
+      <TrustApproval busy={busy} digest={approval.trustDigest} onApprove={onApprove} />
       <div className="approval-card__actions">
         <button className="button button--quiet" type="button" onClick={onReject} disabled={busy}>
           <X size={13} aria-hidden="true" /> 拒绝
@@ -221,16 +225,8 @@ export const ConversationLog = forwardRef<HTMLDivElement, ConversationLogProps>(
       </Capsule> : null}
       <ToolFeedback calls={toolCalls.filter((call) => !historicalIds.has(call.callId))} />
 
-      {approvals.map((approval) => (
-        <ApprovalCard
-          key={approval.requestId}
-          approval={approval}
-          research={research}
-          busy={busyCommand === `approval-${approval.requestId}`}
-          onApprove={(value) => onApproval(approval.requestId, "approve", value)}
-          onReject={() => onApproval(approval.requestId, "reject")}
-        />
-      ))}
+      <PendingApprovals approvals={approvals} research={research} onApproval={onApproval}
+        busyCommand={busyCommand} streamStatus={streamStatus} />
 
       {activity}
       {streamError ? <p className="conversation-error" role="alert">{streamError}</p> : null}
@@ -238,3 +234,15 @@ export const ConversationLog = forwardRef<HTMLDivElement, ConversationLogProps>(
     </div>
   );
 });
+
+function PendingApprovals({ approvals, research, onApproval, busyCommand, streamStatus }:
+  Pick<ConversationLogProps, "approvals" | "research" | "onApproval" | "busyCommand" | "streamStatus">) {
+  if (!approvals.length) return null;
+  return <section aria-label="待处理请求">
+    <strong>待处理 {approvals.length}</strong>
+    {approvals.map(approval => <ApprovalCard key={approval.requestId} approval={approval} research={research}
+      busy={Boolean(busyCommand) || streamStatus === "connecting"}
+      onApprove={value => onApproval(approval.requestId, "approve", value)}
+      onReject={() => onApproval(approval.requestId, "reject")} />)}
+  </section>;
+}

@@ -1,5 +1,5 @@
 /* 三栏与会话标签组装；已打开会话保持挂载，切换不打断流或清空草稿。
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -11,6 +11,7 @@ import { WorkspaceShell } from "./WorkspaceShell";
 import { WorkspaceLoadingProvider, WorkspaceLoadingIndicator } from "./WorkspaceLoading";
 import { ConversationLoading } from "./ConversationLoading";
 import { WorkspaceNavigation } from "./WorkspaceNavigation";
+import { WorkspaceNotices } from "./WorkspaceNotices";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 import { WorkspaceWorkbench } from "./WorkspaceWorkbench";
 import { WorkspaceUtility } from "./WorkspaceUtility";
@@ -58,11 +59,12 @@ export function WorkspaceView(props: WorkspaceViewProps) {
     // 仅响应选择和初始数据到达，状态更新不抢占正在浏览的工具标签。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.currentTaskId, props.currentSessionId, Boolean(props.tasks.length), Boolean(props.sessions.length)]);
-  function startNew() {
+  function openDraft(draftMode?: "research") {
     setTeamOpen(false);
-    tabs.open({ id: `draft-${crypto.randomUUID()}`, title: "新建会话", kind: "draft" });
+    tabs.open({ id: `draft-${crypto.randomUUID()}`, title: "新建会话", kind: "draft", draftMode });
     props.onNew();
   }
+  function startNew() { openDraft(); }
   function openTask(task: TaskSummary) {
     setTeamOpen(false);
     tabs.open({ id: `${task.isLegacy ? "session" : "task"}-${task.isLegacy ? task.sessionId : task.id}`, title: task.title, kind: task.isLegacy ? "session" : "task", entityId: task.isLegacy ? task.sessionId : task.id });
@@ -110,6 +112,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
       infoContainer={tabs.active === tab.id && !teamOpen ? infoContainer : null} showInfo={tabs.active === tab.id && !teamOpen}
       initialMessage={props.initialMessage?.taskId === task?.id ? props.initialMessage?.text : undefined}
       onTaskUpdated={props.onTaskUpdated}
+      draftMode={tab.draftMode} onNewResearch={() => openDraft("research")}
       onTaskCreated={(created, text) => { tabs.replace(tab.id, { id: `task-${created.id}`, title: created.title, kind: "task", entityId: created.id }); props.onTaskCreated(created, text); }} />;
   }
   return <WorkspaceLoadingProvider><PaperWritingContext.Provider value={paper}>
@@ -120,6 +123,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
     <WorkspaceShell team={teamOpen}
       toolPanels={!teamOpen && tabs.active === "tool-writing" ? { leftTitle: "参考文献与章节", rightTitle: "图文素材", left: <PaperNavigation onBack={() => { tabs.setActive("home"); props.onClear(); }} />, right: <PaperMaterials /> } : undefined}
       navigation={<><div className={shell.dockStage} hidden={teamOpen}><WorkspaceNavigation loading={props.navigationLoading && !props.tasks.length && !props.sessions.length} error={props.navigationError} onRetry={props.onReconnect} tasks={props.summaries} activeId={props.currentTaskId ?? props.currentSessionId ?? undefined}
+        notices={<WorkspaceNotices tasks={props.tasks} connection={props.settings.connectionState} onOpen={openTask} />}
         search={props.search} onSearch={props.onSearch} onOpen={openTask} onNew={startNew} onUtility={openUtility} onTeam={() => setTeamOpen(true)} onSettings={props.onSettings} onRename={props.onRename} onArchive={props.onArchive} onReopen={props.onReopen} archived={props.archived} onArchivedChange={props.onArchivedChange} /></div>
         <div className={shell.dockStage} hidden={!teamOpen}><TeamContacts state={team} onBack={() => setTeamOpen(false)} /></div></>}
       workbench={<><div className={shell.dockStage} hidden={teamOpen}><WorkspaceWorkbench tasks={props.summaries} onOpen={openTask} onUtility={openUtility} infoRef={setInfoContainer} /></div>

@@ -1,6 +1,6 @@
 /* 工作区快照、连接状态与会话选择组装。
- * 沿用现有路由编排，本次仅补充读取状态，避免变更任务生命周期。
- * Created on 2026-12-16
+ * 兼容完整任务更新与独立的标题变更事件。
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -36,6 +36,16 @@ function isTaskStateLike(value: unknown): value is TaskState {
   if (!value || typeof value !== "object") return false;
   const candidate = value as Record<string, unknown>;
   return typeof candidate.id === "string" && typeof candidate.sessionId === "string" && typeof candidate.status === "string";
+}
+
+function taskChange(event: TaskStreamEvent) {
+  const { taskId, data, seq } = event;
+  if (event.type !== "task_updated" || !taskId) return;
+  if (isTaskStateLike(data) && data.id === taskId) return workbenchActions.taskUpdated(data);
+  const title = (data as { title?: string } | undefined)?.title;
+  if (typeof title === "string" && title.trim() && typeof seq === "number") {
+    return workbenchActions.titleUpdated({ id: taskId, title, seq });
+  }
 }
 
 function actionableConnectionError(error: string | null): string | null {
@@ -168,9 +178,8 @@ export function WorkbenchPage() {
           dispatch(workbenchActions.tasksSnapshot(event.tasks as TaskState[]));
           return;
         }
-        if (event.type === "task_updated" && event.taskId && isTaskStateLike(event.data)) {
-          dispatch(workbenchActions.taskUpdated(event.data));
-        }
+        const change = taskChange(event);
+        if (change) dispatch(change);
       },
       (connected) => {
         dispatch(workbenchActions.connection({ state: connected ? "connecting" : "offline" }));

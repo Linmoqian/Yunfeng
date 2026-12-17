@@ -1,5 +1,5 @@
 /* LianAgent 工作区导航：项目树、会话、团队与设置入口。
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import { App, Input } from "antd";
@@ -14,6 +14,7 @@ import { buildTaskSections } from "../taskPresentation";
 import styles from "./WorkspaceShell.module.css";
 
 export interface WorkspaceNavigationProps {
+  notices?: React.ReactNode;
   loading?: boolean; error?: string | null; onRetry?: () => void;
   tasks: TaskSummary[]; activeId?: string; search: string; onSearch: (value: string) => void;
   onOpen: (task: TaskSummary) => void; onNew: () => void; onUtility: (id: string, title: string) => void;
@@ -70,7 +71,10 @@ export function WorkspaceNavigation(props: WorkspaceNavigationProps) {
   }
   const toggle = (id: string) => setCollapsed((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
   return <nav className={styles.navigation} aria-label="工作区导航">
-    <button type="button" className={`${styles.navButton} ${styles.newChat}`} onClick={props.onNew} aria-label="新建任务"><MessageSquarePlus size={16} /><span>新建任务</span></button>
+    <div className={styles.start}>
+      <button type="button" className={`${styles.navButton} ${styles.newChat}`} onClick={props.onNew} aria-label="新建任务"><MessageSquarePlus size={16} /><span>新建任务</span></button>
+      {props.notices}
+    </div>
     <button type="button" className={styles.navButton} onClick={() => props.onUtility("resources", "资源")} aria-label="打开资源"><Folder size={16} /><span>资源</span></button>
     <button type="button" className={styles.navButton} onClick={() => props.onUtility("board", "任务栏")} aria-label="打开任务栏" title="任务栏"><ListTodo size={16} aria-hidden="true" /><span>任务栏</span></button>
     <div className={styles.search}><Search size={15} /><input type="search" value={props.search} onChange={(event) => props.onSearch(event.target.value)} placeholder="寻觅" aria-label="搜索工作区" onKeyDown={(event) => { if (event.key === "Escape") props.onSearch(""); }} />
