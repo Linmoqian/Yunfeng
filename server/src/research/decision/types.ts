@@ -57,12 +57,32 @@ export interface Experiments {
   stalled: number;
 }
 
+export interface GoalBrief {
+  constraints?: string;
+  invariants?: string;
+  prohibited?: string;
+  preferences?: string;
+  deliverables?: string;
+}
+
+export interface Mission {
+  id: "mission";
+  objective: string;
+  condition?: Condition;
+  brief?: GoalBrief;
+  review?: "pending" | "confirmed";
+  proposedCondition?: Condition;
+  confirmedAt?: string;
+  presentation?: import("./presentation.js").NodePresentation;
+  relevance?: import("../relevance/types.js").NodeRelevance;
+}
+
 export interface DecisionState {
   exploration?: { limit: number; spent: number };
   experiments?: Experiments;
   acceptance?: import("../acceptance.js").Acceptance;
   assessment?: import("../acceptance.js").Assessment;
-  mission: { id: "mission"; objective: string; condition?: Condition; presentation?: import("./presentation.js").NodePresentation; relevance?: import("../relevance/types.js").NodeRelevance };
+  mission: Mission;
   nodes: TaskNode[];
   horizon: string[];
   selectedId?: string;

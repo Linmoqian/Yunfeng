@@ -71,6 +71,7 @@ export class ResearchRuntime {
       if (interrupted) s.interruptedPhase = s.phase;
       if (phase === "PAUSED" || phase === "FAILED") delete s.authorizedPlan;
       s.phase = phase;
+      if (phase === "COMPLETED") s.termination = { kind: "verified", at: new Date().toISOString() };
       s.reason = reason;
     });
   }

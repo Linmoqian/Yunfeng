@@ -12,6 +12,7 @@ import { parsePlan, parseLearning } from "./validation.js";
 import type { Reasoner } from "./reasoner.js";
 import type { AgentCore, Plan, Result, State } from "./types.js";
 import type { JobExecutor } from "./executor.js";
+import { reviewDraft } from "./goals.js";
 import { createDecision, decide } from "./decision/engine.js";
 import { parseProposal } from "./decision/proposal.js";
 import type { DecisionProposal, DecisionState } from "./decision/types.js";
@@ -23,6 +24,13 @@ import { agentStation, assignedSequence, hardwareRun } from "../hardware/agent-r
 import { literatureEvidence, validateLiteratureLearning } from "./literature/evidence.js";
 
 export { planAuthorized };
+
+async function reviewProposal(cwd: string, tree: DecisionState, proposal: DecisionProposal) {
+  if (tree.acceptance || tree.mission.review === "confirmed") delete proposal.mission_condition;
+  if (proposal.mission_condition) await projectPath(cwd, proposal.mission_condition.path);
+  for (const path of proposal.observe_paths) await projectPath(cwd, path);
+  if (tree.mission.review === "pending") return reviewDraft(tree.mission, proposal);
+}
 
 function decisionHold(tree: DecisionState, proposal: DecisionProposal): Plan | undefined {
   const condition = tree.mission.condition;
@@ -73,15 +81,12 @@ export class ProjectCore implements AgentCore {
     const prior = await missionResult(task, tree);
     if (prior) return prior;
     const proposal = parseProposal(await this.strategy("decide", { goal: checkpoint.goal, state: this.forModel(state), tree, previous: checkpoint.learning }, AbortSignal.any([this.signal, AbortSignal.timeout(120_000)])));
-    if (tree.acceptance) delete proposal.mission_condition;
-    if (proposal.mission_condition) await projectPath(task.cwd, proposal.mission_condition.path);
-    for (const path of proposal.observe_paths) await projectPath(task.cwd, path);
+    const draft = await reviewProposal(task.cwd, tree, proposal);
+    if (draft) return draft;
     tree = decide(tree, proposal); this.decision = tree;
     const review = tree.acceptance ? undefined : await missionResult(task, tree);
     if (review) return review;
-    const hold = decisionHold(tree, proposal);
-    if (hold) return hold;
-    return this.planSelected(tree, state);
+    return decisionHold(tree, proposal) ?? this.planSelected(tree, state);
   }
   private async planSelected(tree: DecisionState, state: State): Promise<Plan> {
     const checkpoint = this.task().autonomy!;

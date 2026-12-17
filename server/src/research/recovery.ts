@@ -59,6 +59,10 @@ export function invalidatePlan(state: ResearchCheckpoint) {
 }
 
 export function resumeCheckpoint(state: ResearchCheckpoint, retry: boolean) {
+  if (state.termination) {
+    (state.priorTerminations ??= []).push(state.termination);
+    delete state.termination;
+  }
   if (retry && state.planVersion === state.cycle && prepareFileRetry(state)) return;
   state.phase = state.interruptedPhase ?? "OBSERVING";
   if (!state.interruptedPhase) state.maxCycles = Math.max(state.maxCycles, state.cycle + 20);

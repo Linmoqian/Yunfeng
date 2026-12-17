@@ -131,6 +131,7 @@ test("L5 清单内精确命令仍需单独确认，绑定实际脚本内容", as
     cwd => writeFileSync(join(cwd, "measure.cjs"), "console.log('first')"));
   const { approvalId, approvalScope } = await pending(flow);
   assert.equal(approvalScope.risk, "R3");
+  assert.equal(approvalScope.batchKey, undefined);
   await assert.rejects(flow.api(flow.path + "/interventions/" + approvalId,
     { decision: "approve", trust: grant(approvalScope.digest) }), /409 .*invalid_approval/);
   assert.equal(approvalScope.objects[0].path, "measure.cjs");
@@ -150,6 +151,7 @@ test("R4 硬件清单独立申请，拒绝保留目标并给出无设备替代",
   const flow = await planned(t, "L5", [step]);
   const state = await pending(flow);
   assert.equal(state.approvalScope.risk, "R4");
+  assert.equal(state.approvalScope.batchKey, undefined);
   const target = flow.path + "/interventions/" + state.approvalId;
   await flow.api(target, { decision: "reject" });
   const after = (await flow.read()).autonomy;
@@ -304,4 +306,25 @@ test("未获共享权时不能以普通命令绕过数据用途", async t => {
   const flow = await planned(t, "L5", [step], uses.filter(use => use !== "share"));
   const state = await held(flow);
   assert.match(state.reason, /命令.*共享.*只读/);
+});
+
+test("批量核对只合并相同主体、项目、用途和对象的低风险请求，单项回执仍独立", async t => {
+  const flow = await planned(t, "L2", [write()]);
+  const first = await pending(flow);
+  const key = first.approvalScope.batchKey;
+  assert.match(key ?? "", /^sha256:[0-9a-f]{64}$/);
+  async function next(message: string) {
+    const { task } = await flow.api("tasks", {
+      mode: "research", cwd: flow.cwd, message, model: flow.task.model, authority: { level: "L2", uses },
+    });
+    const read = async () => (await flow.api("tasks/" + task.id)).task.autonomy;
+    await until(async () => !!(await read()).approvalId);
+    return read();
+  }
+  const same = await next(flow.task.autonomy.goal);
+  const other = await next("另一项用途");
+  assert.equal(same.approvalScope.batchKey, key);
+  assert.notEqual(other.approvalScope.batchKey, key);
+  assert.notEqual(same.approvalScope.digest, first.approvalScope.digest);
+  assert.notEqual(same.approvalId, first.approvalId);
 });

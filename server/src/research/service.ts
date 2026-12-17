@@ -8,6 +8,7 @@ import { moveRelations } from "./decision/relations.js";
 import { ResearchGraphComponent } from "./graph-component.js";
 import { randomUUID } from "node:crypto";
 import { controlBlock } from "../runtime/storage/control.js";
+import { finishResearch } from "./goals.js";
 import { researchSettings, returnToObservation } from "./settings.js";
 import { getTaskContext } from "../task/task-context.js";
 import { getMemoryContext } from "../plugins/memory/index.js";
@@ -257,7 +258,7 @@ export class ResearchService {
       await this.resumeTask(id);
     } else if (["abort", "complete", "archive"].includes(command.type)) {
       await this.pauseTask(id, "科学家主动停止");
-      if (command.type !== "abort") this.context.store.update(id, (s) => { s.status = command.type === "archive" ? "archived" : "completed"; });
+      if (command.type !== "abort") this.context.store.update(id, s => finishResearch(s, command.type === "archive"));
     } else if (command.type === "retry" || command.type === "reopen") await this.resumeTask(id, command.type === "retry");
     else if (command.type === "setModel") {
       await this.pauseTask(id, "模型已切换，请继续任务");

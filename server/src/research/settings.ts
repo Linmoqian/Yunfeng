@@ -7,6 +7,7 @@ import { researchPermissions } from "./permission.js";
 import { record, text } from "./validation.js";
 import { acceptanceFor } from "./acceptance.js";
 import { createDecision } from "./decision/engine.js";
+import { setBrief } from "./goals.js";
 import { projectAgent } from "../runtime/storage/profiles.js";
 import { parseBudget } from "../runtime/budget.js";
 import { invalidatePlan } from "./recovery.js";
@@ -48,11 +49,13 @@ export async function researchSettings(checkpoints: RuntimeCheckpoints, cwd: str
   const agentId = projectAgent(checkpoints, options.agentId, root);
   const blocked = controlBlock(checkpoints, { runtime: { agentId: agentId ?? "local" } });
   if (blocked) throw new CommandRejectedError("control_held", blocked);
+  const decision = {
+    ...createDecision(goal, decisionBudget), acceptance, exploration: exploration(options.explorationBudget, decisionBudget),
+  };
+  setBrief(decision, options.brief);
   const autonomy: ResearchCheckpoint = {
     schemaVersion: 1, goal, budget, phase: "OBSERVING", cycle: 0, maxCycles, reason: "开始观察项目",
-    ...(skills.length ? { skills, skillPins } : {}), ...rights, decision: {
-      ...createDecision(goal, decisionBudget), acceptance, exploration: exploration(options.explorationBudget, decisionBudget),
-    },
+    ...(skills.length ? { skills, skillPins } : {}), ...rights, decision,
     ...(strategyModel ? { decisionModel: strategyModel } : {}),
   };
   return { root, agentId, autonomy };

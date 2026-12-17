@@ -97,6 +97,10 @@ export async function runtimeRequest(
 ) {
   if (!acceptsLocalOrigin(origin)) return jsonError("禁止跨站访问运行时", 403);
   if (method === "POST") {
+    if (path === "/runtime/goals") {
+      const { goalRequest } = await import("./runtime-goals.js");
+      return goalRequest(await read());
+    }
     if (path === "/runtime/control") {
       const { controlRequest } = await import("./runtime-control.js");
       return controlRequest(await read());

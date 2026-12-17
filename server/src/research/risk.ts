@@ -13,6 +13,7 @@ import { projectPath } from "./project.js";
 interface Target { path: string; content: string }
 export interface ApprovalScope {
   digest: string;
+  batchKey?: string;
   risk: "R0" | "R1" | "R2" | "R3" | "R4";
   planVersion?: number;
   requested?: import("./authority-grants.js").TrustRequest;
@@ -71,6 +72,15 @@ async function object(cwd: string, path: string): Promise<Target> {
   return { path: relative(cwd, file).split(sep).join("/"), content: await content(file) };
 }
 
+/** 仅用于同范围低风险请求的分组提示。授权仍须逐任务核对原摘要与版本。 */
+function batchKey(task: TaskState, plan: Plan, risk: ApprovalScope["risk"], objects: Target[]) {
+  if (risk >= "R3" || !task.runtime || !objects.length) return;
+  const state = task.autonomy!;
+  const purpose = [state.goal, state.decision?.mission.brief, state.revisions?.map(r => r.message)];
+  return digest(JSON.stringify([task.runtime.agentId, task.cwd, purpose, state.permissions, state.authority,
+    risk, plan.steps, plan.success_condition, objects]));
+}
+
 export async function approvalScope(task: TaskState, plan: Plan): Promise<ApprovalScope> {
   const state = task.autonomy!;
   const paths = plan.steps.flatMap(targets);
@@ -78,7 +88,7 @@ export async function approvalScope(task: TaskState, plan: Plan): Promise<Approv
   const objects = await Promise.all(paths.map(path => object(task.cwd, path)));
   const boundary = [1, task.id, task.runtime?.agentId, task.cwd, state.goal, state.revisions?.length, state.permissions,
     state.authority?.level, state.authority?.uses, task.model, state.decisionModel, state.skillPins];
-  return { digest: digest(JSON.stringify([boundary, plan, objects])), planVersion: state.planVersion, objects, risk };
+  return { digest: digest(JSON.stringify([boundary, plan, objects])), planVersion: state.planVersion, objects, risk, batchKey: batchKey(task, plan, risk, objects) };
 }
 
 export async function verifyObjects(task: TaskState, plan: Plan) {

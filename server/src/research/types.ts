@@ -50,6 +50,8 @@ export interface AgentCore {
 }
 export type ResearchPhase = "OBSERVING" | "PLANNING" | "EXECUTING" | "WAITING" | "REFLECTING" | "PAUSED" | "COMPLETED" | "FAILED";
 export interface ResearchCheckpoint {
+  termination?: { kind: "manual" | "verified" | "cancelled"; at: string };
+  priorTerminations?: NonNullable<ResearchCheckpoint["termination"]>[];
   authority?: import("./authority.js").Authority;
   revisions?: import("./revisions.js").GoalRevision[];
   budget?: import("../runtime/budget.js").BudgetPolicy;

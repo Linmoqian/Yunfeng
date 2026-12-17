@@ -70,6 +70,7 @@
 | `approvalId` | string | 否 | 当前有效的待批请求，未提供时不可使用旧范围再次确认 |
 | `approvalScope` | object | 否 | 最近一次审批所涉及的范围。是否待批以 `approvalId` 为准 |
 | `approvalScope.digest` | string | 是 | `sha256:` 前缀的范围摘要，包含任务、主体、版本、实际计划与文件摘要 |
+| `approvalScope.batchKey` | string | 否 | 已绑定文件对象的 R0 至 R2 请求可按同主体、项目、用途、权限和操作内容分组。仅作同范围提示，每一项仍独立核对请求号和授权摘要 |
 | `approvalScope.risk` | string | 是 | `R0` 到 `R4`，以本轮最高风险为准 |
 | `approvalScope.planVersion` | integer | 否 | 本次计划所属轮次 |
 | `approvalScope.objects` | object[] | 是 | `path` 为项目内规范化相对路径，`content` 为文件 SHA-256 或 `absent` |

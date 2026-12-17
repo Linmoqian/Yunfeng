@@ -114,7 +114,7 @@ function acceptanceSummary(scope: Item) {
 function missionSummary(mission: unknown, goal: unknown, acceptance?: unknown) {
   if (!isItem(mission)) return;
   const objective = mission.objective === goal ? undefined : mission.objective;
-  return { id: mission.id, objective, condition: acceptance ? undefined : mission.condition };
+  return { id: mission.id, brief: mission.brief, review: mission.review, objective, condition: acceptance ? undefined : mission.condition };
 }
 
 function recentLearning(previous: unknown, terms: string[]) {

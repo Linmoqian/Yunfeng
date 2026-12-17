@@ -2,11 +2,15 @@
 
 ## 接口元信息
 
-科研任务沿用 `POST /api/tasks`、`GET /api/tasks/:id`、`GET /api/tasks/:id/events` 和 `POST /api/tasks/:id/commands`。本页说明创建参数 `acceptance` 和随任务检查点保存的验收结论。原接口见[本地科研自主任务](2026-10-15-research-runtime.md)。
+科研任务沿用 `POST /api/tasks`、`GET /api/tasks/:id`、`GET /api/tasks/:id/events` 和 `POST /api/tasks/:id/commands`。通过 `POST /api/runtime/goals` 确认草案。本页说明目标说明、验收要求和随任务检查点保存的独立结论。原接口见[本地科研自主任务](2026-10-15-research-runtime.md)。
 
 ## 请求
 
-`mode` 取 `research`。工程师确认多项数值条件时随创建请求提交一个 `acceptance` 对象。各文件均使用项目内相对路径，彼此独立。
+新工作台以 `mode: "research"` 和 `brief` 提交目标说明。`brief` 可为空对象，仅接收 constraints（硬约束）、invariants（不变量）、preferences（偏好）、prohibited（禁止项）与 deliverables（交付物），各字段 1 到 500 字，总计最多 1,200 字。文本仅用于约束规划，工具权限和资源限额仍由服务端核对。
+
+含 `brief` 且未提交 `acceptance` 时只观察并提出草案。`POST /api/runtime/goals` 请求包含 `action: "confirm"`、`taskId`、当前 `expectedVersion` 与工程师修订或认可的 `condition`。条件为项目内的 `{kind:"file_exists",path}` 或 `{kind:"metric",path,key,operator,value}`，可选比较符为 >、>=、<、<= 与 ==。旧客户端省略 `brief` 时保留原科研调用契约。
+
+工程师确认多项数值条件时随创建请求提交一个 `acceptance` 对象。各文件均使用项目内相对路径，彼此独立。
 
 | 字段 | 类型 | 约束 |
 | --- | --- | --- |
@@ -22,6 +26,8 @@
 
 ## 响应
 
+`autonomy.decision.mission` 记录 `brief`、`review`、`proposedCondition`、`condition` 和 `confirmedAt`。待确认时 `review` 为 pending。确认后返回 `{"ok":true}`，保留原草案，将状态置为 confirmed 并从观察继续。确认不追加预算。`autonomy.termination` 用 kind 和 at 分别记录结束方式与时间，manual 表示人工结束，verified 表示已验收，cancelled 表示取消。再次打开人工结束的任务时，原记录进入 priorTerminations。已验收目标不可重启。
+
 `task.autonomy.decision.acceptance` 保存工程师提交的规则。`assessment` 在同级给出当前候选、输入和报告摘要，每项 `checks` 保留阈值、可测实际值 `actual` 和未满足差距 `gap`。失效或缺失证据给出原因。需要基线或输出时分别返回已核对的 `baselineSha256`、`outputSha256`。
 
 | status | 含义 |
@@ -35,6 +41,8 @@
 任务的 `autonomy.decision.experiments` 保存按实际作业归属的 `rounds`、同输入和同条件的 `best` 及连续无进展次数 `stalled`。节点可附 `hypothesis`，含支持与推翻条件、比较办法、停止条件和可选的本任务历史作业号。候选 `estimate` 的相关性取 direct、indirect、outside 或 conflict，信息增益、新颖度、风险、耗时在 0 到 1 之间，均为估计。受限候选保留 `deferred` 原因，不能据此执行。
 
 ## 错误码
+
+确认条件不合法或路径越界返回 400 与 `invalid_goal`。版本过期、已确认、正在接管或目标已关闭时返回 409 与 `goal_changed`。重读任务后由工程师再次核对。
 
 - `400 bad_request` 表示条件格式不支持、路径无效或混用同一文件。任务不会创建。
 - `409 goal_frozen` 表示长期目标已达标，继续规划需另立关联目标。读取原结果与归档仍可用。
