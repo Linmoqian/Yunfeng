@@ -64,6 +64,7 @@
 ## 设计（design/）
 
 - [云枫 Agent Runtime 架构升级完整设计规格](./design/2026-12-17-agent-runtime-spec.md)记录四类业务的持久化工作流、事件驱动与主动探索边界，配套[本地 TDD 执行与验收计划](./development/2026-12-17-agent-runtime-execution.md)跟踪 P0 至 P9。
+- [macOS 开发交接](./development/2026-12-18-agent-runtime-macos-handoff.md)给出 Codex 接续指令、分支核对、未完成的回归及隔离启动步骤。
 
 - [嵌入式工作台与原生硬件服务](./design/2026-12-15-embedded-workbench.md)记录程序成员、跨机授权、串口、固件和 CAN 的首版设计。[TDD 执行与验收计划](./development/2026-12-15-embedded-workbench-execution.md)按 HW-01 至 HW-40 跟踪实施依赖和验收证据。
 - [个人 Agent 开发需求](./design/2026-12-15-personal-agent-requirements.md)涵盖个性化、记忆、工作流、权限和评测，按 PA-01 至 PA-10 列出术语与验收条件。

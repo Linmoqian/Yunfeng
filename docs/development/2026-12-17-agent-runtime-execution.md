@@ -1,5 +1,7 @@
 # 云枫 Agent Runtime TDD 执行与验收计划
 
+在 Mac 上接续开发时先读[macOS 开发交接](2026-12-18-agent-runtime-macos-handoff.md)，新的验收结果继续记录在本文。
+
 2026-12-17 · 依据[完整设计规格](../design/2026-12-17-agent-runtime-spec.md)。总 Issue [#14](https://github.com/Linmoqian/Yunfeng/issues/14)。本文件是本地执行状态的权威来源。原始 68 项沿用编号与原文，补充 48 项。优先采用实际验证结果，未取得证据的行保留待验证。
 
 ## 执行方法
