@@ -388,8 +388,8 @@ export class ResearchService {
       try { await this.pause(id, "服务停止，手动继续后恢复"); } catch (error) { failures.push(error); }
     }
     await this.jobs.close();
-    await Promise.allSettled(this.recovering.values());
-    if (failures.length) throw new Error("TERMINAL_CLEANUP_FAILED：部分科研终端未确认回收，请核对内置终端");
+    const recoveries = await Promise.allSettled(this.recovering.values());
+    if (failures.length || recoveries.some(item => item.status === "rejected")) throw new Error("TERMINAL_CLEANUP_FAILED：部分科研终端未确认回收，请核对内置终端");
   }
 }
 let instance: ResearchService | undefined;

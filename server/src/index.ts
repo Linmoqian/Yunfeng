@@ -43,12 +43,10 @@ import {
   handleResearchGraph,
   handleTaskConversation,
   handleTaskEvents, handleTaskEventsGlobal,
-  handleTaskGet,
-  handleTaskGit, handleTaskGitCommit, handleTaskGitDiff, handleTaskGitPush,
+  handleTaskGet, handleTaskGit, handleTaskGitCommit, handleTaskGitDiff, handleTaskGitPush,
   handleTaskImport,
   handleTaskInterventionResolve, handleTaskInterventions,
-  handleTaskPatch,
-  handleTasksGet,
+  handleTaskPatch, handleTasksGet,
 } from "./task/task-routes.js";
 import { handleBio } from "./research/bio/route.js";
 import { getTaskContext } from "./task/task-context.js";
@@ -391,7 +389,10 @@ function shutdown(): void {
   if (args.stationHome) return;
   closeWorkflows();
   destroyAllSessions();
-  void getResearchService().close().then(() => getPluginRegistry().disposeAll()).finally(() => process.exit(0));
+  void getResearchService().close().finally(() => getPluginRegistry().disposeAll()).then(
+    () => process.exit(0),
+    () => { console.error("[server] 清理失败，请核对未完成作业与内置终端"); process.exit(1); },
+  );
 }
 
 process.on("SIGINT", shutdown);

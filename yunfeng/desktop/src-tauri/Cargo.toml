@@ -35,7 +35,7 @@ hex = "0.4.3"
 libc = "0.2"
 
 [target."cfg(windows)".dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Threading"] }
 winreg = "0.55.0"
 
 [profile.release]

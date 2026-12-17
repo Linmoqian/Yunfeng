@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createHmac, randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { serviceLab } from "./runtime-service-lab.js";
@@ -170,4 +170,34 @@ test("切换隔离调试端口只允许显式配置的新本机前端", async t 
   });
   assert.equal((await preflight(52436)).status, 204);
   assert.equal((await preflight(5173)).status, 403);
+});
+
+
+test("无法确认旧作业回收时停服请求仍可受理，退出码不得报告清理成功", async t => {
+  const fx = serviceLab(t);
+  const folder = join(fx.data, "tasks", "interrupted");
+  mkdirSync(folder, { recursive: true });
+  const createdAt = "2026-10-16T00:00:00Z";
+  writeFileSync(join(folder, "state.json"), JSON.stringify({
+    schemaVersion: 1, id: "interrupted", sessionId: "old-session", cwd: fx.root, source: "task",
+    title: "待核对", mode: "research", status: "running", phase: "implementing", currentAction: "",
+    lastEventSeq: 0, pendingApprovalIds: [], activeToolNames: [], createdAt, updatedAt: createdAt,
+    autonomy: {
+      schemaVersion: 1, goal: "旧实验", reason: "执行中", phase: "EXECUTING", cycle: 1, maxCycles: 3,
+      permissions: { commands: [], writeRoots: [] }, jobId: "old-job",
+    },
+  }));
+  const server = await fx.start({ offlineTerminal: true });
+  const { controlKey, clientKey } = credentials(fx.data);
+  const path = "/api/tasks/interrupted";
+  const read = await fetch(server.url + path, { headers: sign(clientKey, "GET", path) });
+  const state = (await read.json()).task;
+  assert.equal(state?.autonomy.phase, "PAUSED");
+  assert.match(state.autonomy.reason, /TERMINAL_CLEANUP_FAILED/);
+  const stop = "/api/runtime/service/stop";
+  const exited = once(server.child, "exit", { signal: AbortSignal.timeout(10_000) });
+  const response = await fetch(server.url + stop, { method: "POST", headers: sign(controlKey, "POST", stop) });
+  assert.equal(response.status, 202);
+  assert.equal((await exited)[0], 1);
+  assert.equal(existsSync(join(fx.data, "user-service.json")), false);
 });

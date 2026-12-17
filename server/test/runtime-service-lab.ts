@@ -25,9 +25,13 @@ export function serviceLab(t: TestContext, devPort = "5173") {
     }
     await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
-  async function start() {
+  async function start(options: { offlineTerminal?: boolean } = {}) {
+    const isolated = { ...env };
+    if (options.offlineTerminal) {
+      Object.assign(isolated, { YUNFENG_RESEARCH_NATIVE: "3", YUNFENG_TERMINAL_PORT: undefined, YUNFENG_TERMINAL_TOKEN: undefined });
+    }
     const args = ["--import", import.meta.resolve("tsx"), entry, "--user-service", "--port", "0"];
-    const child = spawn(process.execPath, args, { cwd: root, windowsHide: true, env });
+    const child = spawn(process.execPath, args, { cwd: root, windowsHide: true, env: isolated });
     children.add(child);
     child.stderr.resume();
     let output = "";

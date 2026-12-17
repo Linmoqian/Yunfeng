@@ -36,7 +36,7 @@
 | 场景 | 类型或状态 | 字段与含义 |
 | --- | --- | --- |
 | 服务运行中 | 命令退出码 0 或 HTTP 200 | `running: true`、`pid`、`port`、`capabilities`。PID 为正整数，端口为 1 至 65535 的整数 |
-| 未运行或命令停服完成 | 命令退出码 0 | 仅 `running: false` |
+| 未运行或命令停服完成 | 命令退出码 0 | 仅 `running: false`。原服务描述已撤销，或操作系统已确认原 PID 退出 |
 | 自启状态 | 命令退出码 0 | `enabled` 为布尔值，`scope` 为 `user` 或 `isolated`。隔离环境始终返回关闭，不读取宿主登录设置 |
 | 主窗口业务证明 | IPC 成功 | 只返回 `port` 和供该请求使用一次的 `proof`。普通桌面未启用独立服务时返回 `null` |
 | 桌面状态、启动 | IPC 成功 | `running` 为布尔值，`port` 为端口或 `null`，`info` 为 `user-service`、`service_unverified` 或 `null`。旧模式保留原有结果 |
@@ -82,7 +82,11 @@ Gateway 经[移动网关契约](gateway.md)完成移动身份与路由权限核�
 
 登录启动默认关闭。仅 `autostart enable` 或 `autostart disable` 修改当前用户的登录项，分别采用 Windows 当前用户 Run 项、macOS LaunchAgents 或 Linux XDG Autostart。遇到同名异内容时拒绝覆盖或移除。设置了 `YUNFENG_RUNTIME_HOME`、`YUNFENG_DATA_DIR`、`YUNFENG_SERVER_ENTRY`、`YUNFENG_SERVICES_DIR`、`YUNFENG_AGENT_DIR` 或 `YUNFENG_SERVER_PORT` 任一非空覆盖项时视为隔离配置，禁止修改登录项。
 
-在其他管理进程查询和重复启动时，先核验响应证明与 PID、端口，再复用原实例。启动等待上限 45 秒，单次控制连接和读写超时各 2 秒。停服等待上限 10 秒。启动和停服可按当前状态重复调用，原任务写入仍遵循各自幂等要求。关闭客户端和断开 SSE 不等于取消任务。
+在其他管理进程查询和重复启动时，先核验响应证明与 PID、端口，再复用原实例。启动等待上限 45 秒，单次控制连接和读写超时各 2 秒。原描述仍在且 PID 未确认退出时，连接被拒或超时返回 `service_unverified`。此时桌面状态的 `running: false` 配合 `info: "service_unverified"` 只表示当前无法核验，不能据此判断已停止。
+
+命令收到签名有效的 HTTP 202 后，最多再等待 10 秒，每 100 毫秒检查一次原实例。清理阶段可以先关闭监听。只有原服务描述已撤销，或原 PID 已确认退出且描述未被替换时，才返回停服完成。期间读到不同实例或无效描述时返回 `service_unverified`，等待超时返回 `stop_timeout`。客户端不删除残留描述，也不会向接管端口的新实例重发停止命令。
+
+服务清理失败时进程以非零状态退出并记录错误。独立管理命令只能确认旧服务已经退出或撤销描述，不能据此证明资源清理成功、外部作业终止或设备停止。启动和停服可按当前状态重复调用，原任务写入仍遵循各自幂等要求。关闭客户端和断开 SSE 不会取消任务。
 
 ## 调用示例
 
@@ -104,5 +108,7 @@ yunfeng-desktop --user-service stop
 ```
 
 ## 兼容性与变更记录
+
+2026-12-17 收紧独立服务停机确认，保留原有响应字段和错误码。尚未确认退出时，调用方应提示用户核对服务状态与原作业。
 
 2026-12-17 新增显式用户服务模式。常规 Server 和独立设备站的请求方式不变。范围对应[架构设计 Q6、Q48、Q129](../design/2026-12-17-agent-runtime-spec.md)和[执行计划 OPS-01](../development/2026-12-17-agent-runtime-execution.md)。

@@ -116,7 +116,7 @@ pub(crate) fn stop() -> Result<Value> {
     let deadline = Instant::now() + Duration::from_secs(10);
     while Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(100));
-        if Session::current()?.is_none() {
+        if session.stopped()? {
             return Ok(json!({"running":false}));
         }
     }

@@ -2,9 +2,12 @@
 // Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 
+use ring::hmac;
 use serde_json::Value;
+use std::net::{Ipv4Addr, TcpListener};
 use std::path::Path;
 use std::process::{Command, Output};
+use std::time::{Duration, Instant};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -52,6 +55,193 @@ fn status_without_service_never_starts_one() -> Result<()> {
     );
     assert!(!root.path().join("data").exists());
     assert!(!invoke(root.path(), &["invalid"])?.status.success());
+    Ok(())
+}
+
+fn isolated_descriptor(
+    root: &Path,
+    pid: u32,
+    port: u16,
+) -> Result<(std::path::PathBuf, hmac::Key)> {
+    use std::io::Write;
+    let data = root.join("data");
+    std::fs::create_dir_all(&data)?;
+    let path = data.join("user-service.json");
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let key = || {
+        format!(
+            "{}{}",
+            uuid::Uuid::new_v4().simple(),
+            uuid::Uuid::new_v4().simple()
+        )
+    };
+    let control = key();
+    let signing = hmac::Key::new(hmac::HMAC_SHA256, &hex::decode(&control)?);
+    let value = serde_json::json!({
+        "version":1, "pid":pid, "port":port, "controlKey":control, "clientKey":key()
+    });
+    options
+        .open(&path)?
+        .write_all(value.to_string().as_bytes())?;
+    Ok((path, signing))
+}
+
+#[test]
+fn a_closed_listener_with_a_live_pid_is_not_a_confirmed_stop() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let port = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))?
+        .local_addr()?
+        .port();
+    let (descriptor, _) = isolated_descriptor(root.path(), std::process::id(), port)?;
+    for action in ["status", "stop"] {
+        let reply = invoke(root.path(), &[action])?;
+        assert!(!reply.status.success(), "{action} 误报停机完成");
+        let body = serde_json::from_slice::<Value>(&reply.stdout)?;
+        assert_eq!(body["error"], "service_unverified");
+    }
+    assert!(descriptor.exists());
+    Ok(())
+}
+
+#[test]
+fn a_dead_service_pid_allows_a_stale_descriptor_to_report_stopped() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let mut exited = Command::new(std::env::current_exe()?)
+        .arg("--list")
+        .current_dir(root.path())
+        .stdout(std::process::Stdio::null())
+        .spawn()?;
+    let pid = exited.id();
+    assert!(exited.wait()?.success());
+    let port = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))?
+        .local_addr()?
+        .port();
+    let (descriptor, _) = isolated_descriptor(root.path(), pid, port)?;
+    for action in ["status", "stop"] {
+        let body = success(root.path(), &[action])?;
+        assert_eq!(body, serde_json::json!({"running":false}));
+    }
+    assert!(descriptor.exists());
+    Ok(())
+}
+
+// 回环服务用隔离的临时密钥签名两次管理响应，停监听后仍保留服务描述和原 PID。
+fn reply(
+    listener: &TcpListener,
+    signing: &hmac::Key,
+    expected: &str,
+    status: u16,
+    body: Value,
+) -> Result<()> {
+    use std::io::{BufRead, BufReader, ErrorKind, Write};
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut stream = loop {
+        match listener.accept() {
+            Ok((stream, _)) => break stream,
+            Err(err) if err.kind() == ErrorKind::WouldBlock && Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            Err(err) => return Err(err.into()),
+        }
+    };
+    stream.set_nonblocking(false)?;
+    stream.set_read_timeout(Some(Duration::from_secs(3)))?;
+    let mut lines = BufReader::new(&stream).lines();
+    assert_eq!(lines.next().ok_or("请求缺失")??, expected);
+    let mut proof = None;
+    for line in lines {
+        let line = line?;
+        if line.is_empty() {
+            break;
+        }
+        if let Some(value) = line.strip_prefix("X-Yunfeng-Service: ") {
+            proof = Some(value.to_owned());
+        }
+    }
+    let proof = proof.ok_or("请求未携带控制证明")?;
+    let signed = format!("{proof}\n{body}");
+    let mac = hex::encode(hmac::sign(signing, signed.as_bytes()).as_ref());
+    write!(
+        stream,
+        "HTTP/1.1 {status} OK\r\nX-Yunfeng-Response: {mac}\r\nConnection: close\r\n\r\n{body}"
+    )?;
+    Ok(())
+}
+
+fn accepted_stop(cleanup: impl FnOnce(&Path, &dyn Fn() -> bool) -> Result<()>) -> Result<Output> {
+    let root = tempfile::tempdir()?;
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
+    listener.set_nonblocking(true)?;
+    let port = listener.local_addr()?.port();
+    let pid = std::process::id();
+    let (descriptor, key) = isolated_descriptor(root.path(), pid, port)?;
+    std::thread::scope(|scope| -> Result<Output> {
+        let cli = scope.spawn(|| invoke(root.path(), &["stop"]));
+        let live = serde_json::json!({"running":true, "pid":pid, "port":port});
+        reply(
+            &listener,
+            &key,
+            "GET /api/runtime/service HTTP/1.1",
+            200,
+            live,
+        )?;
+        reply(
+            &listener,
+            &key,
+            "POST /api/runtime/service/stop HTTP/1.1",
+            202,
+            serde_json::json!({"stopping":true}),
+        )?;
+        drop(listener);
+        cleanup(&descriptor, &|| cli.is_finished())?;
+        Ok(cli.join().map_err(|_| "停服调用失败")??)
+    })
+}
+
+#[test]
+fn accepted_stop_waits_for_descriptor_revocation_after_listener_close() -> Result<()> {
+    let stopped = accepted_stop(|descriptor, finished| {
+        std::thread::sleep(Duration::from_secs(3));
+        assert!(!finished(), "原进程和描述仍在，CLI 已提前结束");
+        std::fs::remove_file(descriptor)?;
+        Ok(())
+    })?;
+    assert!(stopped.status.success());
+    let result = serde_json::from_slice::<Value>(&stopped.stdout)?;
+    assert_eq!(result, serde_json::json!({"running":false}));
+    Ok(())
+}
+
+#[test]
+fn descriptor_rotation_during_stop_does_not_report_a_stopped_service() -> Result<()> {
+    let response = accepted_stop(|descriptor, _| {
+        let mut replacement: Value = serde_json::from_slice(&std::fs::read(descriptor)?)?;
+        replacement["controlKey"] = replacement["clientKey"].take();
+        replacement["clientKey"] =
+            serde_json::json!(uuid::Uuid::new_v4().simple().to_string().repeat(2));
+        std::fs::write(descriptor, serde_json::to_vec(&replacement)?)?;
+        Ok(())
+    })?;
+    assert!(!response.status.success());
+    let body = serde_json::from_slice::<Value>(&response.stdout)?;
+    assert_eq!(body["error"], "service_unverified");
+    Ok(())
+}
+
+#[test]
+fn accepted_stop_times_out_if_the_original_process_and_descriptor_remain() -> Result<()> {
+    let start = Instant::now();
+    let response = accepted_stop(|_, _| Ok(()))?;
+    assert!(start.elapsed() >= Duration::from_secs(10));
+    assert!(!response.status.success());
+    let body = serde_json::from_slice::<Value>(&response.stdout)?;
+    assert_eq!(body["error"], "stop_timeout");
     Ok(())
 }
 
