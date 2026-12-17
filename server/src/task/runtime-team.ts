@@ -5,9 +5,11 @@ import { createHash, randomUUID } from "node:crypto";
 import { json, type RouteResult } from "../routes.js";
 import { controlBlock } from "../runtime/storage/control.js";
 import { getTaskContext } from "./task-context.js";
+import { getYunfengDataDir } from "./task-store.js";
+import { releaseProject, reserveProject } from "../runtime/storage/team-locks.js";
 import { loadMaterial, saveMaterials } from "../runtime/storage/team-materials.js";
 import type { TeamAssignment, TeamReceipt } from "../runtime/assignment.js";
-import { verifyCopies } from "./runtime-team-execution.js";
+import { mergeCopy, verifyCopies, verifyOffer } from "./runtime-team-execution.js";
 import { applyOrder, receiptFor } from "../runtime/team-order.js";
 import { checkResource } from "../runtime/team-resource.js";
 import { activeDescendants, bindDelegation, checkScope, currentScope, ensureSettled, guardAncestors, materialSource } from "../runtime/team-delegation.js";
@@ -39,16 +41,21 @@ async function authenticate(permit: string, request: Input) {
   return { ...claim, scope: claim.scopeGranted ? scope : undefined };
 }
 
+type CapabilityProof = { capability: string; receipt: string; verifiedAt: string };
+
 function verifiedCapabilities(actor: Actor) {
-  const proofs = new Map<string, { capability: string; receipt: string; verifiedAt: string }>();
+  const proofs = new Map<string, Map<string, CapabilityProof>>();
   for (const { assignment } of getTaskContext().store.findAll()) {
     if (assignment?.status !== "completed" || assignment.proposal?.teamId !== actor.teamId) continue;
     const current = assignment.execution;
     const receipt = assignment.receipts?.find(entry => entry.action === "receive");
     if (!current?.result || !receipt) continue;
-    const previous = proofs.get(current.ownerId);
+    const { capability } = current.result;
+    const byCapability = proofs.get(current.ownerId) ?? new Map<string, CapabilityProof>();
+    const previous = byCapability.get(capability);
     if (!previous || receipt.at > previous.verifiedAt) {
-      proofs.set(current.ownerId, { capability: current.result.capability, verifiedAt: receipt.at, receipt: receipt.id });
+      byCapability.set(capability, { capability, verifiedAt: receipt.at, receipt: receipt.id });
+      proofs.set(current.ownerId, byCapability);
     }
   }
   return proofs;
@@ -61,7 +68,7 @@ function directory(actor: Actor, request: Input) {
     memberId: row.memberId, nodeId: row.nodeId, name: row.name, kind: row.kind,
     available: ["online", "idle"].includes(row.presence.status),
     observedAt: row.presence.observedAt, declared: row.declared,
-    verified: verified.has(row.memberId) ? [verified.get(row.memberId)!] : [],
+    verified: Array.from(verified.get(row.memberId)?.values() ?? []),
   })).filter(m => capability === undefined || m.declared.includes(String(capability)) || m.verified.some(v => v.capability === capability));
   return json({ members });
 }
@@ -96,12 +103,15 @@ function revokeChildren(taskId: string, cause: TeamReceipt) {
   }
 }
 
-function updateOrder(actor: Actor, request: Input) {
+function updateOrder(actor: Actor, request: Input, signed: boolean) {
   const { store } = getTaskContext();
   const taskId = text(request.taskId, 64);
   const task = store.get(taskId);
   if (!task?.assignment) deny();
   authorize(task.assignment, actor, request);
+  if (task.assignment.target && !signed) {
+    return json({ error: { code: "service_auth_required", message: "原件写权限需要本机用户服务签名" } }, 403);
+  }
   checkScope(actor, store, request);
   guardAncestors(task.assignment, store);
   if (request.action === "material") return readMaterial(taskId, task.assignment, actor, request.materialId);
@@ -122,20 +132,25 @@ function updateOrder(actor: Actor, request: Input) {
       if (order.status === "completed") { state.status = "completed"; state.phase = "done"; }
       if (order.status === "rejected" || order.status === "cancelled") state.status = "archived";
       if (request.action === "propose") {
+        verifyOffer(order, request);
         bindDelegation(state, store, request);
         order.proposal!.materials ??= saveMaterials(store.checkpoints, taskId, request.materials);
       }
+      const token = reserveProject(state, getYunfengDataDir(), result.receipt);
+      mergeCopy(store.checkpoints, state, result.receipt, token);
     });
   }
+  releaseProject(task, getYunfengDataDir(), result.receipt.action);
   revokeChildren(taskId, result.receipt);
   if (result.receipt.late) return json({ taskId, ...result });
-  return json({ taskId, assignment: task.assignment, ...result });
+  const { target: _private, ...assignment } = task.assignment;
+  return json({ taskId, assignment, ...result });
 }
 
-function dispatch(actor: Actor, request: Input) {
+function dispatch(actor: Actor, request: Input, signed: boolean) {
   try {
     if (request.action === "directory") return directory(actor, request);
-    return updateOrder(actor, request);
+    return updateOrder(actor, request, signed);
   } catch (error) {
     if (!(error instanceof TeamError)) throw error;
     return json({ error: { code: error.code, message: "请核对当前任务状态、成员权限和请求" } }, error.status);
@@ -145,14 +160,15 @@ function dispatch(actor: Actor, request: Input) {
 async function verified(body: Input) {
   const { request, permit } = body;
   if (!object(request) || typeof permit !== "string" || !/^[a-f0-9]{64}$/.test(permit) || Object.keys(body).length !== 2) return;
+  if ([request.taskId, request.parentTaskId].some(id => typeof id === "string" && id.trim() !== id)) return;
   const actor = await authenticate(permit, request).catch(() => undefined);
   if (!actor?.memberId || !actor.nodeId || !actor.teamId) return;
   return { actor, request };
 }
 
-export async function teamRequest(body: Input): Promise<RouteResult> {
+export async function teamRequest(body: Input, signed = false): Promise<RouteResult> {
   const proof = await verified(body);
-  return proof ? dispatch(proof.actor, proof.request) : denied();
+  return proof ? dispatch(proof.actor, proof.request, signed) : denied();
 }
 
 /** 记忆只能沿用本人已接受的任务范围，复核人只读。 */

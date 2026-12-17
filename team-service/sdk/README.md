@@ -33,6 +33,8 @@ await assistant.sendMessage("实验结果已整理");
 
 本机 Server 通过 `YUNFENG_TEAM_NODE_URL` 指定受信任的回环节点。调用 `assistant.teamTask(server, { action: "directory" })` 可查询本人和直属成员的声明能力、可用状态与已接收的证明。SDK 只把本次请求和一次性凭据发送到该 Server。普通消息不会代替本人接单。提议、接受、材料、交接与验收见[正式委派与接收接口](../../docs/api/2026-12-17-runtime-team.md)。
 
+Node 客户端连接显式启用的独立用户服务时，单独从 `@yunfeng/team-sdk/user-service` 导入 `userServiceProof`，使用 `connectMember(address, memberToken, userServiceProof(dataDir))`。`dataDir` 应来自本机受控启动配置。主窗口可以改传调用 `service_proof` 的原生适配器。两种方式均须经过原成员授权，不能将服务描述文件传入浏览器。
+
 ## 单向分层
 
 每层只调用直属下层的契约，下层不持有上层对象，也不导入调用它的成员类或界面。继承表达身份和设备能力；调用分层独立遵守以下方向：

@@ -44,7 +44,11 @@ import type { TaskCommand, TaskModelRef, TaskState } from "../task/types.js";
 
 const phaseLabels = { OBSERVING: "观察项目", PLANNING: "制定计划", EXECUTING: "提交实验", WAITING: "等待事件", REFLECTING: "核对与反思", PAUSED: "已暂停", COMPLETED: "目标已验收", FAILED: "需要处理" };
 export function publicResearchTask(task: TaskState) {
-  return { ...task, ...(task.autonomy ? { autonomy: { ...task.autonomy, observation: undefined, inferenceCache: undefined } } : {}) };
+  return {
+    ...task,
+    ...(task.assignment?.target ? { assignment: { ...task.assignment, target: undefined } } : {}),
+    ...(task.autonomy ? { autonomy: { ...task.autonomy, observation: undefined, inferenceCache: undefined } } : {}),
+  };
 }
 export class ResearchService {
   constructor(private readonly context = getTaskContext(), private readonly memory = getMemoryContext().service, private readonly reasoner = piReasoner, private readonly relevance = new RelevanceAnalyzer()) {}

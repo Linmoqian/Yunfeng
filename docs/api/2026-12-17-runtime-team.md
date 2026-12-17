@@ -53,7 +53,7 @@ SDK 向[团队节点](2026-10-17-team-node.md)发送 `POST /v1/member`。签发�
 | materialIds | request | string[] | 按动作 | 子提议为空 | 子提议仅选上级材料子集。议题须选 1 至 8 项本单材料 | 不接受新正文或任意路径 |
 | resource.key | request | string | 声明资源时 | — | 1 至 96 个英文字母、数字、点、下划线或连字符 | 项目内的逻辑资源名 |
 | resource.mode、resource.isolated | request | string、boolean | 模式必填 | 隔离默认为假 | `read` 或 `write`，仅写可隔离 | 子单不能申请新资源。资源版本由服务决定 |
-| reason | request | string | 协商、拒绝、取消或交接时 | — | 1 至 240 字符 | 回执原因 |
+| reason | request | string | 协商、拒绝、取消、交接或上报时 | — | 1 至 240 字符 | 回执原因 |
 | offerId | request | string | 确认协商时 | — | 本次协商回执标识 | 确认新条件 |
 | revision | request | string | 存在修订时 | — | 最新确认或交接的回执标识 | 接受时须与当前条件相符 |
 | executionId、generation | request | string、integer | 执行及以后 | — | 接单回传的执行标识和 1 至 4 的当前代次 | 交接、交付、复核、议题及接收均须携带 |
@@ -61,7 +61,7 @@ SDK 向[团队节点](2026-10-17-team-node.md)发送 `POST /v1/member`。签发�
 | decision | request | string | 复核时 | — | `approve` 或 `reject` | 独立意见 |
 | evidence | request | string | 复核或议题评论时 | — | 1 至 240 字符 | 可公开的证据引用或缺口 |
 | topic、position、conclusion | request | string | 对应动作时 | — | 每项 1 至 240 字符 | 议题、立场、结论 |
-| issueId | request | string | 评论或结论时 | — | 正在讨论的议题标识 | 不得跨议题提交 |
+| issueId | request | string | 评论、结论或上报时 | — | 正在讨论的议题标识 | 不得跨议题提交 |
 | deadline | request | integer | 开议题或结论时 | — | 将来的 Unix 毫秒时间戳，不晚于派工到期 | 处置期限 |
 | responsibleId | request | string | 结论时 | — | 本议题参与者之一 | 责任人 |
 
@@ -71,10 +71,11 @@ SDK 向[团队节点](2026-10-17-team-node.md)发送 `POST /v1/member`。签发�
 | `propose` | 有直接管理关系的编辑者 | 提出范围和期限 |
 | `negotiate`、`confirm` | 受派人、发起人 | 最多三轮协商，确认产生新修订 |
 | `accept`、`reject` | 受派人本人 | 接单或明确拒绝 |
-| `cancel`、`handoff` | 发起人 | 撤销或转交。交接必须由新执行者再次接受 |
-| `execute`、`deliver` | 当前执行者 | 核验材料副本或将本代已生成结果交付。只接受动作和四个身份字段 |
+| `cancel`、`handoff` | 在原责任链内仍有编辑权限的原发起人 | 撤销或转交。原执行者停用或调离后仍可收回这份委派，不能据此再读取原材料。交接必须由当前可见的直属新执行者再次接受 |
+| `execute`、`deliver` | 当前执行者 | 核验材料副本或将本代已生成结果交付。未授权材料时只核对不可变的原指派诉求，结果标记为 `assignment.sha256`，不读取项目文件，也不证明其他作业已完成。只接受动作和四个身份字段 |
 | `review` | 指定的独立复核人 | 通过或驳回 |
-| `openIssue`、`comment`、`conclude` | 发起人、参与者、发起人 | 驳回后补充证据，形成结论后重新独立复核 |
+| `openIssue`、`comment`、`conclude` | 在册参与者、参与者、原发起人 | 接单后可就已有材料发起有期限的异步会议，完成结论前不自动执行。驳回后由原发起人组织补证，形成结论后重新独立复核 |
+| `escalate` | 在册参与者 | 指派尚有效时可以将未决议题交回原管理者，封存本轮意见。原管理者可在轮次上限内重新组织或撤销，不直接视为通过 |
 | `receive` | 发起人 | 核对当前状态和资源基线后接收交付 |
 
 ## 响应
@@ -91,21 +92,23 @@ HTTP 200 表示本次动作成功。只读操作返回所请求的目录或材�
 | members[].memberId、nodeId、name、kind | string | 每一项 | 种类为 human、agent、program、robot | 只显示可见成员 |
 | members[].available、observedAt | boolean、integer 或 null | 每一项 | 在线或空闲，最近状态观测时间为 Unix 毫秒 | 未观测时为 null。可用性不授予设备权限 |
 | members[].declared | string[] | 每一项 | 技能或能力名称 | 程序上报的目录租约最多 90 秒 |
-| members[].verified[] | object[] | 每一项 | `capability`、`verifiedAt`、`receipt` 均为字符串 | 已接收的能力、ISO 8601 验证时间和接收回执标识 |
+| members[].verified[] | object[] | 每一项 | `capability`、`verifiedAt`、`receipt` 均为字符串 | 按能力分别保留最近一次接收的能力、ISO 8601 验证时间和接收回执标识 |
 | materialId、text | string | 材料 | 摘要与对应正文 | 仅此动作返回正文 |
 | taskId、duplicate | string、boolean | 修改 | 任务标识与重复标记 | 重复不再执行 |
 | receipt | object | 修改 | `id`、`requestId`、`memberId`、`action`、`digest`、`at` 均为字符串 | 回执标识、请求标识、实际操作成员、动作、请求摘要、ISO 8601 时间 |
+| receipt.mergedSha256 | string | 实际写入时 | 已核验的 64 位小写十六进制 SHA-256 | 只在已获本机授权的目标接收成功时提供，不返回路径 |
 | receipt.evidence、decision | string | 否 | 适用时返回证据或原因以及复核决定 | 决定为 `approve` 或 `reject` |
 | receipt.late、executionId、generation、sourceReceipt | boolean、string、integer、string | 否 | 旧代事实标志、执行标识、代次、上级撤销来源 | 各字段按动作出现 |
 | assignment | object | 普通修改 | 保留原 `assignmentId`、`memberId`、`nodeId`、`message` | 原受派人与当前执行者可不同 |
 | assignment.status | string | 有委派时 | pending、proposed、negotiating、accepted、executed、delivered、approved、disputed、completed、rejected、cancelled | 当前业务状态 |
-| assignment.proposal | object | 已提议时 | 提议字段及 `teamId`、`managerId`，可带 `revision` | `materials[]` 只有 `id`、`name`。`resource.base` 可指向上个已接收执行 |
+| assignment.proposal | object | 已提议时 | 提议字段及 `teamId`、`managerId`，可带 `revision` | `materials[]` 只有 `id`、`name`。`resource.base` 可指向上个已接收执行，`resource.revision` 是本机按实际项目确定的基线摘要 |
 | assignment.counter | object | 协商中 | `id`、`cost`、`reason` | 待确认的回执、成本和理由 |
 | assignment.execution | object | 接受后 | `id`、`ownerId` 是字符串，`generation` 是正整数 | 当前执行及唯一所有者 |
-| assignment.execution.result | object | 已核验时 | `capability` 为 `material.sha256` | `files[]` 包含 `id`、`sha256`、`bytes`、`lines`。按原始 UTF-8 字节统计，以换行分隔，末尾未换行非空段计一行 |
+| assignment.execution.result | object | 已核验时 | `capability` 为 `material.sha256` 或 `assignment.sha256` | `files[]` 包含 `id`、`sha256`、`bytes`、`lines`。按原始 UTF-8 字节统计，以换行分隔，末尾未换行非空段计一行 |
 | assignment.history、receipts | object[] | 有记录时 | 历史执行与累计回执 | 交接保留原代测量值 |
 | assignment.ancestry | object[] | 子单 | 各项有 `taskId`、`executionId` 和 `generation` | 从根单到直接上级 |
-| assignment.issue | object | 已开议题时 | `id`、`topic`、`materialIds`、`participants`、`deadline`、`notes` | 记录成员、材料、主题和期限。`notes[]` 含成员标识、证据、立场和时间。结论后含 `responsibleId`、`conclusion` |
+| assignment.issue | object | 已开议题时 | `id`、`kind`、`topic`、`materialIds`、`participants`、`deadline`、`notes` | `kind` 区分 `meeting` 与 `dispute`，旧记录缺省属争议。记录成员、材料、主题和期限。`notes[]` 含成员标识、证据、立场和时间。结论后含 `responsibleId`、`conclusion`。上报时记录 `escalation` 的 `reason`、`by`、`to`、`at` |
+| assignment.previousIssues | object[] | 重开或交接后 | 历史议题，交接中止的未结议题记 `supersededBy` 回执 | 不向新会议带入旧意见 |
 
 ## 错误码
 
@@ -113,11 +116,14 @@ HTTP 200 表示本次动作成功。只读操作返回所请求的目录或材�
 | --- | --- | --- | --- |
 | 400 `team_invalid_action` | 动作或参数错误 | 修正后 | 检查字段、长度和有效期 |
 | 403 来源限制 | 跨站调用运行时 | 否 | 使用受信的本机应用，错误体为字符串 `error` |
+| 401、403 `service_auth_required` | 独立用户服务缺少有效证明或在普通服务操作本机文件授权 | 核实后 | 使用已签名的独立用户服务 |
 | 403 `team_identity_required` | 未配置受信节点、凭据失效、请求被更改或核验失败 | 确认节点后 | 从原成员 SDK 获取新的凭据 |
 | 403 `team_forbidden` | 身份、组织关系、材料、状态或委派范围不足 | 否 | 向有权管理者核实范围 |
 | 403 `team_expired` | 派工已到期 | 否 | 重新授权后另行派工 |
 | 409 `team_conflict` | 状态、去重内容、执行代次或证据不符 | 核对后 | 从权威快照确认，不自动覆盖 |
-| 409 `team_resource_busy` | 逻辑资源冲突 | 释放后 | 等待持有者完成或撤销 |
+| 409 `team_resource_unavailable` | 协作预留存储不可用 | 修复后 | 检查用户私有目录和本机磁盘，恢复后使用原请求标识重查 |
+| 409 `team_resource_busy` | 同项目有其他冲突的预留 | 释放后 | 等待持有者完成或撤销 |
+| 409 `team_merge_unconfirmed` | 先前接收已开始，结果仍需核对 | 原请求 | 核实原任务，凭同一成员、同一接收请求及有效授权核对暂存结果。不能用取消或新键跳过核对 |
 | 409 `team_merge_conflict` | 基线已变化或多个结果相互冲突 | 否 | 保留双方结果，人工核对后提出新请求 |
 | 500 | 服务内部失败，提交状态可能未知 | 核对后 | 查询原任务，禁止直接换键执行 |
 
@@ -125,6 +131,8 @@ HTTP 200 表示本次动作成功。只读操作返回所请求的目录或材�
 
 ## 权限与安全
 
+- 独立用户服务使用 `connectMember(address, token, proof)`，`proof` 按[用户服务签名](2026-12-17-runtime-service.md)给 `POST /api/runtime/team` 的精确 JSON 生成一次证明，接收 `{ method, path, body }`，成功返回 `{ port, proof }`。只有与返回端口一致的 `http://127.0.0.1:<端口>` 可接收这组材料和证明。不提供适配器时保持原独立成员请求，启用后获取证明失败不得降级。成员令牌和控制密钥均不发送到 Server。
+- Node SDK 可从 `@yunfeng/team-sdk/user-service` 导入 `userServiceProof(dataDir)`，传入受控用户服务的本机绝对目录作为签名适配器。每次业务证明前核验当前描述文件、进程存活及 `/api/health` 对本次挑战的回应。验证失败抛出 `TEAM_SERVICE_UNVERIFIED`，不发送材料或成员凭据。子入口不随普通浏览器入口加载。
 - Server 只信任启动配置中的 HTTP 回环根地址 `127.0.0.1` 或 `[::1]`，拒绝凭据、查询参数、额外路径和重定向。未配置时拒绝正式操作。客户端不能选择服务端核验节点。
 - 长期成员令牌只发送到原团队节点。每次请求使用绑定摘要的短时凭据，节点仅在内存中保存，最长 30 秒，同时最多保留 256 份。消费、成员令牌轮换或节点重启后失效。令牌与凭据不得写入日志、任务正文或示例。
 - 观察者可以查其可见目录，不能接受或操作任务。协作组由显式派工的发起人、受派人和可选复核人组成。接单前仅发起人可读取材料，终态、超期、组织关系失效或上级撤销后收回访问。交接后原执行者不能读取材料。
@@ -157,8 +165,13 @@ sequenceDiagram
 - 普通评论、看板移列和重复同步都不接单，不启动模型。每次修改都检查当前任务状态，任务和回执从原任务快照恢复。接收成功后任务完成，取消或拒绝后归档。
 - 成员 SDK 每个 HTTP 请求超时 20 秒，Server 向节点核验最多 5 秒。不自动重试，不缓存服务端响应。超时后先查询任务，如确需重查同一操作，沿用同一成员、同一请求及同一键重新取得凭据，至多人工重试一次。改动内容须明确作为新动作。
 - 根任务明确允许时，受派人中具备编辑权限者可向自己的直属成员提出子单。成本总和不得超过上级，期限不能晚于上级，层级和累计总量受根单限制。禁止闭环、新材料和资源扩权。上级交付前须处理仍有效的未结子单。取消或交接先撤销本代，再归档受影响的子单，保留已生成事实。重查原撤销回执可补齐尚未归档的子单。
-- 逻辑资源在同项目内读共享、写独占。隔离写只在独立副本中核验。接收写入前再次核对权限、冲突和基线，不修改调用者项目文件。交接保留执行标识并递增代次，每代只接纳一份迟到事实，不能改变现任状态或验收结论。
-- 分歧议题上限 12 条意见，执行人与复核人必须各自留证。发起人登记结论和责任人后仍须独立复核。无法达成一致时由授权管理者决定取消或另行派工。到期后停止访问，交付事实按项目保留。
+- 同一用户的不同数据目录共享项目写预留。项目按磁盘目录标识核对，键名、链接或别名不能分割实际项目。预留覆盖整个项目，读共享、写独占。每次交接和请求重试时按任务和代次核对，接收、拒绝、撤销或到期后回收，重启不会提前释放。用户目录下 `.lin/team-resources` 只保存散列标识、代次、模式、期限和未完成接收的暂存凭据，拒绝链接。
+- 普通资源只核验副本，不修改项目文件。需要实际合并时，本机必须先在[登记指派](2026-12-17-team-assignment.md)时签名指定 `assignment.target`，成员只能提交一个摘要相符的材料和隔离写提议，必选独立复核人。成员不可设置、覆盖或读取本机目标信息。
+- 仅原管理者的 `receive` 有权触发文件合并。接收时复核人和执行者仍须具备相应资格。服务重新核查结果摘要、目标身份、原件摘要、项目预留和期限。新结果只写入原位置，冲突时保留新旧内容，等待本机确认。重试原接收回执不会再次写入。
+- 实际合并要求目标卷支持硬链接。服务先持久记录接收摘要和随机标识，再在目标旁的 `.yunfeng-merge-*` 暂存目录内准备副本。切换时若其他进程已占用目标，不会替换对方文件。只有已提交接收回执才清理核对过的原件和副本。
+- 如果进程在切换期间退出，原路径可能暂时不存在。重启后由原管理者重新签发相同请求。服务以原接收身份校验暂存原件、目标文件及摘要，已安装的副本只核对回执。权限已失效、暂存证明不足或外部进程改写时，先停止写入并交由本机负责人处理。该流程覆盖进程中断，不承诺硬盘断电和文件系统损坏恢复。
+- 交接保留执行标识并递增代次，每代只接纳一份迟到事实，不能改变现任状态或验收结论。
+- 每份委派最多 4 轮议题，每轮上限 12 条意见，完成后重开需重新提供参与者意见。此前的记录保存在 `assignment.previousIssues[]`，不能按旧议题补写。分歧议题中，执行人与复核人必须各自留证。发起人登记结论和责任人后仍须独立复核。无法达成一致时由授权管理者决定取消或另行派工。到期后停止访问，交付事实按项目保留。
 
 ## 调用示例
 

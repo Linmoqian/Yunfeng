@@ -9,11 +9,18 @@ interface Task { id: string; cwd: string; assignment?: TeamAssignment }
 export function resourceOf(value: unknown): TeamResource | undefined {
   if (value === undefined) return;
   if (!value || typeof value !== "object") invalid();
+  if (Object.keys(value).some(k => !["mode", "isolated", "key"].includes(k))) invalid();
   const { key: raw, mode, isolated = false } = value as Record<string, unknown>;
-  const key = text(raw, 96);
-  if (!/^[a-zA-Z0-9._-]+$/.test(key) || (mode !== "read" && mode !== "write")) invalid();
+  const key = resourceKey(raw);
+  if (mode !== "read" && mode !== "write") invalid();
   if (typeof isolated !== "boolean" || (isolated && mode !== "write")) invalid();
   return { key, mode, isolated };
+}
+
+function resourceKey(value: unknown) {
+  const key = text(value, 96);
+  if (!/^[a-zA-Z0-9._-]+$/.test(key)) invalid();
+  return key;
 }
 
 function holding(order: TeamAssignment, wanted: TeamResource) {

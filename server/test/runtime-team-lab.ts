@@ -16,11 +16,11 @@ export async function teamLab(t: TestContext) {
     for (const server of opened) await server.stop();
     rmSync(root, { recursive: true, force: true, maxRetries: 3 });
   });
-  const open = async () => {
+  const open = async (dataRoot = root) => {
     const previous = process.env.YUNFENG_TEAM_NODE_URL;
     try {
       process.env.YUNFENG_TEAM_NODE_URL = node.address;
-      const server = await start(root);
+      const server = await start(dataRoot, undefined, undefined, root);
       opened.push(server);
       return server;
     } finally {
@@ -38,7 +38,8 @@ export async function teamLab(t: TestContext) {
     return task;
   };
   return {
-    node, owner, worker, reviewer, create, url: () => server.url,
+    node, owner, worker, reviewer, create, url: () => server.url, cwd: server.cwd, home: root,
+    peer: () => open(join(root, "peer")),
     api: (path: string, body?: unknown, method?: string) => server.api(path, body, method),
     restart: async () => { await server.crash(); server = await open(); },
   };

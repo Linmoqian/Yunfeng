@@ -171,7 +171,7 @@ const server = createServer(async (input, res) => {
   if (args.stationHome && !route.startsWith("/hardware/") && route !== "/health") return sendResult(res, jsonError("Not found", 404));
   try {
     if (route.startsWith("/hardware/")) return sendResult(res, await station.route(req, route));
-    if (route.startsWith("/runtime/")) return sendResult(res, await runtimeRequest(method, route, req.headers.origin, () => readJsonBody(req)));
+    if (route.startsWith("/runtime/")) return sendResult(res, await runtimeRequest(method, route, req.headers.origin, () => readJsonBody(req), service.signed));
     if (method === "GET" && route === "/health") return sendResult(res, json({ ok: true, service: "yunfeng-server", version: "0.1.0", runtimeGeneration: currentGeneration() }));
 
     // Agent RPC
@@ -201,7 +201,7 @@ const server = createServer(async (input, res) => {
       return sendResult(res, await handleTasksGet(query));
     }
     if (method === "POST" && route === "/tasks") {
-      return sendResult(res, await submitTask(await readJsonBody(req), req.headers.origin));
+      return sendResult(res, await submitTask(await readJsonBody(req), req.headers.origin, service.signed));
     }
     if (method === "POST" && route === "/tasks/import-session") {
       return sendResult(res, await handleTaskImport(await readJsonBody(req)));

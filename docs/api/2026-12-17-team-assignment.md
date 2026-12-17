@@ -21,10 +21,13 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | cwd | body | string | 是 | — | 已存在、非空的本机项目目录 | 以规范化路径比对原项目 |
 | message | body | string | 是 | — | 去掉首尾空白后非空 | 保留完整指派诉求 |
-| assignment | body | object | 是 | — | 仅下列三个字段 | 缺省沿用原任务创建行为 |
+| assignment | body | object | 是 | — | 三个身份字段，可选目标授权 | 缺省沿用原任务创建行为 |
 | assignment.assignmentId | body | string | 是 | — | 1 至 128 个字符，以英文字母或数字开头，后续允许字母、数字及 `._:-` | 当前数据目录内的唯一指派号 |
 | assignment.memberId | body | string | 是 | — | UUID 字符串 | 目标成员 |
 | assignment.nodeId | body | string | 是 | — | UUID 字符串 | 目标成员的托管宿主 |
+| assignment.target | body | object | 否 | 无写权限 | 仅[本机用户服务](2026-12-17-runtime-service.md)的已签名请求 | 限定单一副本合并授权，三项子字段须同时指定 |
+| assignment.target.path | body | string | 指定目标时 | — | 项目内已有的 UTF-8 文本文件，最大 64 KiB，扩展名为 .txt、.md 或 .csv | 相对路径以正斜杠分段，最多 240 字符。每段最多 96 字符，禁止隐藏目录、链接、硬链接和跨目录引用 |
+| assignment.target.baseSha256、resultSha256 | body | string | 指定目标时 | — | 两个不同的 64 位小写十六进制 SHA-256 值 | 原件和获准结果的字节摘要，服务登记时核验原件 |
 
 登记请求只允许上述字段。禁止混用 `mode`、`workflow`、工具列表、会话标识或自报接单状态。已登记的任务可用 `GET /api/tasks/{id}` 查询，路径中的 `id` 必填，取首次响应的 `task.id`。
 
@@ -45,6 +48,8 @@
 | task.assignment.status | string | 是 | pending | 仅登记 |
 | task.assignment.message | string | 是 | 原始正文 | 标题修改不影响原诉求 |
 
+`assignment.target` 和服务核验的文件标识只用于本机写入校验。登记响应、任务列表、详情、改名响应和成员接口均省略该授权对象。原指派号、当前执行者、代次、状态和验收回执仍可查询。
+
 `GET /api/tasks/{id}/conversation` 返回 `context.messages` 一条用户消息及对应的 `context.entryIds`。消息标识为任务标识，内容来自原诉求。`GET /api/tasks/{id}/capabilities` 返回 `capabilities`，其中 `model`、`thinkingLevel` 均为空值，`activeTools`、`tools` 均为空数组。
 
 ## 错误码
@@ -53,6 +58,7 @@
 | --- | --- | --- | --- |
 | 400 `invalid_assignment` | 字段组合、标识、项目或诉求无效 | 修正后 | 仅传声明字段，选择已有目录 |
 | 400 `bad_request` | 原任务入口拒绝无效模式或不存在的目录 | 修正后 | 检查项目和模式 |
+| 403 `service_auth_required` | 本机目标缺少业务签名 | 重新核实后 | 使用已签名的独立用户服务。不携带目标的旧入口保留 |
 | 403 | 浏览器来源不在允许范围 | 否 | 使用受信任的本机工作台 |
 | 403 `workflow_forbidden` | 尝试以该任务发起 Git 提交或推送 | 否 | 不使用待接单记录修改仓库 |
 | 404 `task_not_found` | 查询的任务不存在 | 否 | 检查任务标识 |
@@ -68,7 +74,8 @@
 
 ## 行为约束
 
-- 以原指派号去重。重复提交的成员、宿主、规范化项目目录和完整正文须与首次登记一致。匹配时复用原任务、会话和运行标识，不增加创建事件。冲突时原记录保留。
+- 以原指派号去重。重复提交的成员、宿主、规范化项目目录、完整正文和目标授权须与首次登记一致。匹配时复用原任务、会话和运行标识，不增加创建事件。冲突时原记录保留。
+- 目标授权只允许核验指定结果。发起人须选隔离写、提供唯一获准副本并指定独立复核人。接收前再次核验签名、权限、文件标识及两个摘要。原件若已更改，保留原件和待合并副本，另行核对。
 - 首次登记进入 `waiting_input`，未产生模型请求、工具调用或 Git 操作。显示标题截短或改名不影响原诉求。看板评论与移列不会被解释为接受指派。
 - 访问 `POST /api/tasks/{id}/commands` 不能开始、完成或接受该任务。访问 `POST /api/tasks/{id}/git/commit` 或 `POST /api/tasks/{id}/git` 不能修改仓库或启动推送审批。
 

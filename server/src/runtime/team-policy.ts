@@ -42,8 +42,10 @@ export function assignee(order: TeamAssignment) {
   return order.execution?.ownerId ?? order.memberId;
 }
 
-export function manages(order: TeamAssignment, actor: Actor) {
-  return actor.memberId === order.proposal?.managerId && actor.access === "editor" && direct(actor, assignee(order));
+export function manages(order: TeamAssignment, actor: Actor, action?: unknown) {
+  if (actor.memberId !== order.proposal?.managerId || actor.access !== "editor") return false;
+  // 直属关系失效只保留原发起人的收回权。责任链和接手人的当前资格仍须核验。
+  return action === "handoff" || action === "cancel" || direct(actor, assignee(order));
 }
 
 export function previousDelivery(order: TeamAssignment, actor: Actor, request?: Input) {
@@ -58,7 +60,7 @@ export function authorize(order: TeamAssignment, actor: Actor, request?: Input) 
   if (!proposal) return;
   if (actor.teamId !== proposal.teamId) deny();
   if (proposal.expiresAt <= Date.now()) throw new TeamError("team_expired", 403);
-  if (manages(order, actor)) return;
+  if (manages(order, actor, request?.action)) return;
   if (actor.memberId === assignee(order) || actor.memberId === proposal.reviewerId) return;
   if (!previousDelivery(order, actor, request)) deny();
 }

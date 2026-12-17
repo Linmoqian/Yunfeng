@@ -96,3 +96,30 @@ test("接管必须本人再接受并递增代次，旧执行者只能补交原�
   assert.equal(list.members[0]?.memberId, target.id);
   assert.equal(list.members[0]?.verified[0]?.receipt, received.receipt.id);
 });
+
+test("停用后收回原委派只允许原发起者，接管后仍要新成员确认并保持独占", async t => {
+  const f = await teamLab(t);
+  const held = await offer(f, "disabled", "write");
+  const { assignment } = await held.accept();
+  const { id: executionId, generation } = assignment.execution;
+  const target = await f.node.register("接替", "contributor", f.owner.id);
+  const outside = await f.node.register("外部", "editor");
+  const next = { action: "handoff" as const, ...held.change(), executionId, generation, nextMemberId: target.id, reason: "原执行者停用" };
+  const disable = (member: typeof target) => f.node.admin({
+    action: "member", member: { id: member.id, profile: { ...member.profile, enabled: false } },
+  });
+  await disable(f.worker);
+  await assert.rejects(outside.member.teamTask(f.url(), next), /team_forbidden/);
+  await assert.rejects(f.owner.member.teamTask(f.url(), {
+    action: "material", taskId: held.taskId, materialId: assignment.proposal.materials[0].id,
+  }), /team_forbidden/);
+  const moved = await f.owner.member.teamTask(f.url(), next);
+  assert.equal(moved.assignment.status, "proposed");
+  const accept = await target.member.teamTask(f.url(), { action: "accept", ...held.change(), revision: moved.receipt.id });
+  assert.equal(accept.assignment.execution?.generation, generation + 1);
+  assert.equal(accept.assignment.execution?.id, executionId);
+  await disable(target);
+  const cancelled = await f.owner.member.teamTask(f.url(), { action: "cancel", ...held.change(), reason: "已收回" });
+  assert.equal(cancelled.assignment.status, "cancelled");
+  assert.equal((await f.api("tasks/" + held.taskId)).task.status, "archived");
+});

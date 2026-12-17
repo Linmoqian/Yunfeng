@@ -54,7 +54,7 @@ export interface TeamExpert {
 }
 export interface TeamTerms {
   delegation?: { maxDepth: number; maxTasks: number };
-  resource?: { key: string; mode: "read" | "write"; isolated?: boolean; readonly base?: string };
+  resource?: { key: string; mode: "read" | "write"; isolated?: boolean; readonly base?: string; readonly revision?: string };
   purpose: string;
   cost: number;
   requirement: string;
@@ -64,7 +64,7 @@ export interface TeamTerms {
 export interface TeamChange { taskId: string; requestId: string }
 export interface TeamExecution extends TeamChange { executionId: string; generation: number }
 export interface TeamResult {
-  capability: "material.sha256";
+  capability: "material.sha256" | "assignment.sha256";
   files: Array<{ id: string; sha256: string; bytes: number; lines: number }>;
 }
 export type TeamTaskRequest =
@@ -79,10 +79,12 @@ export type TeamTaskRequest =
   | ({ action: "review"; decision: "approve" | "reject"; evidence: string } & TeamExecution)
   | ({ action: "openIssue"; topic: string; materialIds: string[]; deadline: number } & TeamExecution)
   | ({ action: "comment"; issueId: string; position: string; evidence: string } & TeamExecution)
+  | ({ action: "escalate"; issueId: string; reason: string } & TeamExecution)
   | ({ action: "conclude"; issueId: string; conclusion: string; responsibleId: string; deadline: number } & TeamExecution)
   | ({ action: "propose"; materials?: { name: string; text: string }[];
     parentTaskId?: string; materialIds?: string[] } & TeamChange & TeamTerms);
 export interface TeamReceipt {
+  mergedSha256?: string;
   sourceReceipt?: string;
   late?: true; executionId?: string; generation?: number;
   id: string; requestId: string; memberId: string; action: string; digest: string; at: string;
@@ -90,7 +92,11 @@ export interface TeamReceipt {
 }
 export interface TeamOrder {
   ancestry?: { taskId: string; executionId: string; generation: number }[];
+  previousIssues?: NonNullable<TeamOrder["issue"]>[];
   issue?: {
+    supersededBy?: string;
+    escalation?: { reason: string; by: string; to: string; at: string };
+    kind?: "meeting" | "dispute";
     id: string; topic: string; materialIds: string[]; participants: string[]; deadline: number;
     notes: { memberId: string; evidence: string; position: string; at: string }[];
     conclusion?: string; responsibleId?: string;
@@ -104,6 +110,11 @@ export type TeamTaskResult<T = TeamTaskRequest> = T extends { action: "directory
   : T extends { action: "material" } ? { materialId: string; text: string }
   : T extends { action: "deliver" } ? { taskId: string; assignment?: TeamOrder; receipt: TeamReceipt; duplicate: boolean }
   : { taskId: string; assignment: TeamOrder; receipt: TeamReceipt; duplicate: boolean };
+
+/** 受信主窗口或本机进程对本次请求签名。服务不可核验时不允许匿名重试。 */
+export type TeamServiceProof = (request: {
+  method: "POST"; path: "/api/runtime/team"; body: string;
+}) => Promise<{ port: number; proof: string } | null>;
 
 export interface MemberTransport {
   teamTask?(server: string, request: TeamTaskRequest): Promise<TeamTaskResult>;

@@ -160,6 +160,7 @@ function manage(req: IncomingMessage, res: ServerResponse, control: Buffer, shut
 
 export function userService(argv: string[], dataDir: string) {
   if (!argv.includes("--user-service")) return {
+    signed: false,
     publish(_port: number) {},
     authorize(req: IncomingMessage) { return req; },
   };
@@ -168,6 +169,7 @@ export function userService(argv: string[], dataDir: string) {
   const client = randomBytes(32);
   const control = randomBytes(32);
   return {
+    signed: true,
     publish(port: number) {
       publishSession(dataDir, {
         version: 1, port, pid: process.pid, clientKey: client.toString("hex"), controlKey: control.toString("hex"),

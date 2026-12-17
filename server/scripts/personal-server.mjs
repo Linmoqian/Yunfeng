@@ -30,7 +30,7 @@ function waitForPort(proc) {
 }
 
 /** 在独立项目内启动 Server，返回 HTTP 与正常关闭、强制终止操作。 */
-export async function start(root, provider, alternate) {
+export async function start(root, provider, alternate, home = root) {
   const agent = join(root, "agent"),
     cwd = join(root, "A");
   for (const dir of [agent, cwd, join(root, "B")]) mkdirSync(dir, { recursive: true });
@@ -46,7 +46,7 @@ export async function start(root, provider, alternate) {
       }),
     );
   }
-  return startIsolated(root, cwd, agent);
+  return startIsolated(root, cwd, agent, [], { YUNFENG_RUNTIME_HOME: home });
 }
 
 /** 明确授权的真实验收只使用原配置，目录和进程均独立。 */
@@ -79,7 +79,7 @@ async function startIsolated(root, cwd, agent, flags = [], env = {}) {
         ...process.env,
         ...env,
         YUNFENG_AGENT_DIR: agent,
-        YUNFENG_RUNTIME_HOME: root,
+        YUNFENG_RUNTIME_HOME: env.YUNFENG_RUNTIME_HOME ?? root,
         YUNFENG_DATA_DIR: join(root, "data"),
       },
     },

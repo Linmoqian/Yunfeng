@@ -17,8 +17,12 @@ export function acceptsLocalOrigin(origin: string | undefined): boolean {
 }
 
 /** 任务创建与后续写操作使用同一来源检查。 */
-export function submitTask(body: Record<string, unknown>, origin?: string) {
+export function submitTask(body: Record<string, unknown>, origin?: string, signed = false) {
   if (!acceptsLocalOrigin(origin)) return jsonError("禁止跨站创建任务", 403);
+  const assignment = body?.assignment;
+  if (!signed && assignment && typeof assignment === "object" && "target" in assignment) {
+    return json({ error: { code: "service_auth_required", message: "原件写入需要已验证的本机用户服务" } }, 403);
+  }
   return handleTaskCreate(body);
 }
 
@@ -93,7 +97,7 @@ function runtimeRead(path: string) {
 
 /** 所有运行时读写共用本机来源检查，路由按需装入。 */
 export async function runtimeRequest(
-  method: string, path: string, origin: string | undefined, read: () => Promise<Record<string, unknown>>,
+  method: string, path: string, origin: string | undefined, read: () => Promise<Record<string, unknown>>, signed = false,
 ) {
   if (!acceptsLocalOrigin(origin)) return jsonError("禁止跨站访问运行时", 403);
   if (method === "POST") {
@@ -111,7 +115,7 @@ export async function runtimeRequest(
     }
     if (path === "/runtime/team") {
       const { teamRequest } = await import("./runtime-team.js");
-      return teamRequest(await read());
+      return teamRequest(await read(), signed);
     }
     if (path === "/runtime/skills") {
       const { skillsRequest } = await import("./runtime-skills.js");

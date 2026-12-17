@@ -3,7 +3,7 @@
 // @author: https://github.com/Linmoqian
 import { createHash, randomUUID } from "node:crypto";
 import type { TeamAssignment, TeamReceipt, TeamResult } from "./assignment.js";
-import { discuss } from "./team-discussion.js";
+import { closeForHandoff, discuss, requireSettledIssue } from "./team-discussion.js";
 import { resourceOf } from "./team-resource.js";
 
 import { assignee, conflict, currentExecution, currentOwner, deny, direct, invalid, manages, previousDelivery, text, type Actor, type Input } from "./team-policy.js";
@@ -95,7 +95,9 @@ function review(order: TeamAssignment, actor: Actor, request: Input, receipt: Te
 function receive(order: TeamAssignment, actor: Actor, request: Input) {
   currentExecution(order, request);
   if (!manages(order, actor)) deny();
-  if (order.status !== (order.proposal?.reviewerId ? "approved" : "delivered")) conflict();
+  const reviewerId = order.proposal?.reviewerId;
+  if (reviewerId && !direct(actor, reviewerId)) deny();
+  if (order.status !== (reviewerId ? "approved" : "delivered")) conflict();
   order.status = "completed";
   return "已接收交付";
 }
@@ -109,7 +111,7 @@ function reject(order: TeamAssignment, actor: Actor, request: Input, receipt: Te
 }
 
 function cancel(order: TeamAssignment, actor: Actor, request: Input, receipt: TeamReceipt) {
-  if (!manages(order, actor)) deny();
+  if (!manages(order, actor, "cancel")) deny();
   if (["completed", "rejected", "cancelled"].includes(order.status)) conflict();
   receipt.evidence = text(request.reason);
   order.status = "cancelled";
@@ -117,7 +119,7 @@ function cancel(order: TeamAssignment, actor: Actor, request: Input, receipt: Te
 }
 
 function handoff(order: TeamAssignment, actor: Actor, request: Input, receipt: TeamReceipt) {
-  if (!manages(order, actor)) deny();
+  if (!manages(order, actor, "handoff")) deny();
   if (order.status !== "accepted" && order.status !== "executed") conflict();
   const current = currentExecution(order, request);
   const next = text(request.nextMemberId, 64);
@@ -127,6 +129,7 @@ function handoff(order: TeamAssignment, actor: Actor, request: Input, receipt: T
   receipt.executionId = current.id;
   receipt.generation = current.generation;
   (order.history ??= []).push(current);
+  closeForHandoff(order, receipt.id);
   order.execution = { id: current.id, ownerId: next, generation: current.generation + 1 };
   order.proposal!.revision = receipt.id;
   order.status = "proposed";
@@ -152,6 +155,12 @@ export function applyOrder(order: TeamAssignment, actor: Actor, request: Input, 
 }
 
 function perform(order: TeamAssignment, actor: Actor, request: Input, receipt: TeamReceipt, execute: () => TeamResult) {
+  const previous = previousDelivery(order, actor, request);
+  if (previous) {
+    Object.assign(receipt, { late: true, executionId: previous.id, generation: previous.generation });
+    return "旧代作业回执仅作证据";
+  }
+  requireSettledIssue(order, receipt.action);
   if (request.action === "execute") {
     const current = currentOwner(order, actor, request);
     if (order.status !== "accepted") conflict();
@@ -160,11 +169,6 @@ function perform(order: TeamAssignment, actor: Actor, request: Input, receipt: T
     return "材料已实测，等待交付";
   }
   if (request.action === "deliver") {
-    const previous = previousDelivery(order, actor, request);
-    if (previous) {
-      Object.assign(receipt, { late: true, executionId: previous.id, generation: previous.generation });
-      return "旧代作业回执仅作证据";
-    }
     currentOwner(order, actor, request);
     if (order.status !== "executed") conflict();
     order.status = "delivered";
