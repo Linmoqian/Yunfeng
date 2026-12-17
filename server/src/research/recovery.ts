@@ -65,6 +65,12 @@ export function invalidatePlan(state: ResearchCheckpoint) {
   delete state.planVersion;
 }
 
+/** 仅保留旧科研入口已约定的续期行为。具名预算、授权和工作台目标都需显式续额。 */
+function legacyRenewal(state: ResearchCheckpoint): boolean {
+  if (state.origin || state.continuation || state.authority || state.budget) return false;
+  return !state.decision?.acceptance && state.decision?.mission.brief === undefined;
+}
+
 export function resumeCheckpoint(state: ResearchCheckpoint, retry: boolean) {
   if (state.termination) {
     (state.priorTerminations ??= []).push(state.termination);
@@ -72,7 +78,7 @@ export function resumeCheckpoint(state: ResearchCheckpoint, retry: boolean) {
   }
   if (retry && state.planVersion === state.cycle && prepareFileRetry(state)) return;
   state.phase = state.interruptedPhase ?? "OBSERVING";
-  if (!state.interruptedPhase) state.maxCycles = Math.max(state.maxCycles, state.cycle + 20);
+  if (!state.interruptedPhase && legacyRenewal(state)) state.maxCycles = Math.max(state.maxCycles, state.cycle + 20);
   delete state.interruptedPhase;
 }
 

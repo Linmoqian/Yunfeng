@@ -27,7 +27,7 @@
 | `action` | body | string | 预算 POST 必填 | — | 任务用 `reduce`、`requestIncrease`，共享用 `limit` | 收紧任务额度、申请单次追加，或建立、收紧共享限额 |
 | `expectedVersion` | body | number | 预算 POST 必填 | — | 安全整数 | 任务用当前 `runtime.version`，共享用目标范围的 `version`，首次建立共享限额用 0 |
 | `scope` | body | string | 共享 POST 必填 | — | `global` 或 `agent` | 本机全部科研任务或指定主体 |
-| `field` | body | string | 任务级单项调整必填 | — | `decisionBudget` 或已配置的计数、时长、写入量字段 | 不允许通过本操作改时区、周期或延后截止时间 |
+| `field` | body | string | 任务级单项调整必填 | — | `decisionBudget`、`maxCycles` 或已配置的计数、时长、写入量字段 | 不允许通过本操作改时区、周期或延后截止时间 |
 | `limit` | body | number | 与 field 同时提供 | — | 同原字段单位和取值范围 | 变更后的绝对上限 |
 | `scopeVersion` | body | number | 申请追加共享额度时必填 | — | 目标共享配置的当前版本 | 申请和批准时分别核对 |
 | `agentId` | body | string | 仅共享 `limit` 的主体范围必填 | — | `local` 或已登记主体 ID | 与任务运行时身份匹配，不接收成员凭据 |
@@ -36,7 +36,8 @@
 创建科研任务沿用[科研运行时](2026-10-15-research-runtime.md)与[任务身份](2026-12-17-agent-runtime.md)契约。预算接口无查询参数、Cookie 或额外幂等键，按以下规则组合字段。
 
 - 旧版下调决策预算继续使用 `action: "reduce"`、`expectedVersion` 和 `decisionBudget`。
-- 在任务预算入口提交 `action`、`expectedVersion`、`field` 和 `limit`。下调用 `reduce`，追加用 `requestIncrease`。追加共享上限在同一任务入口额外提供 `scope`、`scopeVersion`。主体由本任务确定，不接受调用方另传 `agentId`。决策成本仅限当前任务。
+- 在任务预算入口提交 `action`、`expectedVersion`、`field` 和 `limit`。下调用 `reduce`，追加用 `requestIncrease`。追加共享上限在同一任务入口额外提供 `scope`、`scopeVersion`。主体由本任务确定，不接受调用方另传 `agentId`。决策成本和轮次仅限当前任务。
+- `maxCycles` 是任务的轮次总上限，取 1 至 1000 的整数。通过任务详情的 `autonomy.cycle`、`autonomy.maxCycles` 核对已用和上限。变更不清空已用轮次，不提高其他限额。若新上限低于或等于已用轮次，下一次观察须等待追加。分支和后续任务仅允许收紧。
 - 在共享预算入口直接提交 `action: "limit"`、`scope`、`expectedVersion`、`limits` 及主体范围的 `agentId`。该入口仅允许新增或收紧限制，不允许直接追加。
 
 ### 追加审批

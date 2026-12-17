@@ -128,6 +128,12 @@ test("科研预算减半后保留成本和证据，原执行计划失效且后�
   assert.equal(task.autonomy.planVersion, undefined);
   assert.deepEqual(task.autonomy.decision.nodes, before.autonomy.decision.nodes);
   assert.deepEqual(task.autonomy.lastResult, before.autonomy.lastResult);
+  assert.equal(task.autonomy.maxCycles, 1);
+  const { pending } = await flow.api("runtime/" + flow.path + "/budget", {
+    action: "requestIncrease", expectedVersion: task.runtime.version, field: "maxCycles", limit: 2,
+  });
+  await flow.api(flow.path + "/interventions/" + pending.requestId, { decision: "approve" });
+  assert.deepEqual((await budget(flow)).decision, reduced.decision);
   await flow.command("retry");
   await until(async () => flow.calls.filter(phase => phase === "decide").length === 2);
   const saved = await stopped(flow);

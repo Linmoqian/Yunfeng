@@ -211,3 +211,59 @@ test("单任务账目只汇总当前主体与全局限制，不显示无关主�
   assert.equal(encoded.includes(agent.id), false);
   assert.equal(encoded.includes(flow.task.id), false);
 });
+
+test("受限目标恢复不能隐式增加轮数，到达上限后不能再请求模型", async t => {
+  const flow = await lab(t, () => ({ ...wait, candidates: [] }), { maxCycles: 1, budget: { requests: 3 } });
+  await until(async () => (await flow.read()).autonomy.phase === "WAITING");
+  await flow.command("abort");
+  await flow.command("retry");
+  await until(async () => ["PAUSED", "WAITING"].includes((await flow.read()).autonomy.phase));
+  const state = (await flow.read()).autonomy;
+  assert.equal(state.maxCycles, 1);
+  assert.equal(state.cycle, 1);
+  assert.equal(state.phase, "PAUSED");
+  assert.match(state.reason, /轮次预算/);
+  assert.deepEqual(flow.calls, ["decide"]);
+});
+
+test("轮数追加只在本任务单项批准后生效，保留原轮与用量，重启不自动继续", async t => {
+  const flow = await paused(t);
+  const field = "maxCycles";
+  const more = { field, limit: 7 };
+  for (const limit of [0, 3.5, 1001]) {
+    await assert.rejects(request(flow, { field, limit }), /400 .*invalid_budget/);
+  }
+  await assert.rejects(request(flow, { ...more, scope: "global", scopeVersion: 1 }), /400 .*invalid_budget/);
+  const { pending } = await request(flow, more);
+  assert.equal(pending.field, field);
+  assert.equal(pending.from, 4);
+  assert.equal(pending.to, 7);
+  assert.equal((await flow.read()).autonomy.maxCycles, 4);
+  await approve(flow, pending.requestId);
+  await flow.restart();
+  const { autonomy } = await flow.read();
+  assert.equal(autonomy.maxCycles, 7);
+  assert.equal(autonomy.cycle, 1);
+  assert.equal(autonomy.phase, "PAUSED");
+  const result = await budget(flow);
+  assert.equal(result.tokens.used, 17);
+  assert.equal(result.changes[0].field, field);
+  assert.equal(result.changes[0].requestId, pending.requestId);
+  await budget(flow, { action: "reduce", field, limit: 2, expectedVersion: result.version });
+  assert.equal((await flow.read()).autonomy.maxCycles, 2);
+  assert.deepEqual(flow.calls, ["decide"]);
+});
+
+test("旧科研入口沿用继续补二十轮的约定，成本和已用轮数不重置", async t => {
+  const flow = await lab(t, () => ({ ...wait, candidates: [] }), { maxCycles: 1, decisionBudget: 1 });
+  await until(async () => (await flow.read()).autonomy.phase === "WAITING");
+  await flow.command("abort");
+  await flow.command("retry");
+  await until(async () => ["PAUSED", "WAITING"].includes((await flow.read()).autonomy.phase));
+  const state = (await flow.read()).autonomy;
+  assert.equal(state.maxCycles, 21);
+  assert.equal(state.cycle, 2);
+  assert.equal(state.decision.budget.limit, 1);
+  assert.equal(state.phase, "WAITING");
+  assert.deepEqual(flow.calls, ["decide", "decide"]);
+});

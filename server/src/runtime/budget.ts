@@ -10,7 +10,7 @@ export class BudgetBlocked extends Error {}
 export const countKeys = ["requests", "tokens", "experiments", "retries", "concurrency", "activeMs", "writeBytes"] as const;
 export type CountKey = typeof countKeys[number];
 
-export type BudgetField = CountKey | "decisionBudget";
+export type BudgetField = CountKey | "decisionBudget" | "maxCycles";
 export interface BudgetProposal {
   scope?: "global" | "agent";
   agentId?: string;

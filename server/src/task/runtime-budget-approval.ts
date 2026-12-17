@@ -12,6 +12,7 @@ import type { TaskState } from "./types.js";
 
 const labels: Record<BudgetField, string> = {
   decisionBudget: "决策成本",
+  maxCycles: "最大轮次",
   activeMs: "活跃时长（毫秒）",
   writeBytes: "实验文件写入量（字节）",
   requests: "请求次数", tokens: "令牌数", concurrency: "并发数", retries: "重试次数", experiments: "实验次数",
@@ -25,7 +26,15 @@ type Change = Pick<BudgetProposal, "field" | "from" | "to" | "previousVersion">;
 
 function validLimit(field: unknown, limit: unknown): { field: BudgetField; limit: number } | undefined {
   if (typeof limit !== "number" || !Number.isFinite(limit)) return;
-  if (field === "decisionBudget") return limit > 0 && limit <= 1000 ? { field, limit } : undefined;
+  if (field === "decisionBudget" || field === "maxCycles") {
+    if (limit <= 0 || limit > 1000) return;
+    if (field === "maxCycles" && !Number.isInteger(limit)) return;
+    return { field, limit };
+  }
+  return countLimit(field, limit);
+}
+
+function countLimit(field: unknown, limit: number) {
   if (typeof field === "string" && countKey(field) && Number.isSafeInteger(limit) && limit >= 0) return { field, limit };
 }
 
@@ -42,7 +51,7 @@ function checkedInput(body: Record<string, unknown>): (Target & { field: BudgetF
 }
 
 function forScope(input: { field: BudgetField; limit: number }, body: Record<string, unknown>): (Target & typeof input) | undefined {
-  if (body.action !== "requestIncrease" || input.field === "decisionBudget" || !Number.isSafeInteger(body.scopeVersion)) return;
+  if (body.action !== "requestIncrease" || !countKey(input.field) || !Number.isSafeInteger(body.scopeVersion)) return;
   if (body.scope !== "global" && body.scope !== "agent") return;
   return { ...input, scope: body.scope, scopeVersion: Number(body.scopeVersion) };
 }
@@ -54,6 +63,7 @@ function scopeName(target: Target) {
 
 function currentLimit(task: TaskState, field: BudgetField, target: Target) {
   if (field === "decisionBudget") return task.autonomy?.decision?.budget.limit;
+  if (field === "maxCycles") return task.autonomy?.maxCycles;
   if (target.scope) {
     const scope = target.scope === "global" ? "global" : task.runtime!.agentId;
     const config = sharedPolicy(getTaskContext().store.checkpoints, scope);
@@ -66,6 +76,7 @@ function applyChange(task: TaskState, change: Change) {
   const state = task.autonomy!;
   const budget = state.budget ??= {};
   if (change.field === "decisionBudget") state.decision!.budget.limit = change.to;
+  else if (change.field === "maxCycles") state.maxCycles = change.to;
   else budget[change.field] = change.to;
   (budget.changes ??= []).push({ ...change, occurredAt: new Date().toISOString() });
   if (state.decision) {

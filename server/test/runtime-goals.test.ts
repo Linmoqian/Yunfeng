@@ -125,6 +125,7 @@ test("确认后的决策请求仅携带生效标准，缺少数据时继续观�
     return s.cycle === 2 && ["PAUSED", "WAITING"].includes(s.phase);
   });
   assert.equal((await flow.read()).autonomy.phase, "WAITING");
+  assert.equal((await flow.read()).autonomy.maxCycles, 4);
   assert.equal(requests.length, 2);
   assert.deepEqual(requests[1].condition, accepted);
   assert.match(requests[1].rule, /已确认/);

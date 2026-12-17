@@ -251,7 +251,14 @@ test("L3 任务信任的首个作业只消费一次，记录主体、用途、�
 });
 
 async function again(flow: Flow) {
-  const last = (await flow.read()).autonomy.lastResult?.job_id;
+  const { runtime, autonomy } = await flow.read();
+  const last = autonomy.lastResult.job_id;
+  assert.equal(autonomy.cycle, autonomy.maxCycles);
+  const { pending } = await flow.api("runtime/" + flow.path + "/budget", {
+    action: "requestIncrease", field: "maxCycles", limit: autonomy.maxCycles + 1, expectedVersion: runtime.version,
+  });
+  await flow.api(flow.path + "/interventions/" + pending.requestId, { decision: "approve" });
+  assert.deepEqual((await flow.read()).autonomy.authority.trust, autonomy.authority.trust);
   await flow.command("retry");
   await until(async () => {
     const state = (await flow.read()).autonomy;

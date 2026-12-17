@@ -3,7 +3,7 @@
 // @author: https://github.com/Linmoqian
 import type { DatabaseSync } from "node:sqlite";
 import type { RuntimeProgress } from "../progress.js";
-import { budgetSummary, checkReservation, counters, countKeys, parseBudget, type BudgetPolicy, type BudgetProposal, type BudgetSource } from "../budget.js";
+import { budgetSummary, checkReservation, counters, countKey, countKeys, parseBudget, type BudgetPolicy, type BudgetProposal, type BudgetSource } from "../budget.js";
 
 interface Transactions {
   transaction<T>(write: (db: DatabaseSync) => T): T;
@@ -170,7 +170,7 @@ export function grantShared(store: Transactions, scope: string, proposal: Budget
   return store.transaction(db => {
     const current = readLimits(db, scope);
     const { scopeVersion, field, from, to, requestId } = proposal;
-    if (!current || current.version !== scopeVersion || field === "decisionBudget") return false;
+    if (!current || current.version !== scopeVersion || !countKey(field)) return false;
     if (current.limits[field] !== from || to <= from) return false;
     revise(db, scope, current, { [field]: to }, requestId);
     return true;
