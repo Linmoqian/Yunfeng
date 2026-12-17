@@ -1,5 +1,5 @@
 /* 显式运行的真实模型验收：两个进程分别完成基线与持久化恢复优化。
- * Created on 2026-10-18
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import assert from "node:assert/strict";
@@ -117,7 +117,7 @@ try {
     writeFileSync(join(root, "result.json"), JSON.stringify({ status: "real-model-loop-passed", report, cycles: task.autonomy!.cycle, executed }, null, 2));
   }
   writeFileSync(join(root, `${mode}-checkpoint.json`), JSON.stringify(task, null, 2));
-  if (mode === "optimize") console.log(JSON.stringify(audit(root)));
+  if (mode === "optimize") console.log(JSON.stringify(audit(root, context.store.readEvents(task.id))));
   console.log(JSON.stringify({ status: `${mode}-passed`, cycle: task.autonomy!.cycle, calls, requests }));
 } catch (error) {
   if (task) writeFileSync(join(root, `${mode}-failed-checkpoint.json`), JSON.stringify(task, null, 2));

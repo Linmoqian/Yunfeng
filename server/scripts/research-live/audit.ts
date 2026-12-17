@@ -1,5 +1,5 @@
 /* 从持久化证据独立复核事件、请求、作业和候选记忆，不调用模型。
- * Created on 2026-10-18
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import assert from "node:assert/strict";
@@ -17,7 +17,7 @@ const json = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8"));
 const jsonl = <T>(path: string): T[] => readFileSync(path, "utf8").trim().split("\n").map((line) => JSON.parse(line));
 
 /** 全部断言通过才生成审计摘要；不读取凭据、请求头或原始模型请求。 */
-export function audit(root: string) {
+export function audit(root: string, events: readonly TaskEvent[]) {
   const trace = jsonl<Trace>(join(root, "trace.jsonl"));
   const first = json<TaskState>(join(root, "baseline-checkpoint.json"));
   const last = json<TaskState>(join(root, "optimize-checkpoint.json"));
@@ -39,7 +39,7 @@ export function audit(root: string) {
   const quiet = trace.filter((e) => e.name === "quiet.passed");
   assert.equal(quiet.length, 6);
   assert.ok(quiet.every((e) => (e.duration ?? 0) >= 3000));
-  const events = jsonl<TaskEvent>(join(root, "data/tasks", first.id, "events.jsonl"));
+  assert.deepEqual(new Set(events.map(e => e.taskId)), new Set([first.id]));
   const snapshots = events.filter((e) => e.type === "task_updated").map((e) => e.data as TaskState);
   const signals = snapshots.flatMap((s) => s.autonomy?.trigger?.signals ?? []);
   assert.ok(signals.some((s) => s.event.kind === "pi_extension" && s.event.action === "facts_changed"));
