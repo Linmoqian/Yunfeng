@@ -4,8 +4,11 @@
  */
 import { digest, skillPin, SkillError, type SkillPin } from "../runtime/skills.js";
 import { lstat, open, realpath } from "node:fs/promises";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { isAbsolute, join, relative, sep, win32 } from "node:path";
+import { DecisionBlocked } from "./decision/engine.js";
 import { loadSkills, type Skill } from "../agent/sdk.js";
+
+const excerptLimit = 600;
 
 /** 旧调用仍只需提交名称，版本由服务端在选择时核实。 */
 export function parseResearchSkills(value: unknown): string[] {
@@ -56,13 +59,46 @@ function methodLines(content: string) {
 function skillSummary(name: string, content: string, description: string) {
   const { constraints, methods } = methodLines(content);
   const lines = [...new Set(constraints)];
-  if (lines.join("\n").length > 600) throw Error(`科研技能约束过长，请精简后再选择：${name}`);
+  if (lines.join("\n").length > excerptLimit) throw Error(`科研技能约束过长，请精简后再选择：${name}`);
   for (const method of new Set(methods)) {
-    if (lines.join("\n").length + method.length + 1 <= 600) lines.push(method);
+    if (lines.join("\n").length + method.length + 1 <= excerptLimit) lines.push(method);
   }
   const excerpt = lines.length ? lines.join("\n") : description;
-  if (excerpt.length > 600) throw Error(`科研技能说明过长，请精简后再选择：${name}`);
+  if (excerpt.length > excerptLimit) throw Error(`科研技能说明过长，请精简后再选择：${name}`);
   return `方法节选 ${name} ${digest(content)}\n${excerpt}`;
+}
+
+/** 编号只在本次请求内有效；Windows 和 POSIX 路径都可能来自跨平台技能。 */
+function pathReferences(line: string, paths: Map<string, number>) {
+  const projected = line.replace(/`([^`]+)`/g, (source, value: string) => {
+    if (!win32.isAbsolute(value)) return source;
+    if (!paths.has(value)) paths.set(value, paths.size + 1);
+    return "`本机路径#" + paths.get(value) + "`";
+  });
+  // 散写路径可能含空格，猜测路径终点会误删后面的限制。
+  const local = /(?<!\w)(?:[a-z]:[\\/]|file:[\\/])|\\\\|(?<![\p{L}\d._/])\/[\p{L}\d._-]/iu;
+  const adjacent = /\p{Script=Han}\/(?:home|users|root|volumes|private|mnt|tmp)\//iu;
+  if (local.test(projected) || adjacent.test(projected)) {
+    throw new DecisionBlocked("科研技能含边界不明的本机路径，请改用项目相对路径并核对版本");
+  }
+  return projected;
+}
+
+/** 在版本核验后按请求合并完全相同的语句，各技能仍保留独立名称和摘要。 */
+export function selectedMethods(prompts: readonly string[]) {
+  const paths = new Map<string, number>();
+  const seen = new Set<string>();
+  return prompts.map(prompt => {
+    const [title, ...lines] = prompt.split("\n");
+    const kept: string[] = [];
+    for (const line of lines) {
+      if (seen.has(line)) continue;
+      seen.add(line);
+      kept.push(pathReferences(line, paths));
+    }
+    if (kept.join("\n").length > excerptLimit) throw new DecisionBlocked("科研技能的路径引用过长，请精简后核对版本");
+    return [title, ...kept].join("\n");
+  });
 }
 
 async function readSkill(file: string, name: string) {

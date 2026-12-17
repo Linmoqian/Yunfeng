@@ -116,7 +116,9 @@ test("补发报告保留来源和实测目标，隐藏原作业指纹、发布�
   const condition = { kind: "metric", path: report, key: "done", operator: "==", value: 1 };
   const prompts: string[] = [];
   let repair = false;
-  const flow = await lab(t, (phase, context) => {
+  let policy = "";
+  const flow = await lab(t, (phase, context, messages) => {
+    if (repair && phase === "plan") policy = JSON.stringify(messages.filter(row => row.role === "system"));
     prompts.push(JSON.stringify(context));
     if (phase === "decide") return { ...selection, mission_condition: condition };
     if (phase === "reflect") return achievement;
@@ -134,6 +136,11 @@ test("补发报告保留来源和实测目标，隐藏原作业指纹、发布�
   assert.equal(input.source, report);
   assert.deepEqual(input.mission.condition, condition);
   assert.match(input.goal, /禁止重新运行/);
+  assert.match(policy, /update_component/);
+  assert.doesNotMatch(policy, /run_command|read_file|patch_file|read_horizon|hardware\(/);
+  assert.doesNotMatch(prompts[3]!, /project\.files|README\.md|package\.json|"memory"|"previous"|"permissions"/);
+  assert.deepEqual(input.fields, ["done"]);
+  assert.match(input.version, /^sha256:[0-9a-f]{64}$/);
   assert.ok(prompts.every(body => !/pendingPublication|fingerprint|"jobId"|"job_id"/.test(body)),
     "报告身份与恢复锁属于服务端");
 });
@@ -343,4 +350,20 @@ test("目标已附的项目说明仅出现一次，仍可定位到原文件版�
   assert.equal(payload.split(material).length - 1, 1);
   assert.match(payload, /file:README.md/);
   assert.ok(payload.includes("sha256:" + createHash("sha256").update(material).digest("hex")));
+});
+
+test("规划请求保留所选节点的身份与目标，只发送一次相同目标", async t => {
+  const objective = selection.candidates[0]!.objective;
+  let payload = "";
+  const flow = await lab(t, (phase, context) => {
+    if (phase === "decide") return selection;
+    payload = JSON.stringify(context);
+    return { decision: "wait", reason: "等待测量", steps: [] };
+  });
+  await until(async () => (await flow.read()).autonomy.phase === "WAITING");
+  const { node, mission } = JSON.parse(payload);
+  assert.ok(node.id);
+  assert.equal(node.objective, objective);
+  assert.equal(mission.objective, "建立基线并保留报告");
+  assert.equal(payload.split(objective).length - 1, 1);
 });

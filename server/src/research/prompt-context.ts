@@ -19,9 +19,9 @@ function relevantTerms(goal: string) {
   return [...words];
 }
 
-/** 过长材料先按目标词筛选完整句子，无法定位时只保留文件引用。 */
-function excerpt(text: string, terms: string[], limit: number) {
-  if (text.length <= limit) return text;
+/** 已选材料可保留短正文。自动收集的说明逐句筛选，找不到相关片段时只留引用。 */
+function excerpt(text: string, terms: string[], limit: number, selected = true) {
+  if (selected && text.length <= limit) return text;
   const kept = new Set<string>();
   let remaining = limit;
   for (const fragment of text.split(/\r?\n|(?<=[。！？])/u)) {
@@ -32,7 +32,7 @@ function excerpt(text: string, terms: string[], limit: number) {
     kept.add(line);
     remaining -= line.length + 1;
   }
-  return [...kept].join("\n") || "仅保留引用，需读取相关片段";
+  return [...kept].join("\n") || undefined;
 }
 
 function fileState(value: unknown) {
@@ -40,19 +40,25 @@ function fileState(value: unknown) {
   return typeof error === "string" && error.startsWith("ENOENT:") ? { missing: true } : { unavailable: true };
 }
 
-function fileEvidence(key: string, value: unknown, goal: string, terms: string[], limit: number) {
+type EvidenceScope = { goal: string; terms: string[]; limit: number; paths: Set<string> };
+
+function fileEvidence(key: string, value: unknown, scope: EvidenceScope) {
+  const { goal, terms, limit, paths } = scope;
   if (typeof value !== "string") return { key, value: fileState(value) };
   const version = hash(value);
   if (value.trim().length >= 80 && goal.includes(value.trim())) return { key, version, includedIn: "goal" };
-  return { key, version, value: excerpt(value, terms, limit), excerpt: value.length > limit };
+  const selected = paths.has(key.slice(5)) || goal.includes(key.slice(5));
+  if (!selected && key !== "file:README.md") return { key, version };
+  const part = excerpt(value, terms, limit, selected);
+  return { key, version, value: part, excerpt: part !== value };
 }
 
-function factForModel(fact: Item, goal: string, terms: string[], limit: number) {
+function factForModel(fact: Item, scope: EvidenceScope) {
   const { key, value } = fact;
   if (typeof key !== "string") return;
-  if (key.startsWith("file:")) return fileEvidence(key, value, goal, terms, limit);
+  if (key.startsWith("file:")) return fileEvidence(key, value, scope);
   if (key === "hardware.sequence" || key === "component.research-graph") return { key, value };
-  if (key === "git.status" && typeof value === "string") return { key, value: excerpt(value, terms, 300) };
+  if (key === "git.status" && typeof value === "string") return { key, value: { changed: value.split("\n").filter(Boolean).length } };
   if (key === "project.files" && Array.isArray(value)) return { key, value: value.slice(0, 20) };
 }
 
@@ -79,11 +85,13 @@ function reflection(context: Item) {
 
 /** 宿主已按主体、项目、确认状态和相关性筛选。这里仅保留命中的摘要与引用。 */
 function memorySummary(memory: unknown, terms: string[]) {
-  return items(memory).map(({ id, source, kind, confidence, content }) => ({
-    id, source, kind, confidence,
-    content: typeof content === "string" ? excerpt(content, terms, 240) : undefined,
-    version: hash(JSON.stringify([id, kind, source, content])),
-  }));
+  return items(memory).map(({ id, source, kind, confidence, condition, content }) => {
+    const summary = typeof content === "string" ? excerpt(content, terms, 240) : undefined;
+    return {
+      id, source, kind, confidence, content: summary, condition: summary ? condition : undefined,
+      version: hash(JSON.stringify([id, kind, source, content, condition])),
+    };
+  });
 }
 
 function eventSummary(item: Item, terms: string[]) {
@@ -157,23 +165,34 @@ function treeSummary(tree: unknown, goal: unknown) {
   };
 }
 
+function planningFacts(state: Item, goal: string, terms: string[], limit: number, report?: unknown) {
+  const paths = new Set<string>(Array.isArray(state.selectedPaths) ? state.selectedPaths : []);
+  const scope = { goal, terms, limit, paths };
+  return items(state.facts).filter(fact => !report || fact.key !== "file:" + report)
+    .map(fact => factForModel(fact, scope)).filter(Boolean);
+}
+
 export function promptContext(phase: Phase, context: unknown, fileLimit: number): unknown {
   if (!isItem(context)) return context;
   if (phase === "reflect") return reflection(context);
-  if (!isItem(context.state) || !Array.isArray(context.state.facts)) return context;
   if (phase !== "plan" && phase !== "decide") return context;
+  if (!isItem(context.state)) return context;
   const objective = String(context.goal ?? "");
   const terms = relevantTerms(objective);
-  const { goal, permissions, source, node, mission, tree } = context;
+  const { goal, permissions, node, mission, tree } = context;
   const acceptance = acceptanceSummary(isItem(tree) ? tree : context);
-  const facts = context.state.facts.filter(isItem)
-    .filter(fact => !acceptance || fact.key !== "file:" + acceptance.report)
-    .map(fact => factForModel(fact, objective, terms, fileLimit)).filter(Boolean);
+  const facts = planningFacts(context.state, objective, terms, fileLimit, acceptance?.report);
   const previous = recentLearning(context.previous, terms);
   const memory = memorySummary(context.state.memory, terms);
   const { constraints } = context.state;
   const events = items(context.state.events).slice(-3).map(item => eventSummary(item, terms));
   const state = { facts, events, memory, constraints };
-  if (phase === "plan") return { goal, source, node: nodeSummary(node), mission: missionSummary(mission, goal, acceptance), acceptance, permissions, previous, state };
+  if (phase === "plan") {
+    const selected = nodeSummary(node);
+    return {
+      goal: selected?.objective === goal ? undefined : goal, node: selected,
+      mission: missionSummary(mission, goal, acceptance), acceptance, permissions, previous, state,
+    };
+  }
   return { goal, tree: treeSummary(tree, goal), previous, state };
 }

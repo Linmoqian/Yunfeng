@@ -67,8 +67,9 @@ export class ProjectCore implements AgentCore {
     if (this.graphStatus) state.facts.push({ key: "component.research-graph", value: this.graphStatus(), timestamp: new Date().toISOString(), source: "UI interaction" });
     return state;
   }
-  private forModel(state: State): State {
-    return { ...state, memory: this.memory.forModel(this.task(), state.memory) };
+  private forModel(state: State) {
+    const task = this.task();
+    return { ...state, memory: this.memory.forModel(task, state.memory), selectedPaths: task.autonomy?.plan?.observe_paths };
   }
   async plan(state: State): Promise<Plan> {
     const task = this.task();
@@ -80,7 +81,7 @@ export class ProjectCore implements AgentCore {
     }
     this.decision = tree;
     if (checkpoint.plan?.decision === "pause" && checkpoint.plan.pendingPublication) {
-      return republish(task, this.forModel(state), this.reason, this.signal);
+      return republish(task, state, this.reason, this.signal);
     }
     const prior = await missionResult(task, tree);
     if (prior) return prior;

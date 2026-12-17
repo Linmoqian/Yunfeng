@@ -124,7 +124,7 @@ export class MemoryService {
     const access = localAccess(task);
     const notes = access ? this.store.scoped.search(access, goal, "model") : [];
     const managed = notes.map(({ id, scope, source, version, kind, status, condition, content }) =>
-      ({ id, scope, source, version, kind, confidence: status, content: condition ? "适用条件为" + condition + "。" + content : content }));
+      ({ id, scope, source, version, kind, confidence: status, condition, content }));
     const legacy = this.effective(task.projectKey, goal).map(({ id, scope, source, kind, confidence, content }) => ({
       id, scope, source, kind, confidence, content,
       version: createHash("sha256").update(JSON.stringify([id, scope, source, kind, content])).digest("hex"),

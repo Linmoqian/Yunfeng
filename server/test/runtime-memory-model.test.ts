@@ -129,3 +129,64 @@ test("关闭记忆插件时不暴露分区入口，科研反思也不能向旧�
   finally { if (previous !== undefined) process.env[env] = previous; }
   assert.deepEqual((await flow.api("memory?q=" + encodeURIComponent("不得落盘的反思"))).memories, []);
 });
+
+test("截取长记忆时，决策和规划保留完整适用条件且本地原文不变", async t => {
+  const condition = "仅适用于低温试验。升温后不适用。";
+  const rule = "基线必须分组复核。";
+  const content = rule + "\n" + "未选择的长段".repeat(120);
+  const requests: string[] = [];
+  let source = "";
+  const flow = await lab(t, (phase, context) => {
+    requests.push(JSON.stringify(context));
+    return phase === "decide" ? selection : wait;
+  }, {}, async (cwd, api) => {
+    const { task } = await api("tasks", { cwd, workflow });
+    source = task.id;
+    const { item } = await api(path, {
+      action: "record", taskId: source, scope: "project", kind: "semantic", claim: "rule",
+      subject: "基线", content, condition,
+    });
+    await api(path, { action: "confirm", taskId: source, id: item.id, expectedVersion: item.version });
+  });
+  await until(async () => (await flow.read()).autonomy.phase === "WAITING");
+  assert.deepEqual(flow.calls, ["decide", "plan"]);
+  for (const raw of requests) {
+    const [note] = JSON.parse(raw).state.memory;
+    assert.equal(note.condition, condition);
+    assert.equal(note.content, rule);
+    assert.equal(raw.split(condition).length, 2);
+    assert.doesNotMatch(raw, /未选择的长段/);
+  }
+  const { items } = await flow.api(path, { action: "search", taskId: source, query: "基线", purpose: "review" });
+  assert.equal(items[0].condition, condition);
+  assert.equal(items[0].content, content);
+  assert.doesNotMatch(JSON.stringify((await flow.read()).memoryUse), /低温试验|分组复核/);
+});
+
+test("没有正文片段时不单独发送记忆的适用条件", async t => {
+  const condition = "基线只在密闭环境中有效";
+  const requests: string[] = [];
+  let id = "";
+  const flow = await lab(t, (phase, context) => {
+    requests.push(JSON.stringify(context));
+    return phase === "decide" ? selection : wait;
+  }, {}, async (cwd, api) => {
+    const { task } = await api("tasks", { cwd, workflow });
+    const { item } = await api(path, {
+      action: "record", taskId: task.id, scope: "project", kind: "semantic", claim: "rule",
+      subject: "基线", content: "与当前步骤无关的长文。".repeat(60), condition,
+    });
+    id = item.id;
+    await api(path, { action: "confirm", taskId: task.id, id: item.id, expectedVersion: item.version });
+  });
+  await until(async () => (await flow.read()).autonomy.phase === "WAITING");
+  assert.deepEqual(flow.calls, ["decide", "plan"]);
+  for (const raw of requests) {
+    const [note] = JSON.parse(raw).state.memory;
+    assert.equal(note.id, id);
+    assert.match(note.version, /^sha256:[a-f0-9]{64}$/);
+    assert.equal(note.content, undefined);
+    assert.equal(note.condition, undefined);
+    assert.doesNotMatch(raw, /密闭环境|与当前步骤无关的长文/);
+  }
+});

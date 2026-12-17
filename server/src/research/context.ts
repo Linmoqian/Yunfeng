@@ -32,14 +32,27 @@ export function observedPaths(task: TaskState): string[] {
     "README.md", "package.json",
   ])].slice(0, 8);
 }
+/** 连续修订逐字包含上一版时，仅携带新版。独立限制和原始历史保留。 */
+function instructions(revisions: readonly { message: string }[] = []) {
+  const active = new Set<string>();
+  let previous: string | undefined;
+  for (const revision of revisions) {
+    const message = revision.message.replaceAll("\r\n", "\n");
+    if (previous && message.startsWith(previous + "\n")) active.delete(previous);
+    active.delete(message);
+    active.add(message);
+    previous = message;
+  }
+  return active;
+}
+
 export async function buildContext(task: TaskState, memory: unknown[]): Promise<State> {
   const checkpoint = task.autonomy!;
   const triggers = checkpoint.trigger?.signals ?? [];
   const result = checkpoint.result ?? checkpoint.lastResult;
   const state = await observeProject(task.cwd, observedPaths(task), memory, [...triggers, ...(result ? [result] : [])]);
   state.facts.push({ key: "task.status", value: task.status, timestamp: new Date().toISOString(), source: "TaskStore" });
-  const instructions = new Set(checkpoint.revisions?.map(revision => revision.message));
-  for (const message of instructions) state.constraints.push("工程师补充：" + message);
+  for (const message of instructions(checkpoint.revisions)) state.constraints.push("工程师补充：" + message);
   state.constraints.push("Hook 是变更通知；动作价值由 Decision Layer 判断，未知状态须重新观察");
   return state;
 }

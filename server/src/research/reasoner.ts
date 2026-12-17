@@ -53,6 +53,7 @@ ${condition}缺数据用 wait 并给出项目内相对路径（最多8个，优�
 parent 只用 mission、已有 group ID 或前置 group 的 key。普通步骤并为一个 execute。已有节点使用原 ID、父节点、类型和目标，不改名重试。考虑已用成本与尝试，避免重复。相关性仅作推断。调整层级用 relations:[{node,parent}]，最多10条，不成环、不跨任务、不移动运行中分组，树深最多4层。
 mission_presentation 和 presentation 为 {title,summary}，单行标题最多32字，目的或方法说明最多100字，避免复制指令或宣称实测。已有摘要准确可省略。`;
 }
+const publicationContract = `只修复展示。输出 {decision:"act",reason,steps:[{action:"update_component",component:"research",patch:{source,metrics:[{label,key}]}}],success_condition}。沿用 source 和 mission.condition。指标仅用报告中的数值字段，最多6项。证据不足则输出 {decision:"wait",reason,steps:[]}。`;
 const planContract = `仅规划当前节点所需最少动作。输出 {decision:"act"|"wait"|"complete",reason,steps,success_condition,observe_paths}。act 需1到8步，wait 和 complete 的步骤为空。act 和 complete 须给出 {kind:"file_exists",path} 或 {kind:"metric",path,key,operator:">"|">="|"<"|"<="|"==",value:数值}。缺少事实选 wait，观察最多8个文件，验收路径优先监听前3个。
 步骤用 action 和下列同级字段。路径限项目内相对路径，仅权限清单内可自动执行，其他写入和命令须获科学家批准。不得绕过授权、伪造报告或指标。
 read_file(path,start_line?,line_count?) 从第1行起，最多1000行、64 KiB。write_file(path,content) 的 content 须为字符串，JSON 先序列化。patch_file(path,old_text,new_text) 须唯一匹配，冲突先重读。run_command(program,args数组) 不使用隐式 shell，仅用于实验或必要计算。
@@ -75,8 +76,12 @@ function policyFor(phase: Phase, context: unknown) {
   if (phase === "decide") return decisionContract(context);
   if (phase === "relate") return relationContract;
   if (phase === "summarize") return summaryContract;
-  if (phase === "plan") return planContract;
+  if (phase === "plan") return isPublication(context) ? publicationContract : planContract;
   return reflectionPolicy(context);
+}
+
+function isPublication(context: unknown): boolean {
+  return !!context && typeof context === "object" && "source" in context;
 }
 
 function discovering(context: unknown): boolean {
@@ -126,16 +131,20 @@ async function modelOutput(session: Session, phase: Phase, context: unknown, pro
   return validateOutput(phase, context, output);
 }
 
-/** 以 UTF-8 字节数保守估算输入，给输出、消息封装和模型特殊标记保留空间。 */
+const maxStageBytes = 16 * 1024;
+
+/** 按 UTF-8 保守估算阶段输入。先留模型输出空间，再限制系统规则和本步材料的总量。 */
 function stagePrompt(session: Session, model: { contextWindow: number; maxTokens: number },
   phase: Phase, context: unknown, correction?: string): string {
   const reserved = Math.min(model.maxTokens, Math.ceil(model.contextWindow / 3));
-  const available = model.contextWindow - reserved - 256 - Buffer.byteLength(session.systemPrompt);
+  const capacity = model.contextWindow - reserved;
+  const available = Math.min(capacity, maxStageBytes) - 256 - Buffer.byteLength(session.systemPrompt);
   const retry = correction ? { validation_error: correction, instruction: "按本阶段契约纠正结构并返回完整 JSON，不执行动作。" } : {};
   for (const limit of [600, 120]) {
     const prompt = JSON.stringify({ phase, context: promptContext(phase, context, limit), ...retry });
     if (Buffer.byteLength(prompt) <= available) return prompt;
   }
+  if (capacity >= maxStageBytes) throw new DecisionBlocked("本步必要内容超过 16 KiB，请精简目标、技能或附带材料后再试");
   throw new DecisionBlocked("模型上下文不足以保留必要目标、权限和证据，请缩小范围或切换模型");
 }
 

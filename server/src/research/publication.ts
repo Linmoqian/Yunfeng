@@ -47,23 +47,31 @@ export async function missionResult(task: TaskState, tree: DecisionState): Promi
   return { decision: "complete", reason: tree.reason, steps: [], success_condition: condition, mission_complete: true };
 }
 
-export async function sameReport(cwd: string, pending: NonNullable<Plan["pendingPublication"]>) {
-  try { return (await digest(cwd, pending.source)) === pending.digest; }
-  catch { return false; }
+/** 报告内容只在本地解析。为展示修复提供同一版本的数值字段名。 */
+async function reportMetrics(cwd: string, pending: NonNullable<Plan["pendingPublication"]>) {
+  try {
+    const text = await readProjectText(cwd, pending.source);
+    if (createHash("sha256").update(text).digest("hex") !== pending.digest) return;
+    return Object.entries(JSON.parse(text)).filter(([key, value]) =>
+      typeof value === "number" && /^[\p{L}\d_-]{1,64}$/u.test(key)).slice(0, 12).map(([key]) => key);
+  } catch { return; }
 }
 
 /** 仅在人工继续后重新请求展示字段，步骤、原作业和报告摘要由服务端限制。 */
 export async function republish(task: TaskState, state: State, reason: Reasoner, signal: AbortSignal): Promise<Plan> {
-  const { decision, lastResult, learning, plan } = task.autonomy!;
+  const { decision, lastResult, plan } = task.autonomy!;
   const pending = plan!.pendingPublication!;
   const node = decision?.nodes.find(row => row.id === pending.nodeId);
   if (node?.jobId !== pending.jobId || lastResult?.job_id !== pending.jobId || node.status !== "failed") {
     return pause("原作业已变化，需重新核对");
   }
-  if (!await sameReport(task.cwd, pending)) return pause("报告内容已变化，需重新核对");
+  const fields = await reportMetrics(task.cwd, pending);
+  if (!fields) return pause("报告内容已变化或无法解析，需重新核对");
   const response = await reason("plan", {
     goal: "仅用一次 update_component 修复原报告的展示字段，禁止重新运行实验。",
-    mission: decision!.mission, node, state, previous: learning, source: pending.source,
+    mission: { condition: decision!.mission.condition, brief: decision!.mission.brief },
+    source: pending.source, version: "sha256:" + pending.digest, fields,
+    constraints: state.constraints.filter(line => line.startsWith("工程师补充：")),
   }, AbortSignal.any([signal, AbortSignal.timeout(MODEL_TIMEOUT_MS)]));
   const next = parsePlan(response);
   const [step] = next.steps;

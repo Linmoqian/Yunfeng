@@ -3,7 +3,7 @@
  * @author: https://github.com/Linmoqian
  */
 import { DefaultResourceLoader, SettingsManager, type ExtensionFactory } from "../agent/sdk.js";
-import { loadResearchSkills } from "./skills.js";
+import { loadResearchSkills, selectedMethods } from "./skills.js";
 import type { PiResearchBridge } from "./hooks/pi-bridge.js";
 export interface ResearchResources {
   skills?: readonly string[];
@@ -20,7 +20,7 @@ const relativeProject: ExtensionFactory = pi => {
 export async function researchResources(cwd: string, agentDir: string, phase: string, contract: string, options: ResearchResources) {
   const available = options.verifySkills ? await options.verifySkills()
     : (await loadResearchSkills(cwd, agentDir, options.skills ?? [])).prompts;
-  const prompts = ["decide", "plan", "reflect"].includes(phase) ? [...available] : [];
+  const prompts = ["decide", "plan", "reflect"].includes(phase) ? selectedMethods(available) : [];
   const extensionFactories = [{ name: "research-project", factory: relativeProject }];
   if (options.bridge) extensionFactories.push({ name: "yunfeng-research", factory: options.bridge.extension(phase) });
   const loader = new DefaultResourceLoader({ cwd, agentDir, settingsManager: SettingsManager.inMemory({ packages: [], extensions: [], skills: [], prompts: [], themes: [] }),
