@@ -111,6 +111,13 @@ function acceptanceSummary(scope: Item) {
   return { metrics, input, report, output, reduction, status: result.status, remaining };
 }
 
+export function missionReview(context: unknown) {
+  if (!isItem(context) || !isItem(context.tree)) return;
+  if (context.tree.acceptance) return "confirmed";
+  const mission = context.tree.mission;
+  if (isItem(mission)) return mission.review;
+}
+
 function missionSummary(mission: unknown, goal: unknown, acceptance?: unknown) {
   if (!isItem(mission)) return;
   const objective = mission.objective === goal ? undefined : mission.objective;

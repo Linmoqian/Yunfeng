@@ -44,10 +44,26 @@ function presentation(value: unknown, field: string) {
   try { return parsePresentation(value); }
   catch (error) { throw new Error(`${field} 必须为 {title,summary} 对象：${(error as Error).message}`); }
 }
-export function parseProposal(value: unknown): DecisionProposal {
+/** 在推理结算前纠正父分组，避免把结构错误缓存为成功尝试。 */
+function checkGroups(context: unknown, candidates: Candidate[]) {
+  if (!context || !candidates.length) return;
+  const tree = record(context).tree;
+  const known = tree && record(tree).nodes;
+  const groups = new Set(["mission"]);
+  if (Array.isArray(known)) {
+    for (const node of known) if (node.kind === "group") groups.add(node.id);
+  }
+  for (const candidate of candidates) {
+    if (!groups.has(candidate.parent)) throw Error("parent 只能是 mission 或已声明的 group，普通步骤合成一个 execute");
+    if (candidate.kind === "group") groups.add(candidate.key);
+  }
+}
+
+export function parseProposal(value: unknown, context?: unknown): DecisionProposal {
   const item = record(value);
   if (!["select", "wait", "ask", "stop", "complete"].includes(String(item.decision)) || !Array.isArray(item.candidates) || item.candidates.length > 10) throw new Error("决策提案无效或节点过多");
   const candidates = item.candidates.map(parseCandidate);
+  checkGroups(context, candidates);
   if (candidates.filter((n) => n.kind !== "group").length > 5 || new Set(candidates.map((n) => n.key)).size !== candidates.length) throw new Error("每轮最多 5 个任务，候选 key 不能重复");
   const paths = item.observe_paths ?? [];
   if (!Array.isArray(paths) || paths.length > 8) throw new Error("决策观察路径无效");

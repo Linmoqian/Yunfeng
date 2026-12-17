@@ -101,3 +101,41 @@ test("独立验收完成后人工再结束或归档不覆盖结论和原始时�
   assert.deepEqual(archived.autonomy.termination, before);
   await assert.rejects(flow.command("retry"), /409 .*goal_frozen/);
 });
+
+
+test("确认后的决策请求仅携带生效标准，缺少数据时继续观察而不再次提议验收", async t => {
+  const accepted = { ...proposed, value: 12 };
+  const requests: { rule: string; review: string; condition: unknown }[] = [];
+  const flow = await lab(t, (phase, context, messages) => {
+    if (phase !== "decide") return learned;
+    const mission = JSON.parse(JSON.stringify(context)).tree.mission;
+    const rule = JSON.stringify(messages.filter(m => m.role === "system"));
+    requests.push({ rule, review: mission.review, condition: mission.condition });
+    if (mission.review === "pending") return choose;
+    if (rule.includes("mission_condition")) return { decision: "ask", reason: "请再确认验收", candidates: [] };
+    return { ...wait, candidates: [] };
+  }, { maxCycles: 4, brief: {} });
+  await until(async () => (await flow.read()).autonomy.phase === "PAUSED");
+  const first = await flow.read();
+  await flow.api("runtime/goals", {
+    action: "confirm", taskId: first.id, expectedVersion: first.runtime.version, condition: accepted,
+  });
+  await until(async () => {
+    const s = (await flow.read()).autonomy;
+    return s.cycle === 2 && ["PAUSED", "WAITING"].includes(s.phase);
+  });
+  assert.equal((await flow.read()).autonomy.phase, "WAITING");
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[1].condition, accepted);
+  assert.match(requests[1].rule, /已确认/);
+  assert.doesNotMatch(requests[1].rule, /mission_condition/);
+  const legacy = await flow.api("tasks", {
+    mode: "research", cwd: flow.cwd, message: "建立基线并保留报告", model: { provider: "local", modelId: "lab" },
+  });
+  await until(async () => (await flow.api("tasks/" + legacy.task.id)).task.autonomy.phase === "PAUSED");
+  assert.equal(requests.length, 3);
+  assert.ok(requests[1].rule.length < requests[2].rule.length);
+  assert.match(requests[0].rule, /mission_condition/);
+  assert.doesNotMatch(requests[0].rule, /expected_gain|relations|hypothesis/);
+  assert.ok(requests[0].rule.length < requests[2].rule.length);
+});
