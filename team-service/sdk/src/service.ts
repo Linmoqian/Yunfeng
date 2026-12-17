@@ -1,5 +1,5 @@
 /* 成员业务服务：将语义操作转换为下一层请求，不感知成员类和调用者。
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import type { MemberIdentity, MemberService, MemberTransport } from "./types.ts";
@@ -7,6 +7,7 @@ import type { MemberIdentity, MemberService, MemberTransport } from "./types.ts"
 /** 包装请求端口；权限与业务失败原样拒绝，服务不缓存成员状态或持有上层引用。 */
 export function createMemberService(transport: MemberTransport): MemberService {
   return {
+    teamTask: transport.teamTask?.bind(transport),
     programs: () => transport.call({ action: "programs" }),
     publishProgram: (catalog) => transport.call({ action: "publishProgram", catalog }),
     reportStatus: (status) => transport.call({ action: "presence", status }),

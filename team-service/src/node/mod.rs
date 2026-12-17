@@ -1,5 +1,5 @@
 //! 可单独启动的本机节点；每个实例拥有自己的数据库和对等连接，无中心服务。
-//! Created on 2026-12-15
+//! Created on 2026-12-17
 //! @author: https://github.com/Linmoqian
 pub mod client;
 mod commands;
@@ -17,6 +17,7 @@ mod presence;
 mod programs;
 mod runtime;
 mod secure_transport;
+mod task_permits;
 mod transactions;
 pub mod types;
 use crate::{
@@ -29,6 +30,7 @@ use std::{net::SocketAddr, path::Path};
 use types::*;
 /// 持有单个节点的存储与连接能力；由串行 HTTP 入口驱动。
 pub struct Node {
+    task_permits: std::collections::HashMap<String, task_permits::Permit>,
     program_control: Option<ProgramControl>,
     programs: std::collections::HashMap<String, programs::Registration>,
     store: Store,
@@ -66,6 +68,7 @@ impl Node {
         }
         let node = Self {
             store,
+            task_permits: Default::default(),
             programs: Default::default(),
             program_control: None,
             identity: Identity { id, name, address },

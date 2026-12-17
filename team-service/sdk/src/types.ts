@@ -1,5 +1,5 @@
 /* 团队成员公共契约；类型与执行权限独立，实体机器人具有设备专属信息。
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 export type MemberKind = "human" | "agent" | "program" | "robot";
@@ -42,12 +42,77 @@ export interface MemberObservation {
   files: { id: string; memberId: string; name: string; size: number; sha256: string }[];
   boards: { memberId: string; announcement: string; links: { title: string; url: string }[] }[];
 }
+export interface TeamExpert {
+  memberId: string;
+  nodeId: string;
+  name: string;
+  kind: MemberKind;
+  available: boolean;
+  observedAt: number | null;
+  declared: string[];
+  verified: { capability: string; verifiedAt: string; receipt: string }[];
+}
+export interface TeamTerms {
+  delegation?: { maxDepth: number; maxTasks: number };
+  resource?: { key: string; mode: "read" | "write"; isolated?: boolean; readonly base?: string };
+  purpose: string;
+  cost: number;
+  requirement: string;
+  expiresAt: number;
+  reviewerId?: string;
+}
+export interface TeamChange { taskId: string; requestId: string }
+export interface TeamExecution extends TeamChange { executionId: string; generation: number }
+export interface TeamResult {
+  capability: "material.sha256";
+  files: Array<{ id: string; sha256: string; bytes: number; lines: number }>;
+}
+export type TeamTaskRequest =
+  | { action: "directory"; capability?: string }
+  | { action: "material"; taskId: string; materialId: string }
+  | ({ action: "accept"; revision?: string } & TeamChange)
+  | ({ action: "reject" | "cancel"; reason: string } & TeamChange)
+  | ({ action: "negotiate"; cost: number; reason: string } & TeamChange)
+  | ({ action: "confirm"; offerId: string } & TeamChange)
+  | ({ action: "execute" | "deliver" | "receive" } & TeamExecution)
+  | ({ action: "handoff"; nextMemberId: string; reason: string } & TeamExecution)
+  | ({ action: "review"; decision: "approve" | "reject"; evidence: string } & TeamExecution)
+  | ({ action: "openIssue"; topic: string; materialIds: string[]; deadline: number } & TeamExecution)
+  | ({ action: "comment"; issueId: string; position: string; evidence: string } & TeamExecution)
+  | ({ action: "conclude"; issueId: string; conclusion: string; responsibleId: string; deadline: number } & TeamExecution)
+  | ({ action: "propose"; materials?: { name: string; text: string }[];
+    parentTaskId?: string; materialIds?: string[] } & TeamChange & TeamTerms);
+export interface TeamReceipt {
+  sourceReceipt?: string;
+  late?: true; executionId?: string; generation?: number;
+  id: string; requestId: string; memberId: string; action: string; digest: string; at: string;
+  evidence?: string; decision?: "approve" | "reject";
+}
+export interface TeamOrder {
+  ancestry?: { taskId: string; executionId: string; generation: number }[];
+  issue?: {
+    id: string; topic: string; materialIds: string[]; participants: string[]; deadline: number;
+    notes: { memberId: string; evidence: string; position: string; at: string }[];
+    conclusion?: string; responsibleId?: string;
+  };
+  assignmentId: string; memberId: string; nodeId: string; status: string;
+  execution?: { id: string; ownerId: string; generation: number; result?: TeamResult };
+  proposal: TeamTerms & { managerId: string; teamId: string; revision?: string; materials: { id: string; name: string }[] };
+}
+export type TeamTaskResult<T = TeamTaskRequest> = T extends { action: "directory" }
+  ? { members: TeamExpert[] }
+  : T extends { action: "material" } ? { materialId: string; text: string }
+  : T extends { action: "deliver" } ? { taskId: string; assignment?: TeamOrder; receipt: TeamReceipt; duplicate: boolean }
+  : { taskId: string; assignment: TeamOrder; receipt: TeamReceipt; duplicate: boolean };
+
 export interface MemberTransport {
+  teamTask?(server: string, request: TeamTaskRequest): Promise<TeamTaskResult>;
   /** 使用当前成员的凭据调用节点；认证、授权、超时和业务失败均拒绝 Promise。 */
   call<T>(input: Record<string, unknown>): Promise<T>;
 }
 /** 成员直接依赖的业务边界；实现方只返回结果，不持有或回调上层成员。 */
 export interface MemberService {
+  teamTask?(server: string, request: TeamTaskRequest): Promise<TeamTaskResult>;
   programs?(): Promise<ProgramInstance[]>;
   publishProgram?(catalog: ProgramCatalog): Promise<{memberId: string}>;
   reportStatus(status: MemberActivity): Promise<MemberObservation>;

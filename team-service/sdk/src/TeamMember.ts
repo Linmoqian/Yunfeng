@@ -1,8 +1,8 @@
 /* 所有团队成员的基础父类；公共协作方法通过成员凭据访问后端。
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
-import type { MemberActivity, MemberIdentity, MemberKind, MemberObservation, MemberService, ProgramInstance } from "./types.ts";
+import type { MemberActivity, MemberIdentity, MemberKind, MemberObservation, MemberService, ProgramInstance, TeamTaskRequest, TeamTaskResult } from "./types.ts";
 
 export abstract class TeamMember {
   readonly id: string;
@@ -25,6 +25,12 @@ export abstract class TeamMember {
   observe<T = MemberObservation>(): Promise<T> { return this.#service.observe<T>(); }
   /** 仅返回直属下级，不含上级、同级或更深层成员。 */
   children(): Promise<MemberIdentity[]> { return this.#service.children(); }
+  /** 由团队宿主核实当前成员，只有本次任务的一次性凭据会发往本机 Server。 */
+  async teamTask<T extends TeamTaskRequest>(server: string, request: T): Promise<TeamTaskResult<T>> {
+    if (!this.#service.teamTask) throw new Error("TEAM_TASK_UNAVAILABLE");
+    await this.identity();
+    return this.#service.teamTask(server, request) as Promise<TeamTaskResult<T>>;
+  }
   /** 查询本人和直属下级的程序目录。旧服务没有该能力时明确拒绝。 */
   async programs(): Promise<ProgramInstance[]> {
     if (!this.#service.programs) throw new Error("PROGRAM_DISCOVERY_UNAVAILABLE");

@@ -3,12 +3,78 @@
 // @author: https://github.com/Linmoqian
 import { randomUUID } from "node:crypto";
 
+export interface TeamReceipt {
+  sourceReceipt?: string;
+  late?: true;
+  executionId?: string;
+  generation?: number;
+  id: string;
+  requestId: string;
+  memberId: string;
+  action: string;
+  digest: string;
+  at: string;
+  evidence?: string;
+  decision?: "approve" | "reject";
+}
+
+export interface TeamResource {
+  key: string;
+  mode: "read" | "write";
+  isolated: boolean;
+  base?: string;
+}
+
+export interface TeamProposal {
+  delegation?: { maxDepth: number; maxTasks: number };
+  resource?: TeamResource;
+  revision?: string;
+  materials?: { id: string; name: string }[];
+  teamId: string;
+  managerId: string;
+  purpose: string;
+  cost: number;
+  requirement: string;
+  expiresAt: number;
+  reviewerId?: string;
+}
+
+export interface TeamResult {
+  capability: "material.sha256";
+  files: Array<{ id: string; sha256: string; bytes: number; lines: number }>;
+}
+
+export interface TeamIssue {
+  id: string;
+  topic: string;
+  materialIds: string[];
+  participants: string[];
+  deadline: number;
+  notes: { memberId: string; evidence: string; position: string; at: string }[];
+  conclusion?: string;
+  responsibleId?: string;
+}
+
+export interface TeamExecution {
+  id: string;
+  ownerId: string;
+  generation: number;
+  result?: TeamResult;
+}
+
 export interface TeamAssignment {
+  ancestry?: { taskId: string; executionId: string; generation: number }[];
+  issue?: TeamIssue;
   assignmentId: string;
   memberId: string;
   nodeId: string;
   message: string;
-  status: "pending";
+  status: "pending" | "proposed" | "negotiating" | "rejected" | "accepted" | "executed" | "delivered" | "disputed" | "approved" | "completed" | "cancelled";
+  counter?: { id: string; cost: number; reason: string };
+  execution?: TeamExecution;
+  history?: TeamExecution[];
+  proposal?: TeamProposal;
+  receipts?: TeamReceipt[];
 }
 
 function validSubject(id: unknown): id is string {

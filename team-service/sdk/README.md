@@ -27,7 +27,11 @@ await assistant.identity();
 await assistant.sendMessage("实验结果已整理");
 ```
 
-`connectMember` 组装业务服务与传输；底层 `memberTransport` 仅访问回环 HTTP 的 `/v1/member`，20 秒超时，不跟随重定向。只读身份不能发送消息或分享文件；协作身份可以发送与分享；编辑身份可另行保存公告和链接。`enabled=false` 立即拒绝成员请求。角色变更、停用与令牌轮换都在下一次请求生效。完整字段、限制和错误见 [节点接口](../../docs/api/2026-10-17-team-node.md)。
+`connectMember` 组装业务服务与传输。底层 `memberTransport` 仅向回环节点的 `/v1/member` 发送成员令牌，每次请求 20 秒超时，不跟随重定向。只读身份不能发送消息或分享文件。协作身份可以发送与分享。编辑身份可另行保存公告和链接。`enabled=false` 立即拒绝成员请求。角色变更、停用与令牌轮换都在下一次请求生效。完整字段、限制和错误见[节点接口](../../docs/api/2026-10-17-team-node.md)。
+
+## 任务协作
+
+本机 Server 通过 `YUNFENG_TEAM_NODE_URL` 指定受信任的回环节点。调用 `assistant.teamTask(server, { action: "directory" })` 可查询本人和直属成员的声明能力、可用状态与已接收的证明。SDK 只把本次请求和一次性凭据发送到该 Server。普通消息不会代替本人接单。提议、接受、材料、交接与验收见[正式委派与接收接口](../../docs/api/2026-12-17-runtime-team.md)。
 
 ## 单向分层
 
