@@ -4,13 +4,15 @@
  */
 import { randomUUID, createHash } from "node:crypto";
 import { beginActivity, finishActivity, type Activity } from "../runtime/activity.js";
-import { watch } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { digest, watchWorkflow } from "./workflow-watch.js";
 import { realpath } from "node:fs/promises";
 import { getMemoryContext, memoryPlugin } from "../plugins/memory/index.js";
 import { getTaskContext } from "./task-context.js";
 import { projectPath, readProjectText } from "../research/project.js";
 import type { TaskState } from "./types.js";
+import { timeTrigger, watchClock, type TimeTrigger } from "./workflow-clock.js";
+import { signalTrigger, type SignalTrigger } from "../runtime/signals.js";
+import { subscribeSignal } from "./runtime-signals.js";
 
 type Item = { id: string; path: string; contains: string };
 type Step = { id: string; action: "select"; items: Item[] } | { id: string; action: "notify"; message: string };
@@ -24,9 +26,10 @@ export interface PersonalWorkflow {
   steps: Step[];
   trigger?:
     | { kind: "manual" }
+    | SignalTrigger
     | { kind: "task"; taskId: string }
     | { kind: "file"; path: string; digest: string }
-    | { kind: "time"; at: string };
+    | TimeTrigger;
   armed?: boolean;
   required: string[];
   cursor: number;
@@ -38,6 +41,16 @@ export interface PersonalWorkflow {
 function text(value: unknown): value is string {
   return typeof value === "string" && !!value.trim() && value.length <= 300;
 }
+function parseTrigger(trigger: PersonalWorkflow["trigger"]) {
+  if (trigger === undefined) return;
+  if (trigger.kind === "signal") return signalTrigger(trigger);
+  if (trigger.kind === "manual") return { kind: "manual" } as const;
+  if (trigger.kind === "task" && text(trigger.taskId)) return { kind: "task", taskId: trigger.taskId } as const;
+  if (trigger.kind === "file" && text(trigger.path)) return { kind: "file", path: trigger.path, digest: "" } as const;
+  if (trigger.kind === "time") return timeTrigger(trigger);
+  throw Error("未知触发方式");
+}
+
 function parse(input: unknown): PersonalWorkflow {
   const value = input as PersonalWorkflow;
   if (
@@ -49,20 +62,7 @@ function parse(input: unknown): PersonalWorkflow {
     !value.required.length
   )
     throw Error("无效工作流");
-  let trigger: PersonalWorkflow["trigger"];
-  if (value.trigger?.kind === "task" && text(value.trigger.taskId))
-    trigger = { kind: "task", taskId: value.trigger.taskId };
-  else if (value.trigger?.kind === "file" && text(value.trigger.path))
-    trigger = { kind: "file", path: value.trigger.path, digest: "" };
-  else if (
-    value.trigger?.kind === "time" &&
-    text(value.trigger.at) &&
-    /(?:Z|[+-]\d\d:\d\d)$/.test(value.trigger.at) &&
-    Number.isFinite(Date.parse(value.trigger.at))
-  )
-    trigger = { kind: "time", at: value.trigger.at };
-  else if (value.trigger?.kind === "manual") trigger = { kind: "manual" };
-  else if (value.trigger !== undefined) throw Error("未知触发方式");
+  const trigger = parseTrigger(value.trigger);
   const steps: Step[] = value.steps.map((step) => {
     if (text(step?.id) && step.action === "notify" && text(step.message))
       return { id: step.id, action: step.action, message: step.message };
@@ -97,10 +97,13 @@ export async function createWorkflow(cwd: string, input: unknown, agentId?: stri
   const workflow = parse(input);
   const root = await realpath(cwd);
   const { store } = getTaskContext();
+  if (workflow.trigger?.kind === "time" && workflow.trigger.missed?.kind === "verify") {
+    await projectPath(root, workflow.trigger.missed.path);
+  }
   if (workflow.trigger?.kind === "file") workflow.trigger.digest = await digest(root, workflow.trigger.path);
   if (workflow.trigger?.kind === "task" && store.get(workflow.trigger.taskId)?.projectKey !== root)
     throw Error("来源任务不在当前项目");
-  if (workflow.armed && bindings.size >= 64) throw Error("触发规则已满");
+  if (workflow.armed && atCapacity(workflow.trigger)) throw Error("触发规则已满");
   const task = store.create({
     sessionId: "workflow-" + randomUUID(),
     cwd: root,
@@ -160,6 +163,7 @@ async function advance(task: TaskState): Promise<void> {
     flow.results.every((r) => r.passed);
   store.update(task.id, (s) => {
     s.status = passed ? "completed" : "failed";
+    if (flow.trigger?.kind === "signal") flow.trigger.status = "handled";
     s.phase = passed ? "done" : "verifying";
     s.currentAction = passed ? "证据验收通过" : "证据不满足验收条件";
     if (passed) s.completedAt = new Date().toISOString();
@@ -241,17 +245,26 @@ export async function approveWorkflow(task: TaskState, requestId: string, approv
 }
 
 const bindings = new Map<string, () => void>();
+const signals = new Map<string, () => void>();
+function atCapacity(trigger: PersonalWorkflow["trigger"]) {
+  return trigger?.kind === "signal" ? signals.size >= 4096 : bindings.size >= 64;
+}
 
 function unbind(id: string) {
+  signals.get(id)?.();
+  signals.delete(id);
   bindings.get(id)?.();
   bindings.delete(id);
 }
 
 export function pauseWorkflow(task: TaskState) {
-  if (!task.workflow || task.status !== "running") return false;
+  const waiting = task.workflow?.armed && task.workflow.trigger?.kind === "signal" && !task.workflow.paused;
+  if (!task.workflow || (task.status !== "running" && !waiting)) return false;
   const { store, hub } = getTaskContext();
+  unbind(task.id);
   store.update(task.id, (s) => {
     s.workflow!.paused = true;
+    if (waiting && s.workflow!.trigger?.kind === "signal") s.workflow!.trigger.status = "deferred";
     delete s.workflow!.approval;
     s.status = "waiting_input";
     s.currentAction = "已暂停，继续时重新核对范围";
@@ -268,6 +281,7 @@ export function disableWorkflow(task: TaskState) {
   store.update(task.id, (s) => {
     s.status = "archived";
     s.workflow!.armed = false;
+    if (s.workflow!.trigger?.kind === "signal") s.workflow!.trigger.status = "cancelled";
     s.workflow!.paused = true;
     s.currentAction = "已停用";
   });
@@ -275,56 +289,46 @@ export function disableWorkflow(task: TaskState) {
   return true;
 }
 
-async function digest(root: string, path: string) {
-  return createHash("sha256")
-    .update(await readProjectText(root, path))
-    .digest("hex");
+function expireWait(task: TaskState) {
+  const { store, hub } = getTaskContext();
+  unbind(task.id);
+  store.update(task.id, current => {
+    current.status = "failed";
+    current.currentAction = "等待信号超时";
+    const flow = current.workflow!;
+    flow.armed = false;
+    if (flow.trigger?.kind === "signal") flow.trigger.status = "expired";
+  });
+  void hub.emit(task.id, "task_updated", { status: task.status, currentAction: task.currentAction });
+}
+
+function missedTime(task: TaskState, review: boolean) {
+  if (!review) return disableWorkflow(task);
+  const { store, hub } = getTaskContext();
+  unbind(task.id);
+  store.update(task.id, s => {
+    s.workflow!.armed = false;
+    s.workflow!.paused = true;
+    s.currentAction = "已错过计划时间，请复核后继续";
+  });
+  void hub.emit(task.id, "task_updated", { status: task.status, currentAction: task.currentAction });
 }
 
 function bindWorkflow(task: TaskState) {
   const { hub, store } = getTaskContext();
   const trigger = task.workflow?.trigger;
-  if (!task.workflow?.armed || bindings.has(task.id)) return;
-  const wake = () => {
+  if (!task.workflow?.armed || task.workflow.paused || bindings.has(task.id) || signals.has(task.id)) return;
+  const wake = (ids?: string[]) => {
     if (!task.workflow?.armed || task.status !== "waiting_input" || store.get(task.id) !== task) return;
-    void resumeWorkflow(task, true, true).catch(() => disableWorkflow(task));
+    void resumeWorkflow(task, true, true, ids).catch(() => disableWorkflow(task));
   };
+  if (trigger?.kind === "signal") signals.set(task.id, subscribeSignal(task, trigger, wake, () => expireWait(task)));
   if (trigger?.kind === "time") {
-    const due = Date.parse(trigger.at);
-    if (due <= Date.now()) {
-      disableWorkflow(task);
-      return;
-    }
-    const arm = () => {
-      const wait = due - Date.now();
-      if (wait <= 0) return wake();
-      const timer = setTimeout(arm, Math.min(wait, 2_147_483_647));
-      timer.unref();
-      bindings.set(task.id, () => clearTimeout(timer));
-    };
-    arm();
+    const stop = watchClock(task.cwd, trigger, wake, review => missedTime(task, review));
+    if (stop) bindings.set(task.id, stop);
   }
   if (trigger?.kind === "file") {
-    const target = join(task.cwd, trigger.path);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const watcher = watch(dirname(target), { persistent: false }, (_, file) => {
-      if (file && file !== basename(target)) return;
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        void digest(task.cwd, trigger.path)
-          .then((value) => {
-            if (value !== trigger.digest && bindings.has(task.id)) wake();
-          })
-          .catch(() => {
-            /* 非原子保存期间等待下一次有效文件通知。 */
-          });
-      }, 150);
-    });
-    bindings.set(task.id, () => {
-      clearTimeout(timer);
-      watcher.close();
-    });
-    watcher.on("error", () => disableWorkflow(task));
+    bindings.set(task.id, watchWorkflow(task.cwd, trigger, wake, () => disableWorkflow(task)));
   }
   if (trigger?.kind === "task") {
     let completed = store.get(trigger.taskId)?.status === "completed";
@@ -339,13 +343,29 @@ function bindWorkflow(task: TaskState) {
   }
 }
 
-export async function resumeWorkflow(task: TaskState, start = false, automatic = false) {
+function resumeWait(task: TaskState) {
+  const flow = task.workflow!;
+  if (flow.trigger?.kind !== "signal" || !flow.paused || atCapacity(flow.trigger)) return false;
+  getTaskContext().store.update(task.id, s => {
+    s.workflow!.paused = false;
+    if (flow.trigger?.kind === "signal") flow.trigger.status = "pending";
+  });
+  bindWorkflow(task);
+  return true;
+}
+
+export async function resumeWorkflow(task: TaskState, start = false, automatic = false, ids?: string[]) {
   if (!task.workflow || task.status !== "waiting_input" || task.pendingApprovalIds.length) return false;
+  if (!start && task.workflow.armed) return resumeWait(task);
   if (start !== Boolean(task.workflow.armed) || (start && !automatic && task.workflow.trigger?.kind !== "manual"))
     return false;
   unbind(task.id);
   getTaskContext().store.update(task.id, (s) => {
     s.workflow!.paused = false;
+    if (ids && s.workflow!.trigger?.kind === "signal") {
+      s.workflow!.trigger.eventIds = ids;
+      s.workflow!.trigger.status = "processing";
+    }
     s.workflow!.armed = false;
     s.status = "running";
   });
@@ -359,7 +379,7 @@ export async function recoverWorkflows() {
     if (!task.workflow?.armed || task.status !== "waiting_input") continue;
     const trigger = task.workflow.trigger;
     try {
-      if (bindings.size >= 64) throw Error("触发器容量不足");
+      if (atCapacity(trigger)) throw Error("触发器容量不足");
       if (trigger?.kind === "file") {
         const current = await digest(task.cwd, trigger.path);
         trigger.digest = current;
@@ -373,4 +393,5 @@ export async function recoverWorkflows() {
 
 export function closeWorkflows() {
   for (const id of bindings.keys()) unbind(id);
+  for (const id of signals.keys()) unbind(id);
 }

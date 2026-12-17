@@ -3,6 +3,7 @@
 // @author: https://github.com/Linmoqian
 import { json, jsonError, type RouteResult } from "../routes.js";
 import { currentGeneration } from "../runtime/storage/owner.js";
+import { watchedDirectories } from "../runtime/directory-watch.js";
 import { reserveCommand, settleCommand } from "../runtime/storage/command.js";
 import { previewMigration } from "../runtime/storage/legacy.js";
 import { getTaskContext } from "./task-context.js";
@@ -14,9 +15,9 @@ export function acceptsLocalOrigin(origin: string | undefined): boolean {
   return origin === undefined || /^(?:https?|tauri):\/\/(?:localhost|127\.0\.0\.1|tauri\.localhost|\[::1\])(?::\d+)?$/.test(origin);
 }
 
-/** 正式派工额外执行来源检查，保留原有任务创建协议。 */
+/** 任务创建与后续写操作使用同一来源检查。 */
 export function submitTask(body: Record<string, unknown>, origin?: string) {
-  if ((body.assignment !== undefined || body.agentId !== undefined) && !acceptsLocalOrigin(origin)) return jsonError("禁止跨站操作主体", 403);
+  if (!acceptsLocalOrigin(origin)) return jsonError("禁止跨站创建任务", 403);
   return handleTaskCreate(body);
 }
 
@@ -60,23 +61,45 @@ function repeatCommand({ activityId, status }: import("../runtime/activity.js").
   return json({ activityId, error: { code: "command_" + status, message: "请核对原命令状态", retryable: false } }, 409);
 }
 
-/** 仅允许本机来源预览旧版本或确认本地消费者的待办。 */
+function runtimeRead(path: string) {
+  const tasks = getTaskContext().store.findAll();
+  if (path === "/runtime/migration") {
+    const registered = tasks.filter(task => task.runtime).map(task => task.id);
+    return json(previewMigration(getYunfengDataDir(), new Set(registered)));
+  }
+  if (path === "/runtime/metrics") {
+    const { heapUsed, rss } = process.memoryUsage();
+    const waits = tasks.filter(task => task.workflow?.armed && !task.workflow.paused).length;
+    const active = tasks.filter(task => task.runtime?.actual === "running").length;
+    const modelAttempts = tasks.reduce((sum, task) => sum + (task.autonomy?.modelActivities?.length ?? 0), 0);
+    return json({ waits, active, modelAttempts, heapUsed, rss, watchedDirectories: watchedDirectories() });
+  }
+  return jsonError("Not found", 404);
+}
+
+/** 所有运行时读写共用本机来源检查，路由按需装入。 */
 export async function runtimeRequest(
   method: string, path: string, origin: string | undefined, read: () => Promise<Record<string, unknown>>,
 ) {
   if (!acceptsLocalOrigin(origin)) return jsonError("禁止跨站访问运行时", 403);
+  return dispatchRuntime(method, path, method === "POST" ? read : () => ({}));
+}
+
+async function dispatchRuntime(
+  method: string, path: string, input: () => Record<string, unknown> | Promise<Record<string, unknown>>,
+) {
+  if (path === "/runtime/signals") {
+    const { signalRequest } = await import("./runtime-signals.js");
+    return signalRequest(method, await input());
+  }
   if (path === "/runtime/agents") {
     const { profilesRequest } = await import("./runtime-profiles.js");
-    return profilesRequest(method, method === "POST" ? await read() : {});
+    return profilesRequest(method, await input());
   }
   const delivery = path.match(/^\/runtime\/tasks\/([^/]+)\/deliveries$/);
   if (delivery) {
     const { deliveryRequest } = await import("./runtime-delivery.js");
-    return deliveryRequest(method, decodeURIComponent(delivery[1]), method === "POST" ? await read() : {});
+    return deliveryRequest(method, decodeURIComponent(delivery[1]), await input());
   }
-  if (method === "GET" && path === "/runtime/migration") {
-    const registered = getTaskContext().store.findAll().filter(task => task.runtime).map(task => task.id);
-    return json(previewMigration(getYunfengDataDir(), new Set(registered)));
-  }
-  return jsonError("Not found", 404);
+  return method === "GET" ? runtimeRead(path) : jsonError("Not found", 404);
 }
