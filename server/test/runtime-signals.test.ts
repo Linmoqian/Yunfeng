@@ -332,3 +332,15 @@ test("跨站创建和控制工作流不得借默认主体监听项目", async ()
   assert.equal((await write("tasks/" + flow.task.id + "/commands", { type: "disableWorkflow" })).status, 403);
   assert.equal((await flow.read()).workflow.armed, true);
 });
+
+test("打开通知工作流时读到空消息队列且不触发任务", async () => {
+  const flow = await waiting("read-queue", ["ready"]);
+  const initial = await flow.read();
+  const queue = { ok: true, result: { steering: [], followUp: [] } };
+  assert.deepEqual(await flow.command("getQueue"), queue);
+  assert.deepEqual(await flow.read(), initial);
+  await assert.rejects(flow.command("clearQueue"), /409 .*workflow_conflict/);
+  await signal("read-queue", "ready");
+  await flow.until();
+  assert.deepEqual(await flow.command("getQueue"), queue);
+});

@@ -4,7 +4,7 @@
 // @author: https://github.com/Linmoqian
 
 import { resolveTaskApproval } from "./task-approval.js";
-import { resumeWorkflow, disableWorkflow, pauseWorkflow } from "./personal-workflow.js";
+import { workflowCommand } from "./workflow-commands.js";
 import { saveTaskFeedback } from "./task-feedback.js";
 import { getTaskContext } from "./task-context.js";
 import { apiError, toApiErrorBody, type TaskCommand, type TaskState } from "./types.js";
@@ -189,12 +189,7 @@ export async function handleTaskCommands(id: string, body: Record<string, unknow
     return jsonApi(json({ error: apiError("job_review_conflict", "作业核对仅适用于科研重试", { status: 409 }) }), null);
   }
   if (body.type === "feedback") return saveTaskFeedback(state, body.message);
-  if (state.workflow) {
-    if(body.type==="pauseWorkflow" && pauseWorkflow(state)) return json({ok:true});
-    if(body.type==="disableWorkflow" && disableWorkflow(state)) return json({ok:true});
-    if ((body.type === "resumeWorkflow" || body.type==="startWorkflow") && await resumeWorkflow(state,body.type==="startWorkflow")) return json({ok:true});
-    return json({error:apiError("workflow_conflict","操作不适用于当前工作流")},409);
-  }
+  if (state.workflow) return workflowCommand(state, body.type);
   const allowed = state.allowedTools;
   if (allowed) {
     if (body.type === "fork") return json({ error: apiError("tool_forbidden", "受限任务不可派生未授权会话") }, 403);
