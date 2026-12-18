@@ -1,5 +1,5 @@
 /* 团队通讯录和新建入口，成员清单与关系图共用 Rust 快照。
- * Created on 2026-11-30
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { App, Button, Input } from "antd";
@@ -89,9 +89,16 @@ function TeamRoster({ state }: { state: TeamWorkspace }) {
 }
 
 export function TeamContacts({ state }: { state: TeamWorkspace }) {
+  if (!state.available) return <div className={styles.contacts} aria-label="团队通讯录">
+    <TeamSection title="新建团队" icon={<Users size={16} />} initialOpen>
+      <p className={styles.guide}>打开桌面端的「团队」，填写团队名称和你的名称，选择「创建团队」。</p>
+    </TeamSection>
+    <TeamSection title="接受邀请" icon={<UserPlus size={16} />}>
+      <p className={styles.guide}>在桌面端连接节点，选择「接受邀请」，粘贴邀请内容后加入团队。</p>
+    </TeamSection>
+  </div>;
   const sessionKey = `${state.snapshot?.installationId}:${state.team?.id}`;
   return <div className={styles.contacts} aria-label="团队通讯录">
-    {!state.available && <p className={styles.hint} role="status">请在 Yunfeng 桌面应用中使用团队功能。</p>}
     {state.team ? <TeamRoster key={sessionKey} state={state} /> : <TeamSetup state={state} />}
     <TeamSection title="节点连接" icon={<Radio size={15} />}>
       <TeamNodeConnection state={state} />

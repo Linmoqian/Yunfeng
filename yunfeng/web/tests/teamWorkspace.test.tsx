@@ -1,5 +1,5 @@
 /* 团队交互核心回归：折叠草稿、输入法发送边界与告示牌失败恢复。
- * Created on 2026-11-30
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { afterAll, afterEach, expect, test, vi } from "vitest";
@@ -151,4 +151,17 @@ test("成员切换为实体机器人时清除助手字段，保存失败保留�
   await screen.findByRole("alert");
   expect(save).toHaveBeenCalledWith("actor", expect.objectContaining({ kind: "robot", assistant: null, robotControl: false, robot: expect.objectContaining({ kind: "vehicle", model: "vehicle-test" }) }));
   expect((screen.getByLabelText("机器人型号") as HTMLInputElement).value).toBe("vehicle-test");
+});
+
+test("浏览器团队入口可用键盘浏览成员分工，不展示无法提交的创建表单", async () => {
+  const state = workspace({ available: false, team: null });
+  render(<App><TeamContacts state={state} /><TeamChat state={state} onBack={vi.fn()} /></App>);
+  expect(screen.queryByLabelText("团队名称")).toBeNull();
+  const program = screen.getByRole("button", { name: "程序" });
+  program.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(program.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByText(/执行约定的脚本/)).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "接受邀请" }));
+  expect(screen.getByText(/粘贴邀请/)).toBeTruthy();
 });

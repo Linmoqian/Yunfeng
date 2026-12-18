@@ -1,0 +1,44 @@
+/* 团队成员分工图，连线与按钮共享同一比例坐标。
+ * Created on 2026-12-18
+ * @author: https://github.com/Linmoqian
+ */
+.intro { width: min(100%, 480px); margin: auto; text-align: center; padding-block: 20px; container-type: inline-size; }
+.intro h3 { margin: 0; color: var(--yf-text-primary); font-size: clamp(21px, 6cqi, 27px); font-weight: 600; }
+.intro p { margin: 6px 0; color: var(--yf-text-secondary); font-size: 14px; line-height: 1.75; }
+.map {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 440 / 226;
+  min-height: 220px;
+  margin: 28px auto 38px;
+  isolation: isolate;
+}
+.map::before {
+  content: "";
+  position: absolute;
+  inset: -6% 0;
+  background: radial-gradient(circle, var(--yf-border-divider) 1px, transparent 1.15px) center / 16px 16px;
+  mask-image: radial-gradient(ellipse, #000 24%, transparent 74%);
+}
+.map [data-kind="human"], .map[data-kind="human"] { --ink: #2876bc; }
+.map [data-kind="agent"], .map[data-kind="agent"] { --ink: #138373; }
+.map [data-kind="program"], .map[data-kind="program"] { --ink: #ab671c; }
+.map [data-kind="robot"], .map[data-kind="robot"] { --ink: #526c83; }
+.map > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: color-mix(in srgb, var(--yf-text-secondary) 32%, transparent); stroke-width: 1.5; }
+.map .route { stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; }
+.hub, .node { position: absolute; translate: -50% -50%; }
+.hub { left: 50%; top: 50%; padding: 6px; border-radius: 30%; background: var(--yf-bg-canvas); box-shadow: 0 5px 22px #14426e15, 0 0 0 1px var(--yf-border-divider); }
+.hub div { width: clamp(44px, 14cqi, 64px); aspect-ratio: 1; display: grid; place-items: center; color: white; background: var(--ink); border-radius: 26%; transition: background .24s .15s; }
+.node { left: 18.18%; top: 20.8%; display: grid; justify-items: center; gap: 7px; padding: 4px; width: 84px; height: 58px; border: 0; background: none; cursor: pointer; color: var(--yf-text-secondary); font: inherit; white-space: nowrap; }
+.node:nth-of-type(even) { left: 81.82%; }
+.node:nth-of-type(n+3) { top: 79.2%; }
+.node span { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; color: color-mix(in srgb, var(--ink) 74%, var(--yf-text-primary)); background: color-mix(in srgb, var(--ink) 10%, var(--yf-bg-canvas)); box-shadow: 0 0 0 4px var(--yf-bg-canvas); transition: background .2s, color .2s; }
+.node[aria-pressed="true"] { font-weight: 600; color: var(--yf-text-primary); }
+.node[aria-pressed="true"] span { color: white; background: var(--ink); box-shadow: 0 0 0 4px var(--yf-bg-canvas), 0 0 0 5px color-mix(in srgb, var(--ink) 45%, transparent); }
+.node:focus-visible { outline: none; }
+.node:focus-visible span { outline: 2px solid var(--yf-text-primary); outline-offset: 6px; }
+.detail { min-height: 62px; text-wrap: balance; }
+.detail strong { margin-right: 10px; color: var(--yf-text-primary); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  .hub div, .node span { transition: none; }
+}
