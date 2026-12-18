@@ -1,5 +1,5 @@
 /* 序列方格、位点对齐和翻译反馈使用工作台主题。
- * Created on 2026-11-30
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .panel {
@@ -45,7 +45,7 @@
 }
 
 .toolbar { margin-bottom: 10px; }
-.controls { display: inline-flex; gap: 6px; }
+.controls { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .direction { color: var(--yf-text-secondary); font-size: 12px; }
 .direction b { margin-inline-start: 5px; color: var(--yf-text-primary); font: 600 12px var(--font-mono); }
 .scroll { overflow-x: auto; padding: 5px 5px 2px; }
@@ -91,7 +91,9 @@
   cursor: pointer;
   font: 700 clamp(15px, 3.9cqi, 27px) / 1 var(--font-mono);
   line-height: 1;
-  transition: background var(--yf-motion-fast) var(--yf-motion-ease), border-color var(--yf-motion-fast) var(--yf-motion-ease);
+  transition-property: background-color, border-color, box-shadow, transform;
+  transition-duration: var(--yf-motion-fast);
+  transition-timing-function: var(--yf-motion-ease);
 }
 
 .tile:hover { border-color: var(--yf-brand-primary); }
@@ -110,9 +112,9 @@
 .tile [data-base="A"] { --symbol-hue: #008b6a; }
 .tile [data-base="C"] { --symbol-hue: #3275ca; }
 .tile [data-base="G"] { --symbol-hue: #bf7422; }
-.tile [data-base="U"] { --symbol-hue: #9e4fb5; }
-.tile [data-base="T"] { --symbol-hue: #bb426d; }
-.tile [data-residue="M"] { --symbol-hue: #8b55b5; }
+.tile [data-base="U"] { --symbol-hue: var(--yf-semantic-error); }
+.tile [data-base="T"] { --symbol-hue: var(--yf-text-secondary); }
+.tile [data-residue="M"] { --symbol-hue: var(--yf-text-primary); }
 .tile [data-residue="A"] { --symbol-hue: #008477; }
 .tile [data-residue="C"] { --symbol-hue: #af6b1b; }
 .tile [data-residue="E"] { --symbol-hue: #4b70bd; }
@@ -153,4 +155,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tile { transition: none; }
+}
+
+.detail, .source { overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.source a:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .tile:active { transform: scale(.96); }
+  .column[data-active="true"] .coordinate { animation: selected var(--yf-motion-enter) var(--yf-motion-ease); }
+  @keyframes selected { from { opacity: .45; transform: translateY(-3px); } }
 }

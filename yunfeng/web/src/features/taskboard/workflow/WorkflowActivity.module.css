@@ -1,5 +1,5 @@
 /* 工作流矩阵、状态筛选和结果详情的局部样式。
- * Created on 2026-12-03
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .activity {
@@ -114,3 +114,15 @@
 @media (pointer: coarse) {
   .cell { width: 44px; height: 44px; }
 }
+
+.matrix tbody tr:hover { background: var(--yf-bg-secondary); }
+.details :is(.metadata, .feedback) { user-select: text; }
+@media (prefers-reduced-motion: no-preference) {
+  .matrix tbody tr, .filters button, .cell {
+    transition: background-color var(--yf-motion-fast), border-color var(--yf-motion-fast), box-shadow var(--yf-motion-fast);
+    transition-timing-function: var(--yf-motion-ease);
+  }
+  .details { animation: appear var(--yf-motion-enter) var(--yf-motion-ease); }
+}
+
+@keyframes appear { from { opacity: 0; translate: 0 4px; } }

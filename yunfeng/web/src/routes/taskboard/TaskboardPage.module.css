@@ -1,5 +1,5 @@
 /* 按任务看板实际可用空间布置页头、工具栏和议题列。
- * Created on 2026-11-30
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .root:global(.taskboard-route) {
@@ -21,6 +21,8 @@
 }
 
 .root:global(.taskboard-route) :global(.workspace-header) {
+  position: relative;
+  z-index: 4;
   flex: 0 0 auto;
   height: auto;
   min-height: 50px;
@@ -232,8 +234,11 @@
   color: var(--yf-text-secondary);
   font-size: 12px;
   line-height: 1.5;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .root:global(.taskboard-route) :global(.task-card-main .task-card-complete) {
@@ -355,3 +360,49 @@
     min-height: 44px;
   }
 }
+
+.root:global(.taskboard-route) :global(:is(button, [role="button"], [role="menuitem"], a):focus-visible) {
+  outline: 2px solid var(--yf-brand-primary);
+  outline-offset: -2px;
+}
+
+.root:global(.taskboard-route) :global(.toolbar-tools .search-field:focus-within) {
+  border-color: var(--yf-brand-primary);
+  box-shadow: var(--focus-ring);
+}
+
+.root:global(.taskboard-route) :global(.header-project-menu) {
+  max-width: calc(100cqi - 24px);
+  max-height: min(52dvh, 400px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.root:global(.taskboard-route) :global(.delete-dialog) {
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  border-radius: var(--yf-radius-lg);
+  box-shadow: var(--yf-shadow-lg);
+}
+
+.root:global(.taskboard-route) :global(.delete-dialog > div) { flex-wrap: wrap; }
+.root:global(.taskboard-route) :global(.board-column.status-todo .column-header .taskboard-icon) { filter: grayscale(1); }
+.root:global(.taskboard-route) :global(.issue-list-row:focus-within) { background: var(--yf-bg-secondary); }
+@media (prefers-reduced-motion: no-preference) {
+  .root:global(.taskboard-route) :global(:is(.view-tab, .header-create-button, .task-card-complete, .context-menu-item, .issue-list-row, .dashboard-attention-row, .dashboard-running-open, .header-project-menu button)) {
+    transition: background-color var(--yf-motion-fast), color var(--yf-motion-fast), box-shadow var(--yf-motion-fast);
+    transition-timing-function: var(--yf-motion-ease);
+  }
+
+  .root:global(.taskboard-route) :global(:is(.header-project-menu, .gantt-view-menu, .task-context-menu, .issue-relation-popover, .delete-dialog)) {
+    animation: reveal var(--yf-motion-enter) var(--yf-motion-ease);
+  }
+
+  .root:global(.taskboard-route) :global(:is(.dashboard-view, .issue-list-view, .issue-board-layout, .issue-detail-layout)) {
+    animation: fade var(--yf-motion-enter) var(--yf-motion-ease);
+  }
+}
+
+@keyframes reveal { from { opacity: 0; translate: 0 -4px; } }
+@keyframes fade { from { opacity: 0; } }

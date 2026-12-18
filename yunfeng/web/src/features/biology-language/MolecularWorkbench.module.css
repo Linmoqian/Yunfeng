@@ -1,5 +1,5 @@
 /* 分子工作台的选项、来源信息与对接控件。
- * Created on 2026-11-30
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .panel {
@@ -24,7 +24,11 @@
 .metadata a { color: var(--yf-text-secondary); text-underline-offset: 3px; }
 .metadata a:hover { color: var(--yf-brand-primary); }
 .dockingControls { margin-block: 8px; }
-.dockingControls > :global(.ant-select) { flex: 1 1 178px; }
+.dockingControls > :global(.ant-select) { flex: 1 1 178px; min-width: 0; max-width: 100%; }
 .hint, .error { margin-block: 8px; font-size: 12px; }
 .hint { color: var(--yf-text-secondary); }
 .error { color: var(--yf-semantic-error); }
+
+.metadata, .hint, .error { overflow-wrap: anywhere; line-height: 1.65; -webkit-user-select: text; user-select: text; }
+.metadata a:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: 2px; }
+.hint { padding-block: 12px; text-align: center; text-wrap: balance; }

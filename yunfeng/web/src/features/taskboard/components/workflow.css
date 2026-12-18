@@ -1,3 +1,7 @@
+/* 工作流画布、节点与操作菜单样式。
+ * Created on 2026-12-18
+ * @author: https://github.com/Linmoqian
+ */
 .workflow-board {
   --workflow-titlebar-height: 48px;
   --workflow-step-width: 250px;
@@ -274,7 +278,7 @@
 }
 
 .workflow-node-result {
-  --node-tone: #a75ac4;
+  --node-tone: var(--yf-semantic-info);
 }
 
 .workflow-step-main {
@@ -1006,7 +1010,7 @@
 }
 
 .workflow-step-picker-mark.tone-result {
-  --node-tone: #a75ac4;
+  --node-tone: var(--yf-semantic-info);
 }
 
 .workflow-step-picker-copy {

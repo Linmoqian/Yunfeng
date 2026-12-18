@@ -1,5 +1,5 @@
 /* 议题工作流的阶段、导航和产物样式。
- * Created on 2026-12-03
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .shell {
@@ -177,7 +177,7 @@ button.stageButton { cursor: pointer; }
   white-space: nowrap;
 }
 
-.chevron { color: var(--yf-text-secondary); transition: transform 120ms ease; }
+.chevron { color: var(--yf-text-secondary); transition: transform var(--yf-motion-enter) var(--yf-motion-ease); }
 .stageButton[aria-expanded="true"] .chevron { transform: rotate(180deg); }
 .trackButton:hover strong, button.stageButton:hover strong { color: var(--yf-brand-primary); }
 .trackButton:focus-visible, .stageButton:focus-visible {
@@ -257,3 +257,14 @@ button.stageButton { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .chevron { transition: none; }
 }
+
+.markdown { user-select: text; }
+.markdown :is(img, video) { max-width: 100%; height: auto; }
+.markdown a:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: 2px; }
+button.stageButton:hover { background: var(--yf-bg-secondary); }
+@media (prefers-reduced-motion: no-preference) {
+  button.stageButton { transition: background-color var(--yf-motion-fast) var(--yf-motion-ease); }
+  .items, .report { animation: unfold var(--yf-motion-enter) var(--yf-motion-ease); }
+}
+
+@keyframes unfold { from { opacity: 0; translate: 0 -4px; } }

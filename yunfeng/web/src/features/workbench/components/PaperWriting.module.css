@@ -1,4 +1,4 @@
-/* 论文写作沿用 Yunfeng 浅白、淡紫与圆角 token。
+/* 文稿阅读、来源核对和素材交互沿用工作台主题。
  * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
@@ -66,7 +66,7 @@
   font: inherit;
   font-size: 12px;
   cursor: pointer;
-  transition: background-color 140ms, border-color 140ms, color 140ms;
+  transition: background-color var(--yf-motion-fast), border-color var(--yf-motion-fast), color var(--yf-motion-fast);
 }
 .materialDrop:not(:disabled):hover, .materials[data-drag-over] > .materialDrop {
   background: color-mix(in srgb, var(--yf-brand-primary) 8%, var(--yf-bg-canvas));
@@ -83,9 +83,9 @@
   border: 1px solid var(--yf-border-divider);
   border-radius: var(--yf-radius-sm);
   background: var(--yf-bg-canvas);
-  transition: border-color 140ms;
+  transition: border-color var(--yf-motion-fast), background-color var(--yf-motion-fast);
 }
-.materialCard:hover, .materialCard:focus-within { border-color: var(--yf-border-default); }
+.materialCard:is(:hover, :focus-within) { border-color: var(--yf-border-default); background: var(--yf-bg-surface); }
 .materialThumb {
   display: grid;
   place-items: center;
@@ -123,3 +123,20 @@
 .preview li + li { margin-top: .6em; }
 .readingPane { height: 100%; overflow: auto; scrollbar-gutter: stable; }
 .readingPane:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: -2px; }
+
+.sourceText, .preview, .figureMeta > small {
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.sourceText pre { font: 14px/1.85 var(--font-body); }
+.preview a:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: 2px; }
+.materialCopy { overflow: hidden; }
+.materialCopy :is(strong, small) { max-width: 100%; }
+.materialToolbar { flex-wrap: wrap; }
+@media (prefers-reduced-motion: no-preference) {
+  .figurePreview:active .materialThumb { transform: scale(.94); }
+  .materialThumb { transition: transform var(--yf-motion-fast) var(--yf-motion-ease); }
+  .sourceText, .figureViewer { animation: reveal var(--yf-motion-enter) var(--yf-motion-ease); }
+  @keyframes reveal { from { opacity: .3; transform: translateY(3px); } }
+}

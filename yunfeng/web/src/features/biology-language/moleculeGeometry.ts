@@ -1,5 +1,5 @@
 /* 三维分子坐标的相机投影、深度排序和 Canvas 绘制。
- * Created on 2026-11-30
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 
@@ -91,7 +91,7 @@ export function projectMolecule(
     const radius = Math.max(style === "sticks" ? 2.5 : 3.5,
       Math.min(24, atomicRadius * scale * perspective * (style === "sticks" ? 0.35 : receptor ? 0.62 : 1)));
     return { index, x: width / 2 + rx * scale * perspective, y: height / 2 - ry * scale * perspective, depth,
-      radius, receptor, color: ELEMENT_COLORS[atom.element] ?? "#8f71a3" };
+      radius, receptor, color: ELEMENT_COLORS[atom.element] ?? "#61747a" };
   });
 }
 

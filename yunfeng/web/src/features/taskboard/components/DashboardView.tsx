@@ -1,5 +1,5 @@
 /* 看板概览与任务状态摘要。
- * Created on 2026-11-30
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { useState } from "react";
@@ -43,7 +43,7 @@ const LABEL_COLORS = [
   "#f9ac28",
   "#85d254",
   "#5482d2",
-  "#bf49d7",
+  "var(--yf-brand-primary)",
 ];
 
 const DAY_MS = 86_400_000;

@@ -1,5 +1,5 @@
 /* 研究工具的共享三栏样式。
- * Created on 2026-11-30
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .writingEditor { min-height: 360px; height: 100%; font-size: 14px; }
@@ -36,7 +36,7 @@
   font: inherit;
   font-size: 12px;
   cursor: pointer;
-  transition: background-color 140ms, border-color 140ms, color 140ms;
+  transition: background-color var(--yf-motion-fast), border-color var(--yf-motion-fast), color var(--yf-motion-fast);
 }
 .dropInput:not(:disabled):hover, .referenceList[data-drag-over] > .dropInput {
   background: color-mix(in srgb, var(--yf-brand-primary) 8%, var(--yf-bg-canvas));
@@ -55,9 +55,9 @@
   border: 1px solid var(--yf-border-divider);
   border-radius: var(--yf-radius-sm);
   background: var(--yf-bg-canvas);
-  transition: border-color 140ms;
+  transition: border-color var(--yf-motion-fast), background-color var(--yf-motion-fast);
 }
-.compactCard:hover, .compactCard:focus-within { border-color: var(--yf-border-default); }
+.compactCard:is(:hover, :focus-within) { border-color: var(--yf-border-default); background: var(--yf-bg-surface); }
 .cardGlyph { flex: none; color: var(--yf-brand-primary); }
 .cardText, .cardCopy { display: flex; flex: 1; align-items: flex-start; flex-direction: column; min-width: 0; gap: 1px; text-align: start; }
 .cardText { padding: 1px 0; color: inherit; border: 0; background: transparent; font: inherit; cursor: pointer; border-radius: var(--yf-radius-xs); }
@@ -76,3 +76,14 @@
 .muted { font-size: 12px; line-height: 1.8; color: var(--yf-text-secondary); margin: 0; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 @media (prefers-reduced-motion: reduce) { .dropInput, .compactCard { transition: none; } }
+
+.reading, .reading pre, .list > strong, .status, .field { min-width: 0; overflow-wrap: anywhere; }
+.reading, .list > strong { -webkit-user-select: text; user-select: text; }
+.reading pre { white-space: pre-wrap; font: 14px/1.85 var(--font-body); }
+.referenceList[data-drag-over] > .dropInput { border-style: solid; box-shadow: var(--focus-ring); }
+.list > strong { line-height: 1.6; margin-bottom: 6px; }
+.cardText:focus-visible strong { white-space: normal; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .cardGlyph { transition: transform var(--yf-motion-fast) var(--yf-motion-ease); }
+  .compactCard:focus-within .cardGlyph { transform: translateY(-2px); }
+}

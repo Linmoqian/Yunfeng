@@ -1,5 +1,5 @@
 /* 看板内单行新建任务的自适应布局。
- * Created on 2026-11-30
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .form {
@@ -28,3 +28,13 @@
   color: var(--yf-semantic-error);
   font-size: 12px;
 }
+
+.form:focus-within { background: var(--yf-bg-elevated); }
+.row button:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: 2px; }
+.error { overflow-wrap: anywhere; user-select: text; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .form, .error { animation: enter var(--yf-motion-enter) var(--yf-motion-ease); }
+}
+
+@keyframes enter { from { opacity: 0; translate: 0 -4px; } }

@@ -1,5 +1,5 @@
 /* 任务看板的布局、主题与任务操作样式。
- * Created on 2026-11-30
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .taskboard-route {
@@ -3192,7 +3192,7 @@ kbd {
   width: 30px;
   height: 30px;
   border-radius: 5px;
-  background: #b489f6;
+  background: var(--yf-brand-primary);
   color: #fff;
 }
 
@@ -3466,7 +3466,7 @@ kbd {
 
 .actor-avatar-user {
   border-radius: 50%;
-  background: #7167bf;
+  background: var(--yf-brand-primary);
 }
 
 .actor-avatar-agent {
@@ -5009,7 +5009,7 @@ kbd {
 
 .workflow-palette-result,
 .workflow-inspector-result {
-  --node-tone: #a75ac4;
+  --node-tone: var(--yf-semantic-info);
 }
 
 .workflow-library-empty {
@@ -5460,7 +5460,7 @@ kbd {
 }
 
 .workflow-node-result {
-  --node-tone: #a75ac4;
+  --node-tone: var(--yf-semantic-info);
 }
 
 .workflow-node-header {
@@ -9079,7 +9079,7 @@ kbd {
 }
 
 .board-column.status-todo .column-header {
-  background: rgba(151, 71, 255, .1);
+  background: var(--yf-bg-secondary);
 }
 
 .board-column.status-in_progress .column-header {
@@ -9131,7 +9131,7 @@ kbd {
   max-height: 14px;
 }
 
-.board-column.status-todo .column-header { color: #8e6dba; }
+.board-column.status-todo .column-header { color: var(--yf-brand-primary); }
 .board-column.status-in_progress .column-header { color: var(--status-review); }
 .board-column.status-in_review .column-header { color: var(--accent); }
 .board-column.status-blocked .column-header { color: #e5484d; }
@@ -9373,7 +9373,7 @@ kbd {
 }
 
 .label-chip-feature {
-  color: #a979f6;
+  color: var(--yf-brand-primary);
 }
 
 .label-chip-bug i,
@@ -10806,7 +10806,7 @@ kbd {
 }
 
 .issue-list-labels > i.tone-bug > span { background: #eb5757; }
-.issue-list-labels > i.tone-feature > span { background: #bb87fc; }
+.issue-list-labels > i.tone-feature > span { background: var(--yf-brand-primary); }
 
 .issue-list-labels > i > b {
   min-width: 0;
@@ -11213,7 +11213,7 @@ kbd {
 
 .gantt_task_line.gantt-status-backlog,
 .gantt_task_line.gantt-status-todo { --gantt-bar-color: #1687f8; }
-.gantt_task_line.gantt-status-in_progress { --gantt-bar-color: #8a4df2; }
+.gantt_task_line.gantt-status-in_progress { --gantt-bar-color: var(--yf-semantic-success); }
 .gantt_task_line.gantt-status-in_review { --gantt-bar-color: #45bfe6; }
 .gantt_task_line.gantt-status-blocked { --gantt-bar-color: #ff816d; }
 .gantt_task_line.gantt-status-done { --gantt-bar-color: #55d8c0; }

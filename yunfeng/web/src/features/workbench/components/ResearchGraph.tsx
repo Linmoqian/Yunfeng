@@ -1,5 +1,5 @@
 /* 科研中央关系图：按父子关系横向组织节点，保留缩放和按需详情。
- * Created on 2026-11-30
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -8,7 +8,7 @@ import { useResearchGraphSummaries } from "../hooks/useResearchGraphSummaries";
 import { useResearchGraphComponent } from "../hooks/useResearchGraphComponent";
 import { Capsule } from "./Capsule";
 import { Button } from "antd";
-import { MessageSquare, RefreshCw, Scan, ZoomIn, ZoomOut } from "lucide-react";
+import { GitFork, MessageSquare, RefreshCw, Scan, ZoomIn, ZoomOut } from "lucide-react";
 import { ReactFlow, Handle, Position, MarkerType, type Edge, type Node, type NodeProps, type ReactFlowInstance } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { TaskState } from "../../../services/taskService";
@@ -110,7 +110,7 @@ export function ResearchGraph({ task, onClose, detailsContainer, acceptingJobId 
         onNodeClick={keepNodeHitArea} onPaneClick={() => clearInspection(false)}
         onInit={(instance) => { flow.current = instance; }} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false}
         fitView fitViewOptions={fitOptions} elementsSelectable={false} zoomOnDoubleClick={false} minZoom={0.15} maxZoom={1.5} proOptions={options} />
-        : <div className={styles.empty}>目标树尚未生成，Agent 规划后会自动呈现。</div>}
+        : <div className={styles.empty}><GitFork size={24} strokeWidth={1.5} aria-hidden="true" />目标树尚未生成，Agent 规划后会自动呈现。</div>}
       {Boolean(graph?.disconnected) && <p className={styles.warning}>部分节点缺少有效父关系，暂未连线。</p>}
     </div>
     {graph && <ul className={styles.legend} aria-label="节点类型">
