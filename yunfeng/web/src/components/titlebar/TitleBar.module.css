@@ -1,9 +1,10 @@
 /* 覆盖式 macOS 标题栏预留原生红绿灯，其余平台使用独立控制区。
- * Created on 2026-10-28
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .titlebar { display: flex; flex: 0 0 var(--yf-titlebar-height); align-items: center; min-width: 0; padding: 0 6px 0 0; background: var(--yf-bg-secondary); -webkit-user-select: none; user-select: none; }
-.brand { display: flex; flex: 0 0 auto; align-self: stretch; min-width: 0; padding-left: 14px; overflow: hidden; }
+.brand { max-width: min(36vw, 380px); display: flex; flex: 0 0 auto; align-self: stretch; min-width: 0; padding-left: 14px; overflow: hidden; }
+.titlebar[data-platform="macos"] .brand { min-width: 112px; }
 .brand[data-compact="true"] .titleText { display: none; }
 .tabsHost { display: flex; flex: 1; align-self: stretch; min-width: 0; overflow: hidden; }
 .dragSpacer { flex: 0 0 20px; align-self: stretch; }
@@ -21,4 +22,18 @@
 @media (hover: hover) and (pointer: fine) {
   .windowControls button:hover { color: var(--yf-text-primary); background: var(--yf-bg-surface); }
   .windowControls .close:hover { color: var(--yf-brand-on-primary); background: var(--yf-semantic-error); }
+}
+
+@media (max-width: 520px) {
+  .error { max-width: 22vw; }
+  .dragSpacer { flex-basis: 8px; }
+  .windowControls button { width: 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .windowControls button { transition: none; }
+  .windowControls button:active { transform: none; }
+}
+@media (max-width: 520px) {
+  .titlebar:not([data-platform="macos"]) .brand { max-width: 42px; }
+  .brand .titleText { display: none; }
 }

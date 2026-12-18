@@ -1,5 +1,5 @@
 /* 待处理状态复用轻量胶囊，说明与操作按需展开。
- * Created on 2026-10-28
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .card { min-width: 0; margin: 0 0 8px; }
@@ -17,3 +17,11 @@
 .actions :global(.ant-btn) { border-radius: 999px; font-size: 12px; }
 .reason { margin: 6px 0 0; color: var(--yf-semantic-warning); font-size: 12px; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .trigger:global(.ant-btn), .actions button { min-height: 44px; } }
+
+.details { max-width: calc(100vw - 54px); overflow-wrap: anywhere; }
+.details summary { color: var(--yf-text-secondary); padding-block: 5px; }
+.raw { margin-top: 8px; padding: 10px; background: var(--yf-bg-secondary); border-radius: 8px; user-select: text; }
+@media (prefers-reduced-motion: no-preference) {
+  .details details[open] .raw { animation: expandReason .16s ease-out; }
+  @keyframes expandReason { from { opacity: 0; translate: 0 -3px; } }
+}

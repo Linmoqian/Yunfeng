@@ -1,5 +1,5 @@
 /* 工作区命令与会话快速打开，复用当前任务快照和页签操作。
- * Created on 2026-12-03
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { Input, Modal, Segmented, type InputRef } from "antd";
@@ -91,7 +91,7 @@ export function WorkspaceQuickOpen({ open, filter, onFilter, tasks, commands, on
     }
   }
 
-  return <Modal title="快速打开" open={open} footer={null} width={580} onCancel={onClose}
+  return <Modal centered title="快速打开" open={open} footer={null} width={580} onCancel={onClose}
     afterOpenChange={(visible) => {
       if (visible) input.current?.focus();
       else { setQuery(""); setSelection(0); }

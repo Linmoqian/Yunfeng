@@ -1,5 +1,5 @@
 // 会话展示映射与分组核心回归。
-// Created on 2026-12-03
+// Created on 2026-12-18
 // @author: https://github.com/Linmoqian
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -114,4 +114,10 @@ test("selectMostRecentActiveTask 选择最近更新的未结束任务", () => {
   ]);
 
   assert.equal(selected?.id, "newer");
+});
+
+test("历史会话隐藏无消息占位符，保留用户输入的标题", () => {
+  const empty = { id: "empty", name: "", firstMessage: "(no messages)", cwd: "/", modified: "", messageCount: 0 };
+  assert.equal(sessionToLegacySummary(empty).title, "未命名会话");
+  assert.equal(sessionToLegacySummary({ ...empty, name: "草稿" }).title, "草稿");
 });

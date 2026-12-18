@@ -1,5 +1,5 @@
 /* 终端表面与标签：浅白画布、淡紫选中态和圆角。
- * Created on 2026-10-14
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .panel { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; height: 100%; background: var(--yf-bg-canvas); border-radius: var(--yf-radius-md); overflow: hidden; }
@@ -23,3 +23,15 @@
 .empty svg { color: var(--yf-brand-primary); }
 .empty small { font-size: 11px; }
 .error { margin: 6px 10px; color: var(--yf-semantic-error); font-size: 12px; overflow-wrap: anywhere; }
+
+.tabs { overscroll-behavior-inline: contain; }
+.tab button:first-child { max-width: min(44vw, 260px); overflow: hidden; text-overflow: ellipsis; }
+.toolbar { flex-wrap: wrap; gap: 5px; }
+.toolbar > span { min-width: 0; overflow-wrap: anywhere; }
+.empty { overflow-wrap: anywhere; line-height: 1.7; }
+.error { user-select: text; line-height: 1.6; }
+@media (prefers-reduced-motion: no-preference) {
+  .tab { transition: background-color .16s; }
+  .tab button { transition: color .15s, transform .12s; }
+}
+@media (prefers-reduced-motion: reduce) { .tab button:active { transform: none; } }

@@ -6,7 +6,6 @@ import { App, Dropdown, Input } from "antd";
 import { Kanban, MessageSquare, Plus, X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import type { useWorkspaceTabs, WorkspaceTab } from "../hooks/useWorkspaceTabs";
 import { SPRING_LAYOUT } from "../workspaceMotion";
 import { visibleWorkspaceTabs } from "../workspaceTabsState";
@@ -14,39 +13,6 @@ import { findWorkbenchTool } from "../workbenchTools";
 import styles from "./WorkspaceShell.module.css";
 import { RESEARCH_MATERIAL_MIME } from "../research-tools/researchMaterials";
 
-function useTabPlacement() {
-  const anchor = useRef<HTMLSpanElement>(null);
-  const [placement, setPlacement] = useState<{ left: number; width: number } | null>(null);
-  useLayoutEffect(() => {
-    const center = anchor.current?.parentElement;
-    const bar = document.querySelector<HTMLElement>('[aria-label="桌面标题栏"]');
-    if (!center || !bar) return;
-    const workspaceActions = bar.querySelector<HTMLElement>("[data-titlebar-workspace-actions]");
-    const windowControls = bar.querySelector<HTMLElement>('[aria-label="最小化窗口"]')?.parentElement;
-    const update = () => {
-      const bounds = center.getBoundingClientRect();
-      const label = bar.querySelector<HTMLElement>("[data-workspace-label]")?.getBoundingClientRect();
-      const actions = workspaceActions?.getBoundingClientRect();
-      const controls = actions?.width ? actions : windowControls?.getBoundingClientRect();
-      const left = Math.max(bounds.left, (label?.right ?? 0) + 8);
-      const right = Math.min(bounds.right, controls ? controls.left - 8 : window.innerWidth - 8);
-      setPlacement({ left, width: Math.max(0, right - left) });
-    };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(center);
-    observer.observe(bar);
-    if (workspaceActions) observer.observe(workspaceActions);
-    const mutations = new MutationObserver(update);
-    for (const sibling of Array.from(center.parentElement?.children ?? [])) {
-      observer.observe(sibling);
-      mutations.observe(sibling, { attributes: true, attributeFilter: ["style", "data-open", "data-side"] });
-    }
-    window.addEventListener("resize", update);
-    return () => { observer.disconnect(); mutations.disconnect(); window.removeEventListener("resize", update); };
-  }, []);
-  return { anchor, placement };
-}
 
 function useTabRename(tabs: ReturnType<typeof useWorkspaceTabs>, resolveTitle: (tab: WorkspaceTab) => string) {
   const { modal } = App.useApp();
@@ -58,6 +24,21 @@ function useTabRename(tabs: ReturnType<typeof useWorkspaceTabs>, resolveTitle: (
   return rename;
 }
 
+function useVisibleTabList(active: string) {
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const list = root.current;
+    if (!list) return;
+    const reveal = () => list.querySelector<HTMLElement>('[data-active="true"]')
+      ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [active]);
+  return root;
+}
+
 export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, resolveTitle, onPaperMaterialDrop }: {
   tabs: ReturnType<typeof useWorkspaceTabs>; onActivate: (id: string) => void;
   onClose: (id: string) => void; onNew: () => void; onReopen: () => void; resolveTitle: (tab: WorkspaceTab) => string;
@@ -65,8 +46,7 @@ export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, reso
 }) {
   const reduced = useReducedMotion();
   const rename = useTabRename(tabs, resolveTitle);
-  const root = useRef<HTMLDivElement>(null);
-  const { anchor, placement } = useTabPlacement();
+  const root = useVisibleTabList(tabs.active);
   const menuOrigin = useRef<HTMLButtonElement | null>(null);
   const [drag, setDrag] = useState<{ id: string; target?: string; after?: boolean } | null>(null);
   const shownGroups = new Set<string>();
@@ -126,8 +106,7 @@ export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, reso
       </motion.div>
     </Dropdown>;
   }
-  const titlebar = document.querySelector<HTMLElement>('[aria-label="桌面标题栏"]');
-  const header = <header className={styles.tabsHeader} style={placement ? { left: placement.left, width: placement.width } : titlebar ? { visibility: "hidden" } : { position: "relative" }}>
+  return <header className={styles.tabsHeader}>
     <Dropdown trigger={["contextMenu"]} menu={{ items: [
       { key: "new", label: "新建标签页" }, { key: "reopen", label: "重新打开关闭的标签页", disabled: !tabs.canReopen },
     ], onClick: ({ key }) => key === "new" ? onNew() : onReopen() }}>
@@ -158,5 +137,4 @@ export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, reso
       </div>
     </Dropdown>
   </header>;
-  return <><span ref={anchor} hidden />{titlebar ? createPortal(header, titlebar) : header}</>;
 }

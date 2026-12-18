@@ -1,5 +1,5 @@
 /* 顶部标签与窗口控件隔离，分栏折叠不卸载标签和会话草稿。
- * Created on 2026-10-28
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { App } from "antd";
@@ -33,6 +33,8 @@ test("标签仅出现在顶部且不属于拖拽区，侧栏折叠保留标签�
   const titlebar = screen.getByLabelText("桌面标题栏");
   const tab = within(titlebar).getByRole("tab", { name: "会话草稿" });
   expect(screen.getAllByRole("tablist", { name: "已打开的标签页" })).toHaveLength(1);
+  const minimize = within(titlebar).getByRole("button", { name: "最小化窗口" });
+  expect(tab.compareDocumentPosition(minimize) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(tab.closest("[data-tauri-drag-region]")).toBeNull();
   for (const name of ["最小化窗口", "最大化窗口", "关闭窗口"]) {
     expect(within(titlebar).getByRole("button", { name }).closest("[data-tauri-drag-region]")).toBeNull();

@@ -1,7 +1,10 @@
 // Ant Design 主题令牌：与 tokens.css 的 Yunfeng Design Token 同源。
-// 定义在 src-tauri-less 的 CSS 变量由 global.css 导入，ConfigProvider 通过
+// Created on 2026-12-18
+// @author: https://github.com/Linmoqian
+// CSS 变量由 global.css 导入，ConfigProvider 通过
 // algorithm + token 映射这些语义，保持 Ant 组件与手写样式视觉一致。
 
+import { MotionConfig, useReducedMotion } from "motion/react";
 import { ConfigProvider, theme as antdTheme, type ThemeConfig } from "antd";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 
@@ -65,6 +68,12 @@ export function buildAntdTheme(isDark: boolean, baseToken: Record<string, string
       colorText: textPrimary,
       colorTextSecondary: textSecondary,
       colorBorder: borderDefault,
+      colorTextPlaceholder: textSecondary,
+      colorTextDescription: textSecondary,
+      controlOutline: "color-mix(in srgb, " + brand + " 14%, transparent)",
+      motionDurationFast: "0.12s",
+      motionDurationMid: "0.18s",
+      motionDurationSlow: "0.26s",
       colorBorderSecondary: borderDivider,
       borderRadius: 8,
       fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", sans-serif',
@@ -84,7 +93,19 @@ export function buildAntdTheme(isDark: boolean, baseToken: Record<string, string
         borderRadius: 8,
       },
       Modal: {
-        borderRadiusLG: 24,
+        borderRadiusLG: 16,
+        titleFontSize: 17,
+        titleLineHeight: 1.5,
+      },
+      Tooltip: { borderRadius: 7, fontSize: 12 },
+      Popover: { borderRadiusLG: 12 },
+      Dropdown: { borderRadiusLG: 12, controlPaddingHorizontal: 10 },
+      Message: { borderRadiusLG: 12 },
+      Tabs: { inkBarColor: brand, itemSelectedColor: textPrimary, itemColor: textSecondary },
+      InputNumber: { controlHeight: 36, borderRadius: 8 },
+      DatePicker: { controlHeight: 36, borderRadius: 8 },
+      Checkbox: {
+        borderRadiusSM: 5,
       },
       Segmented: {
         borderRadius: 8,
@@ -148,16 +169,22 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     });
   }, [mode, resolvedMode]);
 
+  const reduced = useReducedMotion();
   const antdConfig = useMemo(
-    () => buildAntdTheme(resolvedMode === "dark", tokens),
-    [resolvedMode, tokens],
+    () => {
+      const theme = buildAntdTheme(resolvedMode === "dark", tokens);
+      return reduced ? { ...theme, token: { ...theme.token, motion: false } } : theme;
+    },
+    [resolvedMode, tokens, reduced],
   );
 
   const value = useMemo(() => ({ mode, resolvedMode, setMode }), [mode, resolvedMode]);
 
   return (
     <ThemeContext.Provider value={value}>
-      <ConfigProvider theme={antdConfig}>{children}</ConfigProvider>
+      <MotionConfig reducedMotion="user">
+        <ConfigProvider theme={antdConfig}>{children}</ConfigProvider>
+      </MotionConfig>
     </ThemeContext.Provider>
   );
 }

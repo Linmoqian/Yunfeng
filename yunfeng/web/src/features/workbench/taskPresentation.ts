@@ -1,5 +1,5 @@
 // 任务展示层：以服务端状态和模式组织会话，旧会话不推断科研身份。
-// Created on 2026-12-03
+// Created on 2026-12-18
 // @author: https://github.com/Linmoqian
 
 import type { SessionSnapshot, TaskState } from "../../services/taskService";
@@ -98,7 +98,8 @@ export function taskToSummary(task: TaskState): TaskSummary {
 }
 
 export function sessionToLegacySummary(session: SessionSnapshot): TaskSummary {
-  const title = session.name.trim() || session.firstMessage.trim() || "未命名会话";
+  const fallback = session.firstMessage.trim();
+  const title = session.name.trim() || (fallback === "(no messages)" ? "" : fallback) || "未命名会话";
   return {
     id: session.id,
     sessionId: session.id,

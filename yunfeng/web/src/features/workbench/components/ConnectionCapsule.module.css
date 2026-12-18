@@ -1,5 +1,5 @@
 /* 固定悬浮位置，只做透明度和微位移动画，不挤动对话。
- * Created on 2026-10-16
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .anchor { position: absolute; z-index: 5; top: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 32px); pointer-events: none; }
@@ -7,5 +7,11 @@
 .status, .errorButton { display: inline-flex; align-items: center; gap: 5px; }
 .errorButton { padding: 0; border: 0; background: transparent; color: var(--yf-semantic-error); font: inherit; cursor: pointer; pointer-events: auto; }
 .errorButton:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: 4px; border-radius: 999px; }
-.detail { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 280px; overflow-wrap: anywhere; font-size: 12px; }
+.detail { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: min(280px, calc(100vw - 56px)); overflow-wrap: anywhere; font-size: 12px; }
 .detail button { display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: var(--yf-radius-sm); padding: 5px 8px; color: var(--yf-brand-primary); background: var(--yf-bg-secondary); cursor: pointer; }
+
+/* 看板和工具页自带顶栏，连接提示单独占一行，保留操作热区。 */
+.anchor:not(:empty):has(~ * :global(.taskboard-route), ~ * [role="tabpanel"]:not([hidden]) [data-agent-component]) {
+  position: static; transform: none; flex: none; align-self: center; padding-block: 4px;
+}
+.detail { user-select: text; }

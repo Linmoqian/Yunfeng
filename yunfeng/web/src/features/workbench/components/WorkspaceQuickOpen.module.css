@@ -1,10 +1,10 @@
 /* 快速打开命令、会话状态与键盘定位。
- * Created on 2026-12-03
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .content { display: grid; justify-items: start; gap: 12px; }
 .content > :first-child, .results, .hints { width: 100%; }
-.results { max-height: min(48vh, 370px); overflow: auto; overscroll-behavior: contain; }
+.results { max-height: clamp(90px, min(48dvh, 100dvh - 240px), 370px); overflow: auto; overscroll-behavior: contain; }
 .results:empty { display: none; }
 .result { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 6px 8px; border-radius: var(--yf-radius-sm); color: var(--yf-text-secondary); cursor: pointer; }
 .result[aria-selected="true"] { background: var(--yf-bg-secondary); color: var(--yf-brand-primary); }
@@ -22,3 +22,19 @@
 .count { margin: 0; color: var(--yf-text-secondary); font-size: 11px; }
 .hints { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 10px; border-top: 1px solid var(--yf-border-divider); }
 .hints kbd { padding: 1px 4px; border: 1px solid var(--yf-border-divider); border-radius: 4px; font: inherit; }
+
+.content { grid-template-columns: minmax(0, 1fr); }
+.results, .result { min-width: 0; }
+.result { scroll-margin-block: 6px; }
+.result[aria-selected="true"] { box-shadow: inset 3px 0 var(--yf-brand-primary); }
+.empty { padding: 16px 8px; line-height: 1.7; text-align: center; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .result { min-height: 46px; padding-inline: 6px; gap: 6px; }
+  .hints { gap: 6px; }
+  .arrow { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .result { transition: background-color .12s; }
+  .arrow { transition: opacity .12s, translate .15s; translate: -4px; }
+  .result[aria-selected="true"] .arrow { translate: 0; }
+}

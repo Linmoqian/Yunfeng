@@ -1,5 +1,5 @@
 /* 应用基础样式：默认避免误选界面文字，输入与正文按需允许选取。
- * Created on 2026-10-16
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 @import "./tokens.css";
@@ -118,4 +118,37 @@ textarea:focus-visible,
 summary:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
+}
+
+/* 弹层通过 Portal 挂到工作台外，和页面共用焦点及换行规则。 */
+:where(.ant-modal, .ant-popover, .ant-message, .ant-notification) {
+  overflow-wrap: anywhere;
+}
+.ant-modal .ant-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ant-modal .ant-modal-footer > .ant-btn + .ant-btn { margin-inline-start: 0; }
+.ant-modal .ant-modal-title { padding-inline-end: 22px; text-wrap: balance; }
+.ant-modal .ant-modal-close:focus-visible,
+:where(.ant-popover, .ant-modal, .app-viewport) :is(button, a, summary, [role="tab"]):focus-visible {
+  outline: 2px solid var(--yf-brand-primary);
+  outline-offset: -2px;
+}
+.ant-message .ant-message-custom-content { max-width: min(460px, calc(100vw - 64px)); text-align: start; }
+.ant-tooltip .ant-tooltip-inner { line-height: 1.6; overflow-wrap: anywhere; }
+.ant-select-dropdown .ant-select-item-option-content { min-width: 0; }
+@media (pointer: coarse) {
+  .ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item,
+  .ant-select-dropdown .ant-select-item { min-height: 42px; align-items: center; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ant-btn:not(:disabled) { transition-property: color, background-color, border-color, box-shadow, scale; transition-duration: .16s; }
+  .ant-btn:not(:disabled):not(.ant-btn-loading):active { scale: .97; }
+}
+@media (forced-colors: active) {
+  :focus-visible { outline: 2px solid Highlight; }
 }

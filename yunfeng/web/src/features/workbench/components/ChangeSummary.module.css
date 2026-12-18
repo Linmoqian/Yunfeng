@@ -1,5 +1,5 @@
 /* 轻量变更摘要与紧凑文件清单，保持主题边框、圆角和数字对齐。
- * Created on 2026-10-16
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .dock { display: flex; justify-content: center; margin-bottom: 8px; }
@@ -18,3 +18,9 @@
 .deletions { color: var(--yf-semantic-error); }
 .note { color: var(--yf-text-tertiary); font-size: 11px; line-height: 1.6; }
 @media (max-width: 600px) { .trigger { min-height: 44px; } }
+
+.files { overscroll-behavior: contain; }
+.file { gap: 10px; }
+.file + .file { border-top: 1px solid var(--yf-border-divider); }
+.note { overflow-wrap: anywhere; color: var(--yf-text-secondary); }
+@media (pointer: coarse) { .fileButton { min-height: 42px; } }

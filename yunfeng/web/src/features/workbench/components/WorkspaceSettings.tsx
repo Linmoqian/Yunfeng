@@ -1,11 +1,11 @@
 /* LianAgent 两栏设置窗口，沿用 Yunfeng 主题与模型配置入口。
- * Created on 2026-10-28
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
-import { Button, Input, Modal, Segmented, Select, Tag } from "antd";
+import { type InputRef, Button, Input, Modal, Segmented, Select, Tag } from "antd";
 import { Bot, BookOpenText, Database, Palette, PanelsTopLeft, Puzzle, Search, SlidersHorizontal, UserRound, Wifi } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ModelOption, ModelSelection } from "../../../services/taskService";
 import type { ThemeMode } from "../../../theme/ThemeProvider";
 import type { ConnectionState } from "../../../store/workbenchSlice";
@@ -40,16 +40,13 @@ export function WorkspaceSettings(props: WorkspaceSettingsProps) {
   const reduced = useReducedMotion();
   useEffect(() => { if (props.open && props.target) { setActive(props.target.section); setQuery(""); } }, [props.open, props.target]);
   useEffect(() => { document.documentElement.dataset.density = density; }, [density]);
-  const matching = SECTIONS.filter((section) => `${section.label}${section.hint}`.includes(query.trim()));
   const section = SECTIONS.find((item) => item.id === active)!;
   return <Modal open={props.open} onCancel={() => { if (query) setQuery(""); else props.onClose(); }} footer={null} centered width={880}
     title={<div className={styles.heading}><strong>设置</strong><span>调整 Yunfeng 的工作方式</span></div>} className={styles.modal}>
     <div className={styles.layout}>
-      <aside className={styles.nav} aria-label="设置分类"><div className={styles.search}><Search size={15} /><Input variant="borderless" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索设置" aria-label="搜索设置" allowClear /></div>
-        <div className={styles.navItems} role="tablist" aria-label="设置页面">{matching.map((item) => <button key={item.id} type="button" role="tab" aria-selected={active === item.id} className={styles.navButton} onClick={() => { setActive(item.id); setQuery(""); }}><item.icon size={17} /><span><strong>{item.label}</strong><small>{item.hint}</small></span></button>)}</div><small>云枫 Yunfeng</small>
-      </aside>
+      <SettingsNavigation active={active} query={query} search={setQuery} choose={setActive} />
       <motion.section key={active} role="tabpanel" aria-label={section.label} className={styles.content} initial={reduced ? false : { opacity: 0, transform: "translateY(4px)" }} animate={{ opacity: 1, transform: "translateY(0)" }} transition={SESSION_ENTER}>
-        <h2>{section.label}</h2><p>{section.hint}</p>{!matching.length && query && <p role="status">没有匹配的设置。</p>}
+        <h2>{section.label}</h2><p>{section.hint}</p>
         {active === "appearance" && <><h3>界面主题</h3><div className={styles.choices}>{([{ value: "light", label: "浅色" }, { value: "dark", label: "深色" }, { value: "system", label: "跟随系统" }] as const).map((option) => <button type="button" key={option.value} aria-pressed={props.themeMode === option.value} onClick={() => props.onThemeChange(option.value)}><span className={styles.themePreview} data-theme={option.value}><i /><i /><i /></span><strong>{option.label}</strong></button>)}</div><h3>界面密度</h3><Segmented options={["舒适", "紧凑"]} value={density} onChange={(value) => { setDensity(String(value)); localStorage.setItem("yunfeng.density", String(value)); document.documentElement.dataset.density = String(value); }} /></>}
         {active === "model" && <>{props.open && <ProviderSettings key={props.target?.provider ?? "default"} initialProvider={props.target?.provider ?? props.modelSelection?.provider} onSaved={props.onRetryModels} />}<h3>新会话默认模型</h3>{props.modelError && <p role="alert">{props.modelError}</p>}<Select className={styles.select} loading={props.modelLoading} aria-label="默认模型" placeholder="跟随服务器默认" allowClear value={props.modelSelection ? `${props.modelSelection.provider}:${props.modelSelection.modelId}` : undefined}
           options={props.modelOptions.map((model) => ({ value: `${model.provider}:${model.id}`, label: `${model.provider} · ${model.name || model.id}` }))}
@@ -64,4 +61,38 @@ export function WorkspaceSettings(props: WorkspaceSettingsProps) {
       </motion.section>
     </div>
   </Modal>;
+}
+
+function SettingsNavigation({ active, query, search, choose }: {
+  active: string; query: string; search: (text: string) => void; choose: (id: string) => void;
+}) {
+  const input = useRef<InputRef>(null);
+  const current = useRef<HTMLButtonElement>(null);
+  const matches = SECTIONS.filter(item => (item.label + item.hint).includes(query.trim()));
+  useEffect(() => {
+    if (!query) current.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [active, query]);
+  function select(id: string) {
+    choose(id);
+    search("");
+  }
+  return <aside className={styles.nav} aria-label="设置分类">
+    <div className={styles.search}><Search size={15} aria-hidden="true" />
+      <Input ref={input} variant="borderless" value={query} allowClear placeholder="搜索设置" aria-label="搜索设置"
+        onChange={event => search(event.target.value)}
+        onPressEnter={event => {
+          if (!event.nativeEvent.isComposing && matches.length) select(matches[0].id);
+        }} />
+    </div>
+    {matches.length ? <div className={styles.navItems} role="tablist" aria-label="设置页面">
+      {matches.map(item => <button key={item.id} ref={active === item.id ? current : null}
+        type="button" role="tab" aria-selected={active === item.id} className={styles.navButton}
+        onClick={() => select(item.id)}>
+        <item.icon size={17} /><span><strong>{item.label}</strong><small>{item.hint}</small></span>
+      </button>)}
+    </div> : <div className={styles.noResults} role="status">
+      <span>没有匹配的设置</span>
+      <Button size="small" type="text" onClick={() => { search(""); input.current?.focus(); }}>清除搜索</Button>
+    </div>}
+  </aside>;
 }

@@ -1,5 +1,8 @@
-/* 菜单圆角与配色来自 Yunfeng token，浮层使用 Ant Design 的焦点与键盘导航。 */
+/* 菜单圆角与配色来自 Yunfeng token，浮层使用 Ant Design 的焦点与键盘导航。
+ * Created on 2026-12-18
+ * @author: https://github.com/Linmoqian
+ */
 .host { display: contents; }
 .anchor { position: fixed; width: 1px; height: 1px; pointer-events: none; }
-.popup :global(.ant-dropdown-menu) { min-width: 210px; padding: 6px; border: 1px solid var(--yf-border-divider); border-radius: var(--yf-radius-md); background: var(--yf-bg-elevated); box-shadow: var(--yf-shadow-lg); }
-.popup :global(.ant-dropdown-menu-item) { min-height: 34px; border-radius: var(--yf-radius-sm); font-size: 12px; }
+.popup :global(.ant-dropdown-menu) { min-width: 210px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; padding: 6px; border: 1px solid var(--yf-border-divider); border-radius: var(--yf-radius-md); background: var(--yf-bg-elevated); box-shadow: var(--yf-shadow-lg); }
+.popup :global(.ant-dropdown-menu-item) { min-height: 34px; border-radius: var(--yf-radius-sm); font-size: 13px; overflow-wrap: anywhere; white-space: normal; }

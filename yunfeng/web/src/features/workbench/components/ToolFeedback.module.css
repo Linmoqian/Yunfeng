@@ -1,5 +1,5 @@
 /* 工具调用沿对话流紧凑排列，展开时展示服务端返回的摘要。
- * Created on 2026-12-01
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .feedback { min-width: 0; margin: 8px 0 14px; color: var(--yf-text-secondary); font: 12px/1.5 var(--font-body); }
@@ -45,3 +45,8 @@
 @keyframes toolSpin { to { transform: rotate(360deg); } }
 @keyframes showChange { from { opacity: 0; transform: translateY(2px); } }
 @media (prefers-reduced-motion: reduce) { .running, .codeChange { animation: none !important; } .chevron { transition: none; } }
+
+.inspector summary { padding-block: 5px; color: var(--yf-text-secondary); }
+.trigger[aria-expanded="true"] { color: var(--yf-text-primary); }
+.detail pre { overscroll-behavior: contain; padding: 8px; border-radius: 7px; background: var(--yf-bg-surface); }
+@media (prefers-reduced-motion: no-preference) { .feedback .trigger { transition: color .14s, background-color .14s; } }

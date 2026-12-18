@@ -67,7 +67,7 @@
 /* 连续标签栏，活动页与内容区衔接；拖动落点使用细线提示。 */
 /* 标签挂载到窗口标题栏，不再占据中央工作区的一行。 */
 .tabsHeader { display: flex; flex: 1; align-self: stretch; align-items: center; height: var(--yf-titlebar-height, 36px); min-width: 0; padding: 3px 0; background: var(--yf-bg-secondary); }
-.tabList { display: flex; flex: 1; align-items: center; gap: 3px; min-width: 0; overflow: auto; scrollbar-width: none; }
+.tabList { scroll-padding-inline-end: 32px; display: flex; flex: 1; align-items: center; gap: 3px; min-width: 0; overflow: auto; scrollbar-width: none; }
 .tab { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: 2px; height: 28px; min-width: 96px; max-width: 196px; padding: 0 4px 0 10px; border: 1px solid transparent; border-radius: var(--yf-radius-sm); color: var(--yf-text-secondary); background: transparent; cursor: grab; transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease; }
 .tab:hover { background: color-mix(in srgb, var(--yf-bg-canvas) 60%, transparent); color: var(--yf-text-primary); }
 .tab[data-active="true"] { border-color: color-mix(in srgb, var(--yf-border-default) 55%, var(--yf-border-divider)); background: var(--yf-bg-canvas); color: var(--yf-text-primary); box-shadow: 0 1px 2px rgb(0 0 0 / 4%); }
@@ -150,3 +150,12 @@
 
 .researchDetails { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 .researchDetails:empty, .researchDetails:not(:empty) + .dockStage { display: none; }
+
+@media (max-width: 655px) {
+  .tab { min-width: 78px; max-width: min(148px, 36vw); }
+  .tabLabel { gap: 3px; }
+  .tabLabel svg { flex: none; }
+  .topbarControls { padding-left: 2px; }
+}
+.tabList > .iconButton:last-child { position: sticky; right: 0; background: var(--yf-bg-secondary); }
+.tabList > .iconButton:last-child:hover { background: var(--yf-bg-canvas); }

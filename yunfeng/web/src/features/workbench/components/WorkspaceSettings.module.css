@@ -1,5 +1,5 @@
-/* LianAgent 196px 分类栏与固定设置窗口。
- * Created on 2026-10-13
+/* 设置分类栏在窄屏转为顶部横向导航。
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .modal :global(.ant-modal-container) { padding: 0; overflow: hidden; border-radius: var(--yf-radius-xl); }
@@ -12,21 +12,22 @@
 .nav > small { padding-left: 8px; color: var(--yf-text-tertiary); font-size: 11px; }
 .navItems { flex: 1; min-height: 0; overflow: auto; }
 .search { display: flex; align-items: center; gap: 6px; padding: 2px 8px; color: var(--yf-text-tertiary); border: 1px solid var(--yf-border-divider); background: var(--yf-bg-canvas); border-radius: var(--yf-radius-sm); }
-.search input { font-size: 12px; }
+.search input { font-size: 13px; }
+.search input:focus-visible { outline: none; box-shadow: none; }
 .navButton { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; margin-bottom: 2px; padding: 5px 10px; border: 0; border-radius: var(--yf-radius-sm); background: transparent; color: var(--yf-text-secondary); text-align: left; cursor: pointer; transition: background-color 140ms ease, color 140ms ease; }
 .navButton:hover { background: var(--yf-bg-secondary); color: var(--yf-text-primary); }
 .navButton[aria-selected="true"] { background: color-mix(in srgb, var(--yf-brand-primary) 10%, var(--yf-bg-canvas)); color: var(--yf-brand-primary); box-shadow: inset 2px 0 var(--yf-brand-primary); }
 .navButton > span { display: flex; flex-direction: column; gap: 1px; }
 .navButton strong { font-size: 12px; font-weight: 500; }
-.navButton small { font-size: 10px; color: var(--yf-text-tertiary); }
-.content { min-width: 0; overflow: auto; padding: 24px 30px; background: var(--yf-bg-canvas); }
+.navButton small { font-size: 11px; color: var(--yf-text-secondary); }
+.content { min-width: 0; min-height: 0; overflow: auto; overflow-wrap: anywhere; padding: 24px 30px; background: var(--yf-bg-canvas); }
 .content h2 { margin: 0 0 4px; font-family: var(--font-display); font-size: 20px; font-weight: 600; }
 .content h3 { margin: 24px 0 10px; font-size: 13px; font-weight: 600; color: var(--yf-text-primary); }
 .content :global(.ant-segmented) { padding: 3px; border: 1px solid var(--yf-border-divider); background: var(--yf-bg-secondary); }
 .content :global(.ant-segmented-item-selected) { background: var(--yf-bg-elevated); box-shadow: 0 1px 3px rgb(0 0 0 / 8%); color: var(--yf-text-primary); }
 .content p { color: var(--yf-text-secondary); font-size: 12px; line-height: 1.8; }
 .content button + p { margin-top: 12px; }
-.content dl { display: grid; grid-template-columns: max-content 1fr; gap: 12px; font-size: 12px; }
+.content dl { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); gap: 12px; font-size: 12px; }
 .content dd { margin: 0; color: var(--yf-text-secondary); }
 .choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .choices button { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--yf-border-divider); border-radius: var(--yf-radius-md); color: var(--yf-text-primary); background: var(--yf-bg-surface); text-align: left; cursor: pointer; }
@@ -34,7 +35,17 @@
 .choices strong { font-size: 12px; }
 .themePreview { display: flex; align-items: stretch; gap: 3px; width: 100%; height: 72px; padding: 6px; border: 1px solid var(--yf-border-divider); border-radius: var(--yf-radius-xs); background: var(--yf-bg-secondary); }
 .themePreview i { flex: 1; border-radius: 3px; background: var(--yf-bg-canvas); }
-.themePreview i:nth-child(2) { flex: 3; }
+.themePreview i:nth-child(2) { flex: 3; position: relative; }
+.themePreview i:nth-child(2)::after {
+  content: ""; position: absolute; inset: 18% 12% 0;
+  background: linear-gradient(currentColor 0 0) top left / 45% 8%,
+    linear-gradient(currentColor 0 0) left 25% / 92% 5%,
+    linear-gradient(currentColor 0 0) left 44% / 72% 5%;
+  background-repeat: no-repeat;
+  color: var(--yf-text-tertiary); opacity: .42;
+}
+.themePreview[data-theme="system"] i:last-child { background: color-mix(in srgb, var(--yf-text-primary) 78%, var(--yf-bg-canvas)); }
+.themePreview[data-theme="system"] i:nth-child(2) { background: linear-gradient(90deg, var(--yf-bg-canvas) 50%, color-mix(in srgb, var(--yf-text-primary) 78%, var(--yf-bg-canvas)) 50%); }
 .themePreview[data-theme="dark"] { background: var(--yf-text-primary); }
 .themePreview[data-theme="dark"] i { background: color-mix(in srgb, var(--yf-text-primary) 80%, var(--yf-bg-canvas)); }
 .themePreview[data-theme="system"] { background: linear-gradient(90deg, var(--yf-bg-secondary) 50%, var(--yf-text-primary) 50%); }
@@ -51,4 +62,28 @@
 }
 .select { display: block; width: 100%; margin-bottom: 16px; }
 .field { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; color: var(--yf-text-secondary); font-size: 12px; }
-@media (max-width: 600px) { .layout { grid-template-columns: 128px minmax(0, 1fr); } .content { padding: 18px; } .choices { grid-template-columns: 1fr; } .navButton small { display: none; } }
+
+.noResults { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px; color: var(--yf-text-secondary); font-size: 13px; }
+.search:focus-within { border-color: var(--yf-brand-primary); box-shadow: var(--focus-ring); }
+.navButton:focus-visible, .choices button:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: -2px; }
+.content :global(.ant-select) { max-width: 100%; }
+.content :global(.ant-btn) { white-space: normal; height: auto; min-height: 34px; max-width: 100%; }
+.content :global(.ant-space) { flex-wrap: wrap; }
+@media (max-width: 680px) {
+  .modal :global(.ant-modal-header) { padding: 12px 48px 12px 16px; }
+  .heading span, .navButton small { display: none; }
+  .layout { height: min(680px, calc(100dvh - 96px)); grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .nav { padding: 10px 14px 6px; border: 0; gap: 6px; border-bottom: 1px solid var(--yf-border-divider); }
+  .navItems { display: flex; gap: 4px; flex: none; scroll-padding-inline: 8px; }
+  .navButton { width: auto; flex: none; gap: 6px; margin: 0; }
+  .navButton[aria-selected="true"] { box-shadow: inset 0 -2px var(--yf-brand-primary); }
+  .content { padding: 16px; }
+  .choices { gap: 6px; }
+  .choices button { min-width: 0; padding: 6px; font-size: 12px; }
+  .themePreview { height: 48px; padding: 4px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .choices button { transition: border-color .16s, background-color .16s; }
+  .choices button:active .themePreview { transform: scale(.96); }
+  .themePreview { transition: transform .18s; }
+}

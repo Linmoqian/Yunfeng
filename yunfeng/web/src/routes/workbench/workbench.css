@@ -1,5 +1,5 @@
 /* 工作台布局与会话正文样式，正文保留文本选取能力。
- * Created on 2026-10-16
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .app-shell {
@@ -933,12 +933,15 @@
 /* 审批卡 */
 .approval-card {
   align-self: stretch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-inline: clamp(10px, 3vw, 18px);
   margin: 4px 0;
-  padding: 16px 18px;
+  padding-block: 16px;
   border: 1px solid color-mix(in srgb, var(--attention) 45%, var(--border-subtle));
   border-radius: 12px;
   background: color-mix(in srgb, var(--attention) 6%, var(--surface));
-  box-shadow: var(--shadow-attention);
+  box-shadow: none;
 }
 
 .approval-card__eyebrow {
@@ -986,12 +989,15 @@
 
 .approval-card__actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
 }
 
 .approval-card__actions .button {
-  min-height: 34px;
+  min-height: 36px;
+  white-space: normal;
+  max-width: 100%;
   padding: 0 14px;
 }
 

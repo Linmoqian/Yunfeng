@@ -1,5 +1,5 @@
 /* 错误定位到可操作的设置页；凭据更新保留无关供应商配置。
- * Created on 2026-10-28
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
@@ -66,4 +66,17 @@ test("网络设置实际检查任务服务，连接失败不报告已恢复", as
   expect(fetchMock).toHaveBeenCalledTimes(2);
   await user.click(screen.getByRole("button", { name: "配置供应商服务地址" }));
   expect(provider).toHaveBeenCalledOnce();
+});
+
+test("设置搜索无匹配时提供清除入口，回车打开匹配分类", async () => {
+  render(<WorkspaceSettings open onClose={vi.fn()} themeMode="light" onThemeChange={vi.fn()}
+    modelSelection={null} modelOptions={[]} modelLoading={false} modelError={null} onModelChange={vi.fn()}
+    onRetryModels={vi.fn()} connectionState="connected" />);
+  const input = screen.getByLabelText("搜索设置");
+  await userEvent.type(input, "不存在的页面");
+  expect(screen.getByText("没有匹配的设置")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "清除搜索" }));
+  expect(document.activeElement).toBe(input);
+  await userEvent.type(input, "存储{Enter}");
+  expect(screen.getByRole("tabpanel", { name: "数据与存储" })).toBeTruthy();
 });
