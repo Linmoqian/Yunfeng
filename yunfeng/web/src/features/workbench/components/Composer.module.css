@@ -1,5 +1,5 @@
 /* 输入区采用大圆角与轻量底栏，信息胶囊放在输入框上方。
- * Created on 2026-10-28
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .dock { flex: none; width: min(820px, calc(100% - 40px)); margin: 0 auto; padding: 8px 0 max(16px, env(safe-area-inset-bottom)); }
@@ -19,3 +19,13 @@
 .feedback { margin: 0 14px 8px; color: var(--yf-text-primary); font-size: 12px; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .dock { width: calc(100% - 24px); padding-bottom: max(12px, env(safe-area-inset-bottom)); } .footer { gap: 8px; } .submit:global(.ant-btn) { width: 44px; min-width: 44px; height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .composer { transition: none; } }
+.composer:focus-within {
+  border-color: color-mix(in srgb, var(--yf-brand-primary) 65%, var(--yf-border-divider));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--yf-brand-primary) 9%, transparent), 0 6px 24px rgb(0 0 0 / 5%);
+}
+.submit:global(.ant-btn):enabled { background: var(--yf-brand-primary); color: var(--yf-bg-canvas); }
+@media (prefers-reduced-motion: no-preference) {
+  .submit svg { transition: transform 160ms ease-out; }
+  .submit:enabled:hover svg { transform: translateY(-2px); }
+  .submit:enabled:active svg { transform: scale(.85); }
+}

@@ -2,11 +2,12 @@
  * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
-import { useContext } from "react";
+import { useContext, useId, useState } from "react";
 import { Button, Popconfirm } from "antd";
 import { PaperWritingContext } from "../hooks/usePaperWriting";
 import { MAX_PAPER_BYTES, paperByteLength } from "../paperWriting";
-import { FilePenLine, CircleCheck, ClipboardList, FlaskConical, Info, TriangleAlert } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { ChevronDown, FilePenLine, CircleCheck, ClipboardList, FlaskConical, Info, TriangleAlert } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { summarizeConclusion } from "../researchConclusion";
@@ -110,18 +111,38 @@ function ReviewDraft({ text }: { text: string }) {
     if (!present) updateWorkspace({ name: name || title.slice(0, 200), body: next });
     openWriting();
   }
-  const action = <Button size="small" disabled={!paper.ready || oversized} icon={<FilePenLine size={14} />}
+  const action = <Button type="primary" disabled={!paper.ready || oversized}
     onClick={append ? undefined : open}>在论文文稿中打开</Button>;
-  return <section className={styles.card} aria-label="综述文稿">
-    <div className={styles.body}><strong>{title}</strong>
-      <p>正文 {text.split(/^## 参考文献/m)[0].replace(/^#+.*$/gm, "").match(/\p{Script=Han}/gu)?.length} 个汉字</p>
+  const count = text.split(/^## 参考文献/m)[0].replace(/^#+.*$/gm, "").match(/\p{Script=Han}/gu)?.length ?? 0;
+  return <section className={styles.manuscript} aria-label="综述文稿">
+    <div className={styles.cover}>
+      <span aria-hidden className={styles.sheet}><FilePenLine size={24} strokeWidth={1.5} /></span>
+      <div><h3>{title}</h3><p>正文 {count.toLocaleString("zh-CN")} 个汉字</p></div>
     </div>
-    <div className={styles.method}>
+    <div className={styles.actions}>
       {append ? <Popconfirm title="保留现有文稿，将综述追加到文末？" okText="追加" cancelText="取消" onConfirm={open}>{action}</Popconfirm> : action}
-      {oversized && <p role="status">合并后超过 64 KiB，请先复制正文并另存。</p>}
+      <ReviewToggle text={text} />
     </div>
-    <Details className={styles.method} label="查看全文与参考文献">
-      <div className={styles.body}><ResearchMarkdown text={text} allowImages={false} /></div>
-    </Details>
+    {oversized && <p role="status">合并后超过 64 KiB，请先复制正文并另存。</p>}
   </section>;
+}
+
+function ReviewToggle({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const previewId = useId();
+  const reduced = useReducedMotion();
+  return <>
+      <button type="button" aria-expanded={expanded} aria-controls={previewId} onClick={() => setExpanded(!expanded)}>
+        {expanded ? "收起全文" : "查看全文与参考文献"}<ChevronDown size={14} aria-hidden />
+      </button>
+    <div className={styles.fullText} id={previewId}>
+      <AnimatePresence initial={false}>
+        {expanded && <motion.div className={styles.excerpt} initial={{ height: 0, opacity: 0 }}
+          animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+          transition={{ duration: reduced ? 0 : 0.22, ease: "easeOut" }}>
+          <div className={styles.body}><ResearchMarkdown text={text} allowImages={false} /></div>
+        </motion.div>}
+      </AnimatePresence>
+    </div>
+  </>;
 }

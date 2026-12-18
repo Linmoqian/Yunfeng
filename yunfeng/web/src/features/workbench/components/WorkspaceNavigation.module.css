@@ -1,5 +1,5 @@
 /* 导航的分组胶囊、会话状态与加载骨架，复用现有主题变量。
- * Created on 2026-10-19
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .group { margin: 6px 0 10px; }
@@ -37,3 +37,9 @@
 .groupToggle:focus-visible, .loadState button:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: 2px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .chevron, .modes button { transition: none; } .row .statusIcon[data-tone="running"] { animation: none; } }
+.groupToggle { border-color: transparent; font-size: 12px; }
+.groupToggle:hover { color: var(--yf-text-primary); background: var(--yf-bg-secondary); }
+.groupToggle[aria-expanded="true"] { color: var(--yf-text-primary); }
+@media (prefers-reduced-motion: no-preference) {
+  .groupToggle { transition: color 150ms, background-color 150ms; }
+}

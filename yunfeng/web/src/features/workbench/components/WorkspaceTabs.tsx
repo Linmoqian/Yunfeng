@@ -1,5 +1,5 @@
 /* 移植 LianAgent 中央标签的分组、菜单与键盘导航形式。
- * Created on 2026-10-13
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { App, Dropdown, Input } from "antd";
@@ -13,20 +13,9 @@ import { visibleWorkspaceTabs } from "../workspaceTabsState";
 import styles from "./WorkspaceShell.module.css";
 import { RESEARCH_MATERIAL_MIME } from "../research-tools/researchMaterials";
 
-export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, resolveTitle, onPaperMaterialDrop }: {
-  tabs: ReturnType<typeof useWorkspaceTabs>; onActivate: (id: string) => void;
-  onClose: (id: string) => void; onNew: () => void; onReopen: () => void; resolveTitle: (tab: WorkspaceTab) => string;
-  onPaperMaterialDrop?: (transfer: DataTransfer) => void | Promise<void>;
-}) {
-  const reduced = useReducedMotion();
-  const { modal } = App.useApp();
-  const root = useRef<HTMLDivElement>(null);
+function useTabPlacement() {
   const anchor = useRef<HTMLSpanElement>(null);
   const [placement, setPlacement] = useState<{ left: number; width: number } | null>(null);
-  const menuOrigin = useRef<HTMLButtonElement | null>(null);
-  const [drag, setDrag] = useState<{ id: string; target?: string; after?: boolean } | null>(null);
-  const shownGroups = new Set<string>();
-  const visibleTabs = visibleWorkspaceTabs(tabs.items, tabs.collapsedGroups);
   useLayoutEffect(() => {
     const center = anchor.current?.parentElement;
     const bar = document.querySelector<HTMLElement>('[aria-label="桌面标题栏"]');
@@ -51,11 +40,32 @@ export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, reso
     window.addEventListener("resize", update);
     return () => { observer.disconnect(); mutations.disconnect(); window.removeEventListener("resize", update); };
   }, []);
+  return { anchor, placement };
+}
+
+function useTabRename(tabs: ReturnType<typeof useWorkspaceTabs>, resolveTitle: (tab: WorkspaceTab) => string) {
+  const { modal } = App.useApp();
   function rename(tab: WorkspaceTab) {
     let title = resolveTitle(tab);
     modal.confirm({ title: "重命名标签", icon: null, content: <Input defaultValue={title} maxLength={80} aria-label="标签名称" onChange={(event) => { title = event.target.value; }} />,
       okText: "保存", cancelText: "取消", onOk: () => { if (title.trim()) tabs.rename(tab.id, title.trim()); } });
   }
+  return rename;
+}
+
+export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, resolveTitle, onPaperMaterialDrop }: {
+  tabs: ReturnType<typeof useWorkspaceTabs>; onActivate: (id: string) => void;
+  onClose: (id: string) => void; onNew: () => void; onReopen: () => void; resolveTitle: (tab: WorkspaceTab) => string;
+  onPaperMaterialDrop?: (transfer: DataTransfer) => void | Promise<void>;
+}) {
+  const reduced = useReducedMotion();
+  const rename = useTabRename(tabs, resolveTitle);
+  const root = useRef<HTMLDivElement>(null);
+  const { anchor, placement } = useTabPlacement();
+  const menuOrigin = useRef<HTMLButtonElement | null>(null);
+  const [drag, setDrag] = useState<{ id: string; target?: string; after?: boolean } | null>(null);
+  const shownGroups = new Set<string>();
+  const visibleTabs = visibleWorkspaceTabs(tabs.items, tabs.collapsedGroups);
   function renderTab(tab: WorkspaceTab) {
     const title = resolveTitle(tab);
     return <Dropdown key={tab.id} trigger={["contextMenu"]} autoFocus menu={{ onKeyDown: (event) => {
@@ -101,6 +111,8 @@ export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, reso
         }}
         onAuxClick={(event) => { if (event.button === 1) { event.preventDefault(); onClose(tab.id); } }}>
         <button className={styles.tabLabel} type="button" role="tab" aria-selected={tabs.active === tab.id} tabIndex={tabs.active === tab.id ? 0 : -1} onClick={() => onActivate(tab.id)}>
+          {tabs.active === tab.id && <motion.span aria-hidden className={styles.tabInk}
+            layoutId={reduced ? undefined : "workspace-active-ink"} transition={SPRING_LAYOUT} />}
           <MessageSquare size={13} aria-hidden /><span>{title}</span>
         </button>
         <button className={styles.iconButton} type="button" aria-label={`关闭“${title}”标签页`} onClick={() => onClose(tab.id)}><X size={14} /></button>

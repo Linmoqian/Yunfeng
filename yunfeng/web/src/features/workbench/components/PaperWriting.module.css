@@ -1,5 +1,5 @@
 /* 论文写作沿用 Yunfeng 浅白、淡紫与圆角 token。
- * Created on 2026-11-30
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .document { display: flex; flex-direction: column; min-width: 0; gap: 16px; overflow: auto; padding: 20px; height: 100%; box-sizing: border-box; color: var(--yf-text-primary); container-type: inline-size; }
@@ -114,3 +114,12 @@
 .materialSuggestions h3 { margin: 2px 0 1px; font-size: 12px; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .materialDrop, .materialCard { transition: none; } }
 @container (max-width: 380px) { .canvas { padding: 14px; } .actions { width: 100%; } }
+.preview { width: min(100%, 44em); margin-inline: auto; line-height: 1.95; font-size: 16px; white-space: normal; }
+.preview h1 { margin: .25em 0 1.1em; font: 600 clamp(24px, 3vw, 32px)/1.45 var(--font-display); text-wrap: balance; }
+.preview h2 { font-size: 19px; line-height: 1.6; margin: 1.8em 0 .7em; }
+.preview p { margin-block: .85em; }
+.preview a { text-underline-offset: .2em; }
+.preview ol { font-size: 14px; padding-inline-start: 1.5em; }
+.preview li + li { margin-top: .6em; }
+.readingPane { height: 100%; overflow: auto; scrollbar-gutter: stable; }
+.readingPane:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: -2px; }

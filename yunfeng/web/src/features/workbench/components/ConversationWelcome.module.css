@@ -1,5 +1,5 @@
 /* 会话欢迎页与模式选择，沿用 Yunfeng 主题变量。
- * Created on 2026-10-16
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .welcome { display: flex; flex: 1; min-height: 0; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 28px; text-align: center; }
@@ -26,3 +26,7 @@
   .modeSelector:global(.ant-segmented):not([data-instant="true"]) :global(.ant-segmented-item:active) .modeLabel { transition: none; transform: none; }
 }
 @media (max-height: 540px) { .welcome { gap: 8px; padding: 12px; } .welcome img { width: 64px; height: 64px; } }
+.welcome h1 { letter-spacing: .025em; line-height: 1.35; text-wrap: balance; }
+.welcome .modeSelector { margin-block: 12px 2px; }
+.modeLabel { padding-inline: clamp(0px, 1vw, 14px); }
+@media (max-width: 600px) { .welcome { padding-inline: 10px; } }

@@ -1,5 +1,5 @@
 /* 科研结果与计划的紧凑卡片，复用主题圆角、边框和品牌色。
- * Created on 2026-10-19
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .card { min-width: 0; padding: 14px 16px; border: 1px solid var(--yf-border-divider); border-radius: var(--yf-radius-lg); background: var(--yf-bg-surface); }
@@ -34,3 +34,24 @@
 .notice > :first-child { margin-top: 0; }
 .notice > :last-child { margin-bottom: 0; }
 .method .body { color: var(--yf-text-secondary); font-size: 12px; line-height: 1.8; }
+.manuscript { container-type: inline-size; min-width: 0; padding: clamp(16px, 3vw, 26px); border: 1px solid var(--yf-border-divider); border-radius: var(--yf-radius-lg); background: var(--yf-bg-canvas); box-shadow: 0 4px 18px color-mix(in srgb, var(--yf-text-primary) 4%, transparent); }
+.cover { display: flex; align-items: center; gap: 20px; }
+.cover h3 { font: 600 clamp(19px, 4cqi, 24px)/1.45 var(--font-display); margin: 0; text-wrap: balance; overflow-wrap: anywhere; }
+.cover p { margin: 6px 0 0; font-size: 13px; color: var(--yf-text-secondary); }
+.sheet { flex: 0 0 48px; height: 62px; display: grid; place-items: center; position: relative; isolation: isolate; color: var(--yf-brand-primary); }
+.sheet::before, .sheet::after { content: ""; position: absolute; inset: 0; border-radius: 4px 10px 4px 4px; z-index: -1; background: color-mix(in srgb, currentColor 9%, var(--yf-bg-canvas)); border: 1px solid color-mix(in srgb, currentColor 32%, transparent); }
+.sheet::before { transform: rotate(-9deg) translateX(-3px); background: var(--yf-bg-secondary); }
+.actions { display: flex; gap: 8px 18px; flex-wrap: wrap; margin-top: 20px; align-items: center; }
+.actions button { min-height: 36px; font-size: 13px; }
+.actions button[aria-expanded] { display: inline-flex; align-items: center; gap: 6px; color: var(--yf-text-secondary); padding: 0; background: none; border: none; cursor: pointer; }
+.actions button[aria-expanded]:hover { color: var(--yf-brand-primary); }
+.actions button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.excerpt { overflow: hidden; }
+.excerpt .body { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--yf-border-divider); max-height: min(52dvh, 600px); overflow: auto; line-height: 1.9; }
+@media (prefers-reduced-motion: no-preference) {
+  .sheet::before, .actions svg { transition: transform 200ms ease-out; }
+  .manuscript:focus-within .sheet::before { transform: rotate(-15deg) translateX(-5px); }
+}
+@container (max-width: 325px) { .sheet { display: none; } .actions { flex-direction: column; align-items: stretch; } }
+.fullText { flex: 1 0 100%; min-width: 0; }
+.fullText:empty { display: none; }

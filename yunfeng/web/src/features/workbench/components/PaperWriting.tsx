@@ -1,5 +1,5 @@
 /* 四类文稿中央插槽，编辑与阅读交互迁移自 LianAgent。
- * Created on 2026-11-30
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { Button, Segmented } from "antd";
@@ -17,6 +17,7 @@ import { RESEARCH_TOOLS } from "../research-tools/model";
 import { withCitations } from "../research-tools/documentEditing";
 import { ReferencePdf } from "../research-tools/ReferencePdf";
 import { resolvePaperSource, type PaperSource } from "./paperSource";
+import { motion, useReducedMotion } from "motion/react";
 import styles from "../research-tools/ResearchTools.module.css";
 import paperStyles from "./PaperWriting.module.css";
 type OpenPaperSource = (source: PaperSource, trigger: HTMLElement) => void;
@@ -37,6 +38,10 @@ const PaperPreviewLink: Components["a"] = ({ children, href, node, ...props }) =
   }}>{children}</a>;
 };
 
+function usePreviewTransition() {
+  return { duration: useReducedMotion() ? 0 : 0.16 };
+}
+
 export function PaperWriting({ independent = false, onReviewSource }: { independent?: boolean; onReviewSource?: OpenPaperSource }) {
   const paper = usePaperContext();
   const [notice, setNotice] = useState("");
@@ -54,6 +59,7 @@ export function PaperWriting({ independent = false, onReviewSource }: { independ
     }
     window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key);
   });
+  const previewTransition = usePreviewTransition();
   return <section data-agent-component="writing" className={styles.center} data-focus={focused || undefined} aria-label={metadata.label}>
     <ResearchToolbar independent={independent} focused={focused} onFocus={() => setFocused((value) => !value)} onError={setNotice} />
     {!focused && <div className={styles.viewBar}><Segmented size="small" aria-label="文稿视图" options={["编辑", "预览", ...(reading ? ["来源"] : [])]} value={reading ? "来源" : paper.view} onChange={(value) => { if (value !== "来源") { if (reading) paper.setReading(null); paper.setView(String(value)); } }} /></div>}
@@ -63,7 +69,7 @@ export function PaperWriting({ independent = false, onReviewSource }: { independ
           if (paperByteLength(body) > MAX_PAPER_BYTES) { setNotice("文稿不能超过 64 KiB"); return; }
           paper.update({ body }); paper.setSelection(selection); setNotice("");
         }} /> : <p role="status">正在读取文稿…</p>
-          : <article className={`${styles.reading} ${paperStyles.preview}`}><PaperSourceContext.Provider value={onReviewSource}><ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml urlTransform={(url) => /^(paper-asset:|research-data:|https?:|mailto:|#)/i.test(url) ? url : ""} components={{ a: PaperPreviewLink, img: ({src,alt}) => <PaperAssetImage src={src} alt={alt} /> }}>{withCitations(paper.value.body, paper.workspace.references ?? []) || "编辑文稿后在这里预览。"}</ReactMarkdown></PaperSourceContext.Provider></article>}
+          : <motion.article tabIndex={0} initial={{opacity: 0}} animate={{opacity: 1}} transition={previewTransition} className={`${paperStyles.readingPane} ${styles.reading} ${paperStyles.preview}`}><PaperSourceContext.Provider value={onReviewSource}><ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml urlTransform={(url) => /^(paper-asset:|research-data:|https?:|mailto:|#)/i.test(url) ? url : ""} components={{ a: PaperPreviewLink, img: ({src,alt}) => <PaperAssetImage src={src} alt={alt} /> }}>{withCitations(paper.value.body, paper.workspace.references ?? []) || "编辑文稿后在这里预览。"}</ReactMarkdown></PaperSourceContext.Provider></motion.article>}
     </div>
     <footer className={styles.status}><ProgressCapsule label="文稿" current={Array.from(paper.value.body).length} unit="字符" /><span>{!isTauri() ? "浏览器预览，尚未持久化" : paper.syncing ? "正在保存…" : paper.error ? "保存失败" : paper.ready ? "已保存于本机" : "正在读取文稿…"}</span></footer>
     {notice && <p role="alert">{notice}</p>}

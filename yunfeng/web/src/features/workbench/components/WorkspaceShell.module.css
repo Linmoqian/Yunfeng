@@ -1,5 +1,5 @@
 /* LianAgent 的 6px 间隙、圆角停靠面板与标签结构，颜色来自 Yunfeng token。
- * Created on 2026-12-17
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .shell { display: flex; flex: 1; min-height: 0; overflow: hidden; color: var(--yf-text-primary); font-size: 14px; }
@@ -132,3 +132,18 @@
   .center { min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .panel, .navButton, .iconButton, .projectChevron { transition: none; } }
+.tabInk { position: absolute; inset: auto 12px 0; height: 2px; background: var(--yf-brand-primary); border-radius: 2px; pointer-events: none; }
+.tab[data-active="true"] .tabLabel { font-weight: 600; }
+.tab[data-active="true"] .tabLabel svg, .newChat svg { color: var(--yf-brand-primary); }
+.navigation .newChat { background: color-mix(in srgb, var(--yf-brand-primary) 9%, var(--yf-bg-canvas)); }
+.navigation .newChat:hover { background: color-mix(in srgb, var(--yf-brand-primary) 16%, var(--yf-bg-canvas)); }
+.navigation .search:focus-within { background: var(--yf-bg-canvas); border-color: var(--yf-brand-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--yf-brand-primary) 10%, transparent); }
+.navigation .conversationRow[data-active="true"] { background: var(--yf-bg-canvas); box-shadow: inset 3px 0 var(--yf-brand-primary); }
+.conversationRow[data-active="true"] .navButton { font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  .navButton, .iconButton, .panelHeader button, .tab, .conversationRow, .search { transition: background-color 150ms, color 150ms, border-color 160ms, box-shadow 160ms, opacity 140ms, transform 140ms; }
+  .navButton svg { transition: transform 180ms ease-out; }
+  .newChat:hover svg { transform: scale(1.12); }
+  .iconButton:active, .panelHeader button:active { transform: scale(.9); }
+  .navButton:active { transform: scale(.98); }
+}

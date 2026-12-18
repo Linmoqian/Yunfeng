@@ -1,5 +1,5 @@
 /* 个人 Agent 新会话欢迎页，复用 Yunfeng 原有吉祥物。
- * Created on 2026-10-16
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { Segmented } from "antd";
@@ -16,7 +16,8 @@ export function ConversationWelcome({ mode, onModeChange }: Props) {
   const [keyboard, setKeyboard] = useState(false);
   const instant = Boolean(reduced || keyboard);
   return <section className={styles.welcome} aria-label="新会话欢迎页">
-    <img src={cloudMascot} alt="云枫吉祥物" width={112} height={112} />
+    <motion.img initial={false} animate={{ rotate: instant ? 0 : mode === "research" ? -6 : 0, y: instant ? 0 : mode === "research" ? -4 : 0 }}
+      transition={{ type: "spring", stiffness: 260, damping: 19 }} src={cloudMascot} alt="云枫吉祥物" width={112} height={112} />
     <h1>今天想完成什么？</h1>
     <Segmented
       className={styles.modeSelector}

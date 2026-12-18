@@ -196,6 +196,11 @@ test("科研综述一键打开论文文稿，重开保留已有编辑并避免�
   page([done], path => path.includes("/conversation") ? Response.json({ context: { messages } }) : undefined);
   await screen.findByLabelText("输入消息", {}, { timeout: 18000 });
   const open = await screen.findByText("在论文文稿中打开", {}, { timeout: 6000 });
+  const preview = screen.getByRole("button", { name: "查看全文与参考文献" });
+  fireEvent.click(preview);
+  expect(await screen.findByText("这里是正文。")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "收起全文" }));
+  expect(preview.getAttribute("aria-expanded")).toBe("false");
   fireEvent.click(open);
   const title = await screen.findByLabelText("文稿标题", {}, { timeout: 5000 }) as HTMLInputElement;
   expect(title.value).toBe("公共卫生综述");
