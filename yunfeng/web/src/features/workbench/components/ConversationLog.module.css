@@ -1,5 +1,5 @@
 /* 开发和科研 Agent 回复的 Markdown 排版。
- * Created on 2026-11-30
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .reply {
@@ -61,4 +61,18 @@
   font-size: 0.93em;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
+}
+
+:global(.conversation-section):has(> .latest) { position: relative; }
+.latest {
+  position: absolute; inset: auto auto 12px 50%; translate: -50% 0; z-index: 2;
+  display: grid; place-items: center; width: 34px; height: 34px; padding: 0;
+  border: 1px solid var(--yf-border-default); border-radius: 50%; box-shadow: var(--yf-shadow-sm);
+  color: var(--yf-text-primary); background: var(--yf-bg-elevated); cursor: pointer;
+}
+.latest:hover { background: var(--yf-bg-secondary); }
+@media (prefers-reduced-motion: no-preference) {
+  .latest { animation: arrive 160ms ease-out; transition: background 150ms, transform 150ms; }
+  .latest:hover { transform: translateY(2px); }
+  @keyframes arrive { from { opacity: 0; transform: translateY(5px); } }
 }

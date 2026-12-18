@@ -1,11 +1,11 @@
 /* 通用对话日志，科研正文与待确认计划通过独立呈现组件接入。
- * Created on 2026-12-17
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Check, Copy, GitFork, RefreshCw, User, Wrench, X } from "lucide-react";
-import { forwardRef, Fragment, useState, type ReactNode } from "react";
+import { ArrowDown, Check, Copy, GitFork, RefreshCw, User, Wrench, X } from "lucide-react";
+import { forwardRef, Fragment, useImperativeHandle, useLayoutEffect, type Ref, useRef, useState, type ReactNode } from "react";
 
 import { Capsule, Details, MapleCloudLoading } from "../../../components/common";
 import { ConversationLoading } from "./ConversationLoading";
@@ -171,6 +171,39 @@ function ApprovalCard({
   );
 }
 
+function MessageStream({ children, logRef }: { children: ReactNode; logRef: Ref<HTMLDivElement> }) {
+  const log = useRef<HTMLDivElement>(null);
+  useImperativeHandle(logRef, () => log.current!, []);
+  const following = useRef(true);
+  const [away, setAway] = useState(false);
+  function track() {
+    const el = log.current;
+    if (!el || !el.clientHeight) return;
+    following.current = el.scrollHeight - el.clientHeight - el.scrollTop <= 40;
+    setAway(!following.current);
+  }
+  function latest() {
+    const el = log.current;
+    if (!el) return;
+    following.current = true;
+    setAway(false);
+    el.scrollTop = el.scrollHeight;
+    el.focus({ preventScroll: true });
+  }
+  useLayoutEffect(() => {
+    const el = log.current;
+    if (el && following.current) el.scrollTop = el.scrollHeight;
+  }, [children]);
+  return <>
+    <div ref={log} onScroll={track} className="conversation-log" role="log" tabIndex={0} aria-label="任务对话" aria-live="polite">
+      {children}
+    </div>
+    {away && <button className={styles.latest} type="button" onClick={latest} aria-label="回到最新消息" title="回到最新消息">
+      <ArrowDown size={17} />
+    </button>}
+  </>;
+}
+
 export const ConversationLog = forwardRef<HTMLDivElement, ConversationLogProps>(function ConversationLog(
   { items, research, cwd, activity, toolCalls, loading, running, streamStatus, approvals, busyCommand, hasTask, showThinking, onCopy, onFork, onResend, onApproval, streamError, onOpenSettings },
   ref,
@@ -248,7 +281,7 @@ export const ConversationLog = forwardRef<HTMLDivElement, ConversationLogProps>(
   const canSummarize = !running && !loading && streamStatus === "idle" && !streamError
     && !liveOnly.length && !approvals.some((approval) => approval.status === "pending");
   return (
-    <div ref={ref} className="conversation-log" role="log" aria-label="任务对话" aria-live="polite">
+    <MessageStream logRef={ref}>
       {(loading || streamStatus === "connecting") ? <ConversationLoading /> : null}
       {!loading && !streamError && visibleItems.length === 0 ? <p className="conversation-placeholder">这段会话还没有可展示的消息。</p> : null}
 
@@ -281,7 +314,7 @@ export const ConversationLog = forwardRef<HTMLDivElement, ConversationLogProps>(
         {errorTarget && onOpenSettings && <button className="text-button" type="button" onClick={() => onOpenSettings(errorTarget)}>{errorTarget.section === "model" ? "配置模型供应商" : "检查网络连接"}</button>}
       </p> : null}
       <span className="sr-only">{streamStatus === "streaming" ? "Agent 正在回复" : "对话实时同步"}</span>
-    </div>
+    </MessageStream>
   );
 });
 

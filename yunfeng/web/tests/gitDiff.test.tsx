@@ -1,5 +1,5 @@
 /* 差异请求的取消隔离与失败恢复，防止快速切换后呈现旧代码。
- * Created on 2026-10-17
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -37,4 +37,17 @@ test("读取失败可重试，不支持文本预览时说明状态", async () =>
   await userEvent.click(screen.getByRole("button", { name: "重试" }));
   expect(await screen.findByText(/当前没有可预览的文本差异/)).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("可按变更块前后定位并切换长行换行", async () => {
+  vi.mocked(loadTaskGitDiff).mockResolvedValue({ supported: true, patch: "@@ -1 +1 @@\n-a\n+b\n@@ -40 +40 @@\n-c\n+d" });
+  render(<GitDiff {...props} filePath="main.ts" />);
+  const next = await screen.findByRole("button", { name: "下一处变更" });
+  await userEvent.click(next);
+  expect(screen.getByText("2 / 2")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "上一处变更" }));
+  expect(screen.getByText("1 / 2")).toBeTruthy();
+  const wrap = screen.getByRole("button", { name: "自动换行" });
+  await userEvent.click(wrap);
+  expect(wrap.getAttribute("aria-pressed")).toBe("true");
 });

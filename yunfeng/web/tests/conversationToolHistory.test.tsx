@@ -1,8 +1,8 @@
 /* 会话恢复工具调用、结果和实时回执，不重复显示或推断结果。
- * Created on 2026-12-01
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { ConversationLog, normalizeConversationMessages } from "../src/features/workbench/components/ConversationLog";
@@ -87,4 +87,21 @@ test("收到了工具回执但没有最终回答的回合继续显示工具", ()
 
   expect(screen.queryByText("本轮执行")).toBeNull();
   expect(screen.getByRole("button", { name: /终端.*失败/ })).toBeTruthy();
+});
+
+test("向上阅读时新回复不抢位置，回到底部后继续跟随", async () => {
+  const props = { toolCalls: [], loading: false, running: true, streamStatus: "streaming" as const, approvals: [],
+    streamError: null, busyCommand: null, hasTask: true, showThinking: false,
+    onCopy: vi.fn(), onFork: vi.fn(), onResend: vi.fn(), onApproval: vi.fn() };
+  const view = render(<ConversationLog {...props} items={[]} />);
+  const log = screen.getByRole("log");
+  Object.defineProperties(log, { scrollHeight: { value: 1600 }, clientHeight: { value: 400 } });
+  log.scrollTop = 320;
+  fireEvent.scroll(log);
+  const items = normalizeConversationMessages([{ id: "r", role: "assistant", content: [{ type: "text", text: "新回复" }] }]);
+  view.rerender(<ConversationLog {...props} items={items} />);
+  expect(log.scrollTop).toBe(320);
+  await userEvent.click(screen.getByRole("button", { name: "回到最新消息" }));
+  expect(log.scrollTop).toBeGreaterThanOrEqual(1200);
+  expect(screen.queryByRole("button", { name: "回到最新消息" })).toBeNull();
 });

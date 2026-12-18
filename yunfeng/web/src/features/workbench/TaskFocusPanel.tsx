@@ -1,5 +1,5 @@
 // 会话聚焦编排，科研展示由独立 Runtime 卡片承载。
-// Created on 2026-12-17
+// Created on 2026-12-18
 // @author: https://github.com/Linmoqian
 import { TaskSurface } from "./embedded/TaskSurface";
 import { App } from "antd";
@@ -35,7 +35,7 @@ import { researchConversation } from "./researchPresentation";
 import { SESSION_ENTER } from "./workspaceMotion";
 import { ConversationInfoCard } from "./components/ConversationInfoCard";
 import { ConversationLog } from "./components/ConversationLog";
-import { useTaskStream, type StreamResult } from "./hooks/useTaskStream";
+import { useTaskStream } from "./hooks/useTaskStream";
 import type { SettingsTarget } from "./settingsNavigation";
 
 interface TaskFocusPanelProps {
@@ -102,7 +102,6 @@ export function TaskFocusPanel({ draft = false, draftMode, onNewResearch, task, 
   const offline = isOffline(activeTask, streamStatus);
   const lastUserMessage = [...conversation].reverse().find((item) => item.role === "user" && item.text.trim());
 
-  const conversationLogRef = useConversationScroll({ activeTask, conversation, toolCalls }, graphTaskId);
 
   useEffect(() => {
     window.localStorage.setItem("yunfeng-show-thinking", String(showThinking));
@@ -235,7 +234,7 @@ export function TaskFocusPanel({ draft = false, draftMode, onNewResearch, task, 
             acceptingJobId={toolCalls.find(call => call.name === "research_acceptance" && !call.finishedAt && call.jobId === activeTask.autonomy?.jobId)?.jobId}
             onClose={() => { setGraphTaskId(null); document.getElementById(`research-graph-${activeTask.id}`)?.focus(); }} />
           : draft && !conversation.length ? <ConversationWelcome mode={workMode} onModeChange={setWorkMode} researchConfig={researchConfig} onResearchConfigChange={setResearchConfig} /> : <ConversationLog
-            ref={conversationLogRef}
+            key={activeTask?.id}
             research={activeTask?.mode === "research"}
             cwd={activeTask?.cwd}
             activity={activeTask?.mode === "research" ? <ResearchActivity key={activeTask.id} task={activeTask} /> : undefined}
@@ -318,20 +317,4 @@ function isRunning(task: TaskState | null) {
 
 function isOffline(task: TaskState | null, status: string) {
   return Boolean(task?.runtime && (!task.serviceGeneration || status === "connecting"));
-}
-
-function useConversationScroll({ activeTask, conversation, toolCalls }: Pick<StreamResult, "activeTask" | "conversation" | "toolCalls">, graphTaskId: string | null) {
-  const conversationLogRef = useRef<HTMLDivElement>(null);
-  // 新消息到达时，会话区自动滚到底部。
-  useEffect(() => {
-    const log = conversationLogRef.current;
-    if (log) log.scrollTop = log.scrollHeight;
-  }, [conversation, toolCalls, graphTaskId]);
-
-  // 阶段卡出现时跟随底部；工程师已向上阅读时保留其滚动位置，计时跳秒不触发滚动。
-  useEffect(() => {
-    const log = conversationLogRef.current;
-    if (activeTask?.autonomy && log && log.scrollHeight - log.scrollTop - log.clientHeight < 260) log.scrollTop = log.scrollHeight;
-  }, [activeTask?.autonomy?.phase, activeTask?.autonomy?.trigger?.receivedAt]);
-  return conversationLogRef;
 }

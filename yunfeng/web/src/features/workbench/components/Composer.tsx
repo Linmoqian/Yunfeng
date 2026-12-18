@@ -33,14 +33,15 @@ interface ComposerProps {
 export function Composer({ isDraft, research = false, status, changes, queued, modelLabel, running, isLegacy, sending, streamStatus, stopping, offline, frozen, onNewResearch, onSubmit, onStop }: ComposerProps) {
   const [draft, setDraft] = useState("");
   const [preview, setPreview] = useState(false);
-  const submitting = useRef(false);
   const messageId = useId();
+  const commands = useDraftCommands(draft, setDraft, research, messageId);
+  const submitting = useRef(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const active = !research && !isDraft && !isLegacy;
   const queueing = active && running;
   const showStop = active && (running || streamStatus === "streaming" || stopping);
-  const disabled = [offline, sending, stopping, !draft.trim()].some(Boolean);
+  const disabled = [offline, sending, stopping, commands.controls, !draft.trim()].some(Boolean);
 
 
   async function handleSubmit() {
@@ -69,18 +70,23 @@ export function Composer({ isDraft, research = false, status, changes, queued, m
     {status}
     {queued}
     <form
-      className={styles.composer}
+      className={styles.composer} data-draft={isDraft}
       onSubmit={(event) => {
         event.preventDefault();
         void handleSubmit();
       }}
     >
       <label className="sr-only" htmlFor={messageId}>输入消息</label>
+      {commands.menu}
       <Input.TextArea
         className={styles.message}
         id={messageId}
         value={draft}
-        onChange={(event) => setDraft(event.target.value)}
+        aria-controls={commands.controls}
+        aria-activedescendant={commands.active}
+        onBlur={commands.dismiss}
+        onKeyDownCapture={commands.keyDown}
+        onChange={(event) => commands.edit(event.target.value)}
         onPressEnter={(event) => {
           if (!event.shiftKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
             event.preventDefault();
@@ -123,7 +129,7 @@ function FrozenInput({ frozen, changes, status, onNewResearch }: Pick<ComposerPr
 function placeholder(research: boolean, isDraft: boolean, running: boolean) {
   if (research) return isDraft ? "输入研究目标，发送后核对…" : "补充目标，重新规划…";
   if (running) return "Agent 正在运行，消息将排入下一轮";
-  return isDraft ? "描述任务，或询问项目中的问题…" : "给 Yunfeng 发送消息";
+  return isDraft ? "描述任务，输入 / 查看快捷指令…" : "给 Yunfeng 发送消息";
 }
 
 type ActionProps = Pick<ComposerProps, "stopping" | "offline" | "onStop" | "sending" | "isLegacy"> & {
@@ -177,4 +183,38 @@ function DraftIdeas({ visible, draft, research, onSelect }: {
       <Icon size={15} aria-hidden="true" />{label}
     </button>)}
   </div>;
+}
+
+function useDraftCommands(draft: string, setDraft: (value: string) => void, research: boolean, inputId: string) {
+  const [index, highlight] = useState(0);
+  const [dismissed, hide] = useState(false);
+  const ideas = research ? researchIdeas : developmentIdeas;
+  const open = draft === "/" && !dismissed;
+  const selected = index % ideas.length;
+  const controls = open ? inputId + "-commands" : undefined;
+  function edit(text: string) {
+    hide(false);
+    highlight(0);
+    setDraft(text);
+  }
+  function keyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (!open || event.nativeEvent.isComposing || event.shiftKey || event.keyCode === 229) return;
+    switch (event.key) {
+      case "Escape": hide(true); break;
+      case "ArrowDown": highlight((selected + 1) % ideas.length); break;
+      case "ArrowUp": highlight((selected + ideas.length - 1) % ideas.length); break;
+      case "Enter": edit(ideas[selected][2]); break;
+      default: return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  const menu = open && <div className={styles.commands} role="listbox" id={controls} aria-label="快捷指令">
+    {ideas.map(([Icon, label, text], i) => <button key={label} type="button" tabIndex={-1}
+      id={controls + "-" + i} role="option" aria-selected={i === selected}
+      onPointerDown={event => event.preventDefault()} onMouseDown={event => event.preventDefault()} onClick={() => edit(text)}>
+      <Icon size={16} /><strong>{label}</strong><span>{text}</span>
+    </button>)}
+  </div>;
+  return { menu, controls, active: open ? controls + "-" + selected : undefined, keyDown, edit, dismiss: () => hide(true) };
 }

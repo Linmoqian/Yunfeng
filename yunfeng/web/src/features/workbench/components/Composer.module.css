@@ -58,3 +58,27 @@
   .ideas { gap: 2px; }
   .ideas button { padding-inline: 5px; gap: 4px; font-size: 12px; }
 }
+
+.composer { position: relative; }
+.commands {
+  position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 5; width: min(100%, 480px);
+  padding: 5px; border: 1px solid var(--yf-border-divider); border-radius: var(--yf-radius-lg);
+  background: var(--yf-bg-canvas); box-shadow: var(--yf-shadow-lg);
+}
+.commands button {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px;
+  color: var(--yf-text-primary); background: transparent; border: 0; border-radius: var(--yf-radius-sm);
+  cursor: pointer; font-size: 13px; text-align: left;
+}
+.commands button[aria-selected="true"], .commands button:hover { background: var(--yf-bg-secondary); }
+.commands strong { flex: none; font-weight: 500; }
+.commands svg { flex: none; }
+.commands span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--yf-text-tertiary); font-size: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .commands { animation: revealCommands 150ms ease-out; }
+  @keyframes revealCommands { from { opacity: 0; transform: translateY(4px); } }
+}
+
+@media (min-height: 590px) {
+  .composer[data-draft="true"] .commands { top: calc(100% + 6px); bottom: auto; }
+}

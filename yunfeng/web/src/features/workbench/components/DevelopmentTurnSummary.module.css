@@ -1,5 +1,5 @@
 /* 已完成开发回合的概括、状态与工具记录。
- * Created on 2026-12-01
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .summary {
@@ -46,4 +46,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .chevron { transition: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .summary[open] .record { animation: revealRecord 160ms ease-out; }
+  @keyframes revealRecord { from { opacity: 0; transform: translateY(-4px); } }
 }

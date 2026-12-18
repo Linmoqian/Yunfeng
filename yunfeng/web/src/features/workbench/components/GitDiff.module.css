@@ -16,3 +16,10 @@
 .hunk { color: var(--yf-brand-primary); background: color-mix(in srgb, var(--yf-brand-primary) 6%, transparent); }
 .header { color: var(--yf-text-tertiary); }
 .context { color: var(--yf-text-secondary); }
+
+.controls { display: flex; gap: 4px; align-items: center; margin-bottom: 8px; font-size: 12px; color: var(--yf-text-secondary); font-variant-numeric: tabular-nums; }
+.controls button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 30px; height: 30px; background: transparent; border: none; border-radius: var(--yf-radius-sm); color: inherit; cursor: pointer; }
+.controls button:last-child { margin-left: auto; }
+.controls button:disabled { opacity: .4; cursor: default; }
+.controls button:enabled:hover, .controls button[aria-pressed="true"] { background: var(--yf-bg-secondary); color: var(--yf-text-primary); }
+.patch[data-wrap="true"] { width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -79,3 +79,18 @@ test("新会话选择建议后聚焦输入框，保留编辑权且不会自动�
   expect(onSubmit).not.toHaveBeenCalled();
   expect(screen.queryByRole("button", { name: "了解项目" })).toBeNull();
 });
+
+test("斜杠菜单键盘选取后只填草稿，Esc 保留原文", async () => {
+  const onSubmit = vi.fn();
+  render(<Composer {...props} isDraft running={false} streamStatus="idle" onSubmit={onSubmit} onStop={vi.fn()} />);
+  const input = screen.getByRole("textbox") as HTMLTextAreaElement;
+  await userEvent.type(input, "/");
+  expect(screen.getByRole("button", { name: "发送消息" }).hasAttribute("disabled")).toBe(true);
+  await userEvent.keyboard("{ArrowDown}{Enter}");
+  expect(input.value).toContain("未提交");
+  expect(onSubmit).not.toHaveBeenCalled();
+  await userEvent.clear(input);
+  await userEvent.type(input, "/{Escape}");
+  expect(input.value).toBe("/");
+  expect(screen.queryByRole("listbox")).toBeNull();
+});
