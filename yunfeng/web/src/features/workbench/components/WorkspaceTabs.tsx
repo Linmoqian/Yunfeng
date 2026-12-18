@@ -5,8 +5,9 @@
 import { App, Dropdown, Input } from "antd";
 import { Kanban, MessageSquare, Plus, X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { useWorkspaceTabs, WorkspaceTab } from "../hooks/useWorkspaceTabs";
+import { useTabDrag } from "../hooks/useTabDrag";
 import { SPRING_LAYOUT } from "../workspaceMotion";
 import { visibleWorkspaceTabs } from "../workspaceTabsState";
 import { findWorkbenchTool } from "../workbenchTools";
@@ -48,7 +49,7 @@ export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, reso
   const rename = useTabRename(tabs, resolveTitle);
   const root = useVisibleTabList(tabs.active);
   const menuOrigin = useRef<HTMLButtonElement | null>(null);
-  const [drag, setDrag] = useState<{ id: string; target?: string; after?: boolean } | null>(null);
+  const drag = useTabDrag(tabs.reorder);
   const shownGroups = new Set<string>();
   const visibleTabs = visibleWorkspaceTabs(tabs.items, tabs.collapsedGroups);
   function renderTab(tab: WorkspaceTab) {
@@ -67,34 +68,20 @@ export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, reso
       if (key === "group") tab.group ? tabs.removeFromGroup(tab.id) : tabs.group(tab.id);
     }}}>
       <motion.div layout={reduced ? false : "position"} transition={SPRING_LAYOUT} className={styles.tab} data-active={tabs.active === tab.id || undefined}
-        data-dragging={drag?.id === tab.id || undefined} data-drop={drag?.target === tab.id ? (drag.after ? "after" : "before") : undefined}
+        data-tab-id={tab.id} data-dragging={drag.id === tab.id || undefined}
+        data-drop={drag.marker?.target === tab.id ? (drag.marker.after ? "after" : "before") : undefined}
         onContextMenu={(event) => { event.stopPropagation(); menuOrigin.current = event.currentTarget.querySelector<HTMLButtonElement>('[role="tab"]'); menuOrigin.current?.focus({ preventScroll: true }); }}
-        draggable onDragStartCapture={(event) => { event.dataTransfer.setData("application/yunfeng-tab", tab.id); event.dataTransfer.effectAllowed = "move"; setDrag({ id: tab.id }); }}
-        onDragEnd={() => setDrag(null)}
-        onDragOver={(event) => {
-          const e = event as unknown as React.DragEvent<HTMLDivElement>;
-          if (tab.id === "tool-writing" && onPaperMaterialDrop && e.dataTransfer.types.includes(RESEARCH_MATERIAL_MIME)) {
-            e.preventDefault(); e.dataTransfer.dropEffect = "copy";
-            return;
-          }
-          if (!Array.from(e.dataTransfer.types).includes("application/yunfeng-tab")) return;
-          e.preventDefault(); e.dataTransfer.dropEffect = "move";
-          const rect = e.currentTarget.getBoundingClientRect();
-          const after = e.clientX >= rect.left + rect.width / 2;
-          setDrag((current) => current && current.id !== tab.id ? { ...current, target: tab.id, after } : current);
+        draggable onDragStartCapture={event => drag.start(event, tab.id)}
+        onDragOverCapture={event => {
+          if (tab.id !== "tool-writing" || !onPaperMaterialDrop || !event.dataTransfer.types.includes(RESEARCH_MATERIAL_MIME)) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "copy";
         }}
-        onDrop={(event) => {
-          const e = event as unknown as React.DragEvent<HTMLDivElement>;
-          if (tab.id === "tool-writing" && onPaperMaterialDrop && e.dataTransfer.types.includes(RESEARCH_MATERIAL_MIME)) {
-            e.preventDefault(); e.stopPropagation(); void onPaperMaterialDrop(e.dataTransfer);
-            return;
-          }
-          const id = e.dataTransfer.getData("application/yunfeng-tab");
-          if (!id) return;
-          e.preventDefault(); e.stopPropagation();
-          const rect = e.currentTarget.getBoundingClientRect();
-          tabs.reorder(id, tab.id, e.altKey, e.clientX >= rect.left + rect.width / 2);
-          setDrag(null);
+        onDropCapture={event => {
+          if (tab.id !== "tool-writing" || !onPaperMaterialDrop || !event.dataTransfer.types.includes(RESEARCH_MATERIAL_MIME)) return;
+          event.preventDefault();
+          event.stopPropagation();
+          void onPaperMaterialDrop(event.dataTransfer);
         }}
         onAuxClick={(event) => { if (event.button === 1) { event.preventDefault(); onClose(tab.id); } }}>
         <button className={styles.tabLabel} type="button" role="tab" aria-selected={tabs.active === tab.id} tabIndex={tabs.active === tab.id ? 0 : -1} onClick={() => onActivate(tab.id)}>
@@ -110,7 +97,7 @@ export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, reso
     <Dropdown trigger={["contextMenu"]} menu={{ items: [
       { key: "new", label: "新建标签页" }, { key: "reopen", label: "重新打开关闭的标签页", disabled: !tabs.canReopen },
     ], onClick: ({ key }) => key === "new" ? onNew() : onReopen() }}>
-      <div className={styles.tabList} ref={root} role="tablist" aria-label="已打开的标签页"
+      <div className={styles.tabList} ref={root} {...drag.handlers} role="tablist" aria-label="已打开的标签页"
         onWheel={(event) => { if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.currentTarget.scrollLeft += event.deltaY; }}
         onKeyDown={(event) => {
           if (!["ArrowLeft", "ArrowRight", "Home", "End", "Delete"].includes(event.key)) return;

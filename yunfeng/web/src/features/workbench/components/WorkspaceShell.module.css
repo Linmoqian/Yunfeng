@@ -3,7 +3,7 @@
  * @author: https://github.com/Linmoqian
  */
 .shell { --workspace-header-height: 38px; display: flex; flex: 1; min-height: 0; overflow: hidden; color: var(--yf-text-primary); font-size: 14px; }
-.body { display: flex; flex: 1; gap: 6px; min-width: 0; min-height: 0; padding: 0 6px 6px; background: var(--yf-bg-secondary); }
+.body { position: relative; display: flex; flex: 1; gap: 6px; min-width: 0; min-height: 0; padding: 0 6px 6px; background: var(--yf-bg-secondary); }
 .center { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 300px; min-height: 0; overflow: hidden; border: 1px solid color-mix(in srgb, var(--yf-border-divider) 90%, transparent); border-radius: var(--yf-radius-lg); background: var(--yf-bg-canvas); }
 .panel { position: relative; z-index: 2; display: flex; flex: 0 0 auto; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid color-mix(in srgb, var(--yf-border-divider) 80%, transparent); border-radius: var(--yf-radius-lg); background: var(--yf-bg-surface); transition: width 140ms ease; }
 .panel[data-open="false"] { margin: 0 -3px; border-width: 0; pointer-events: none; }
@@ -125,7 +125,7 @@
 @media (max-width: 655px) {
   .panel[data-compact="true"] .toolContent { display: flex; }
   .panel[data-compact="true"] .toolRecall { display: none; }
-  .body { position: relative; isolation: isolate; }
+  .body { isolation: isolate; }
   .center { isolation: isolate; }
   .scrim { position: absolute; inset: 0; z-index: 1; border: 0; background: rgb(19 37 47 / 22%); touch-action: manipulation; }
   .panel { position: absolute; top: 0; bottom: 6px; width: min(320px, 85vw) !important; max-width: none; box-shadow: var(--yf-shadow-lg); }
@@ -170,3 +170,20 @@
 }
 .tabList > .iconButton:last-child { position: sticky; right: 0; background: var(--yf-bg-secondary); }
 .tabList > .iconButton:last-child:hover { background: var(--yf-bg-canvas); }
+
+.dockTarget {
+  position: absolute; z-index: 30; inset-block: 0 6px; width: 50%; display: grid; place-items: center;
+  color: var(--yf-brand-primary); border-radius: var(--yf-radius-lg);
+  outline: 1px dashed currentColor; outline-offset: -6px;
+  background: color-mix(in srgb, var(--yf-brand-primary) 6%, transparent);
+}
+.dockTarget[data-side="left"] { left: 0; }
+.dockTarget[data-side="right"] { right: 0; }
+.dockTarget span { pointer-events: none; border-radius: 20px; padding: 8px 16px; background: var(--yf-bg-surface); box-shadow: var(--yf-shadow-sm); }
+.dockTarget[data-over] { outline-style: solid; background: color-mix(in srgb, var(--yf-brand-primary) 14%, transparent); }
+.dockTarget[data-over] span { transform: translateY(-3px); }
+.tab[data-drop]::after { width: 3px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--yf-brand-primary) 15%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  .dockTarget { transition: background-color 140ms; }
+  .dockTarget span { transition: transform 160ms ease-out; }
+}

@@ -26,10 +26,12 @@ export function DockPanel({ panel, title, dock, children, pageOnly = false }: {
         {!pageOnly && <div className={styles.panelHeader}>
           <button type="button" className={styles.grip} draggable
             aria-label={`拖动${title}到另一侧`} title="拖动到另一侧，或使用左右方向键"
-            onDragStart={(event) => { event.dataTransfer.setData("application/yunfeng-panel", panel); }}
-            onDragEnd={(event) => {
-              if (event.clientX && ((event.clientX > (dock.rootRef.current?.getBoundingClientRect().left ?? 0) + (dock.rootRef.current?.clientWidth ?? 1280) / 2) === left)) dock.swap();
+            onDragStart={(event) => {
+              event.dataTransfer.setData("application/yunfeng-panel", panel);
+              event.dataTransfer.effectAllowed = "move";
+              dock.setDropSide(left ? "right" : "left");
             }}
+            onDragEnd={() => dock.setDropSide(null)}
             onKeyDown={(event) => {
               if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
                 event.preventDefault(); if ((event.key === "ArrowLeft") !== left) dock.swap();

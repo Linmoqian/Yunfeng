@@ -18,6 +18,25 @@ function sidebar(content: Navigation, dismiss: () => void) {
   return typeof content === "function" ? content(dismiss) : content;
 }
 
+function DockTarget({ dock }: { dock: ReturnType<typeof useWorkspaceLayout> }) {
+  if (!dock.dropSide) return null;
+  return <div className={styles.dockTarget} data-side={dock.dropSide}
+    onDragOver={event => {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      event.currentTarget.dataset.over = "true";
+    }}
+    onDragLeave={event => delete event.currentTarget.dataset.over}
+    onDrop={event => {
+      event.preventDefault();
+      event.stopPropagation();
+      dock.setDropSide(null);
+      dock.swap();
+    }}>
+    <span>{dock.dropSide === "right" ? "停靠到右侧" : "停靠到左侧"}</span>
+  </div>;
+}
+
 function drawerBackdrop(dock: ReturnType<typeof useWorkspaceLayout>) {
   return dock.drawer && <button type="button" className={styles.scrim} aria-label="关闭侧栏" tabIndex={-1} onClick={dock.dismiss} />;
 }
@@ -69,6 +88,7 @@ export function WorkspaceShell({ route, navigation, workbench, children, tabs, t
       ]} onAction={(key) => { if (key === "swap") dock.swap(); else if (key === "reset") dock.reset(); else if (key === "navigation" || key === "workbench") dock.toggle(key); }}>
         <div className={styles.body}>
           <DockPanel panel="navigation" title={leftTitle} dock={dock}>{toolContent("navigation", leftTitle, toolPanels?.left ?? sidebar(navigation, dock.dismiss))}</DockPanel>
+          <DockTarget dock={dock} />
           {drawerBackdrop(dock)}
           <main inert={Boolean(dock.drawer)} className={styles.center} style={{ order: 1 }}>
             {!tabs && <div className={styles.recall}>{controls}</div>}

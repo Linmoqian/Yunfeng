@@ -76,3 +76,17 @@ test("窄屏抽屉互斥，退出后恢复焦点并保留草稿与桌面偏好",
     window.innerWidth = width;
   }
 });
+
+test("侧栏拖动只在落下时换边，取消保留原位", () => {
+  render(<Page />);
+  const grip = screen.getByRole("button", { name: "拖动工作区到另一侧" });
+  const dataTransfer = { setData: vi.fn() };
+  fireEvent.dragStart(grip, { dataTransfer });
+  expect(screen.getByText("停靠到右侧")).toBeTruthy();
+  fireEvent.dragEnd(grip);
+  expect(screen.queryByText("停靠到右侧")).toBeNull();
+  expect(screen.getByLabelText("将工作区移到右侧")).toBeTruthy();
+  fireEvent.dragStart(grip, { dataTransfer });
+  fireEvent.drop(screen.getByText("停靠到右侧"), { dataTransfer });
+  expect(screen.getByLabelText("将工作区移到左侧")).toBeTruthy();
+});

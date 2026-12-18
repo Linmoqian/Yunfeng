@@ -36,6 +36,7 @@ function useDrawer(route?: string) {
 
 export function useWorkspaceLayout(route?: string) {
   const overlay = useDrawer(route);
+  const [dropSide, setDropSide] = useState<"left" | "right" | null>(null);
   const [layout, setLayout] = useState(readWorkspaceLayout);
   const [resizing, setResizing] = useState<PanelId | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -85,7 +86,7 @@ export function useWorkspaceLayout(route?: string) {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }
   return {
-    ...overlay, rootRef, layout: overlay.narrow ? {
+    ...overlay, dropSide, setDropSide, rootRef, layout: overlay.narrow ? {
       ...layout, navigationOpen: overlay.drawer === "navigation", workbenchOpen: overlay.drawer === "workbench",
     } : layout, renderedLayout: overlay.narrow ? { ...DEFAULT_LAYOUT, reversed: layout.reversed, navigationOpen: false, workbenchOpen: false } : renderedLayout, resizing, setLayout, resize, begin, move, finish,
     reset: () => setLayout({ ...DEFAULT_LAYOUT }),
