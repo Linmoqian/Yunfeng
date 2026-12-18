@@ -1,5 +1,5 @@
 /* 三个写作插槽使用同一共享快照，视图选择属于本窗口。
- * Created on 2026-11-30
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { createContext, useContext, useRef, useState } from "react";
@@ -63,7 +63,7 @@ export function usePaperWriting() {
   }
   return { ...shared, error: shared.error || validationError, value, update, workspace: shared.value, updateWorkspace: shared.update, updateReferences, active, open, reading, setReading, selectedReferenceId, selection, setSelection, focusVersion, focusEditor: () => setFocusVersion((v) => v + 1), insert, format, undo: () => travel("undo"), redo: () => travel("redo"), view, setView, materials };
 }
-export const PaperWritingContext = createContext<ReturnType<typeof usePaperWriting> | null>(null);
+export const PaperWritingContext = createContext<(ReturnType<typeof usePaperWriting> & { openWriting?: () => void }) | null>(null);
 export function usePaperContext() {
   const paper = useContext(PaperWritingContext);
   if (!paper) throw new Error("论文写作需要共享三栏上下文");

@@ -39,10 +39,18 @@ const stages = {
 };
 
 function attentionText(state: NonNullable<TaskState["autonomy"]>) {
+  if (state.phase === "PAUSED" && state.reason.includes("模型")) return state.reason;
   if (state.phase === "PAUSED" && state.decision?.mission.review === "pending") return "请展开运行详情，核对验收条件后继续。";
   if (state.approvalId) return "请在上方确认执行范围，授权后继续。";
   if (state.phase === "FAILED" || state.phase === "PAUSED") return state.reason;
   if (state.phase === "WAITING" && !state.jobId) return state.reason;
+}
+
+function activityTitle(state: NonNullable<TaskState["autonomy"]>) {
+  if (state.phase === "PLANNING" && state.reason.startsWith("正在撰写综述")) return state.reason;
+  if (state.approvalId) return "等待你确认实验计划";
+  if (state.phase === "WAITING" && state.jobId) return "实验正在运行，等待完成结果";
+  return stages[state.phase];
 }
 
 export function ResearchActivity({ task }: { task: TaskState }) {
@@ -51,7 +59,7 @@ export function ResearchActivity({ task }: { task: TaskState }) {
   const working = researchWorking(task);
   const node = state.decision?.nodes.find((item) => item.id === state.decision?.selectedId);
   const presentation = node?.presentation ?? state.decision?.mission.presentation;
-  const title = state.approvalId ? "等待你确认实验计划" : state.phase === "WAITING" && state.jobId ? "实验正在运行，等待完成结果" : stages[state.phase];
+  const title = activityTitle(state);
   const attention = attentionText(state);
   const result = state.result;
   const evaluation = result?.evaluation;

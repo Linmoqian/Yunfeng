@@ -2,6 +2,7 @@
  * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
+import { articleStep, reviewLength } from "./review-writing.js";
 import { proofCurrent } from "./acceptance.js";
 import { ModelFailure } from "./inference.js";
 import { requiresJobApproval } from "./job-review.js";
@@ -109,7 +110,8 @@ export class ResearchRuntime {
       return true;
     }
     if (complete) {
-      await this.ports.message("研究完成：目标验收条件已通过。");
+      const article = articleStep(this.ports.read().id, state.plan);
+      await this.ports.message(article?.content ?? "研究完成：目标验收条件已通过。");
       await this.phase("COMPLETED", "目标验收条件已通过");
       return true;
     }
@@ -163,7 +165,7 @@ export class ResearchRuntime {
       s.observation = observation;
       s.cycle += 1;
       s.phase = "PLANNING";
-      s.reason = "更新目标树，选择下一任务并规划";
+      s.reason = reviewLength(s) ? "正在撰写综述，核对字数与引用" : "更新目标树，选择下一任务并规划";
       delete s.inferenceCache;
     });
     await this.plan(observation);

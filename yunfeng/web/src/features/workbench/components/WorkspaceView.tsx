@@ -1,5 +1,5 @@
 /* 三栏与会话标签组装；已打开会话保持挂载，切换不打断流或清空草稿。
- * Created on 2026-12-17
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -151,7 +151,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
       draftMode={tab.draftMode} onNewResearch={() => openDraft("research")}
       onTaskCreated={(created, text) => { tabs.replace(tab.id, { id: `task-${created.id}`, title: created.title, kind: "task", entityId: created.id }); props.onTaskCreated(created, text); }} />;
   }
-  return <WorkspaceLoadingProvider><PaperWritingContext.Provider value={{ ...paper, setReading: reviewPaperSource }}><ResearchPaperIntakeContext.Provider value={collectResearchMaterial}>
+  return <WorkspaceLoadingProvider><PaperWritingContext.Provider value={{ ...paper, setReading: reviewPaperSource, openWriting: () => openUtility("tool-writing", "论文文稿") }}><ResearchPaperIntakeContext.Provider value={collectResearchMaterial}>
     <ProgramNavigation tasks={props.tasks} current={props.currentTaskId} members={team.participants} onOpen={id => {
       const task = props.tasks.find(item => item.id === id && item.status !== "archived");
       if (task) openTask(taskToSummary(task));

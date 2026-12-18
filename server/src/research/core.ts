@@ -2,6 +2,7 @@
  * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
+import { articleStep, verifiedArticle, reviewLength, writeReview } from "./review-writing.js";
 import { MODEL_TIMEOUT_MS } from "../runtime/budget-meter.js";
 import { verifyBranchFolder } from "./branches-files.js";
 import type { TaskState } from "../task/types.js";
@@ -85,6 +86,13 @@ export class ProjectCore implements AgentCore {
     }
     const prior = await missionResult(task, tree);
     if (prior) return prior;
+    const length = reviewLength(checkpoint);
+    if (length) return writeReview(task.id, checkpoint.goal, length, this.reason, AbortSignal.any([this.signal, AbortSignal.timeout(MODEL_TIMEOUT_MS)]));
+    return this.propose(state, tree);
+  }
+  private async propose(state: State, tree: DecisionState) {
+    const task = this.task();
+    const checkpoint = task.autonomy!;
     const proposal = parseProposal(await this.strategy("decide", { goal: checkpoint.goal, state: this.forModel(state), tree, previous: checkpoint.learning }, AbortSignal.any([this.signal, AbortSignal.timeout(MODEL_TIMEOUT_MS)])));
     const draft = await reviewProposal(task.cwd, tree, proposal);
     if (draft) return draft;
@@ -132,6 +140,11 @@ export class ProjectCore implements AgentCore {
   }
   async reflect(result: Result) {
     const task = this.task();
+    const article = articleStep(task.id, task.autonomy!.plan);
+    if (article) {
+      if (!result.evaluation?.passed) throw Error("文稿保存失败，请检查项目目录与写入权限");
+      return verifiedArticle(task.cwd, article);
+    }
     const literature = literatureEvidence(result, task.autonomy!.lastResult, task.autonomy!.component?.result);
     const discovery = discoveryFor(task.autonomy!, result);
     const context = { goal: task.autonomy!.goal, plan: task.autonomy!.plan, ...(discovery ? { discovery } : {}),

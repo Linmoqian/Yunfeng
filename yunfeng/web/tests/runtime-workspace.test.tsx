@@ -1,5 +1,5 @@
 // 使用真实工作台和 HTTP / 事件边界核对侧栏及标签，不依赖刷新页面。
-// Created on 2026-12-17
+// Created on 2026-12-18
 // @author: https://github.com/Linmoqian
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { App } from "antd";
@@ -184,4 +184,25 @@ test("待确认验收条件计一次并定位原任务，确认后消失，等�
   } };
   act(() => sources.get("/api/tasks/events")!.emit({ type: "task_updated", taskId: review.id, seq: 15, data: server.value }));
   await waitFor(() => expect(screen.getByRole("button", { name: "工作台通知，待处理 1 条" })).toBeTruthy());
+});
+
+test("科研综述一键打开论文文稿，重开保留已有编辑并避免重复追加", { timeout: 50000 }, async () => {
+  const done = { ...task, status: "completed", mode: "research",
+    runtime: { ...task.runtime, business: "research", actual: "completed" },
+    autonomy: { phase: "COMPLETED", cycle: 4, maxCycles: 20, reason: "已验收", termination: { kind: "verified" } },
+  };
+  const content = "# 公共卫生综述\n\n这里是正文。\n\n## 参考文献\n\n来源示例";
+  const messages = [{ id: "request", role: "user", content: "写综述" }, { id: "result", role: "assistant", content }];
+  page([done], path => path.includes("/conversation") ? Response.json({ context: { messages } }) : undefined);
+  await screen.findByLabelText("输入消息", {}, { timeout: 18000 });
+  const open = await screen.findByText("在论文文稿中打开", {}, { timeout: 6000 });
+  fireEvent.click(open);
+  const title = await screen.findByLabelText("文稿标题", {}, { timeout: 5000 }) as HTMLInputElement;
+  expect(title.value).toBe("公共卫生综述");
+  fireEvent.change(title, { target: { value: "编辑后的标题" } });
+  fireEvent.click(screen.getByRole("tab", { name: "原任务标题" }));
+  fireEvent.click(await screen.findByRole("button", { name: "在论文文稿中打开" }));
+  expect((await screen.findByLabelText("文稿标题") as HTMLInputElement).value).toBe("编辑后的标题");
+  fireEvent.click(screen.getByText("预览"));
+  expect(await within(screen.getByRole("tabpanel", { name: "论文文稿" })).findByText("这里是正文。")).toBeTruthy();
 });

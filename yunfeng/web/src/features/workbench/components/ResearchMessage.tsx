@@ -1,8 +1,12 @@
 /* 科研消息的轻量分类呈现，展示原文，方法按需展开，授权步骤完整可见。
- * Created on 2026-10-19
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
-import { CircleCheck, ClipboardList, FlaskConical, Info, TriangleAlert } from "lucide-react";
+import { useContext } from "react";
+import { Button, Popconfirm } from "antd";
+import { PaperWritingContext } from "../hooks/usePaperWriting";
+import { MAX_PAPER_BYTES, paperByteLength } from "../paperWriting";
+import { FilePenLine, CircleCheck, ClipboardList, FlaskConical, Info, TriangleAlert } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { summarizeConclusion } from "../researchConclusion";
@@ -22,16 +26,22 @@ export function ResearchMarkdown({ text, allowImages = true }: { text: string; a
 }
 
 /** 只识别现有 Runtime 前缀，未识别正文继续按 Markdown 展示。 */
+function methodParts(kind: string, body: string) {
+  // 兼容旧反思中明确位于实测结果之前的执行描述，不推断或改写指标。
+  const marker = kind === "实验结论" ? /实测结果：|脚本实测/.exec(body) : null;
+  const prefix = marker ? body.slice(0, marker.index).trim() : "";
+  const separateMethod = prefix && /写入|运行/.test(prefix) && !/风险|失败|限制|需|假设|未|待|错误|异常|不确定/.test(prefix);
+  return { marker, prefix, separateMethod };
+}
+
 export function ResearchMessage({ text }: { text: string }) {
+  if (/^# [^\n]+\n/.test(text) && /^## 参考文献\s*$/m.test(text)) return <ReviewDraft text={text} />;
   const match = /^(实验结论|研究完成|需要处理|计划|方式)：/.exec(text);
   if (!match) return <ResearchMarkdown text={text} />;
   const kind = match[1] as keyof typeof kinds;
   const { label, icon: Icon } = kinds[kind];
   const body = text.slice(match[0].length).trim();
-  // 兼容旧反思中明确位于实测结果之前的执行描述，不推断或改写指标。
-  const marker = kind === "实验结论" ? /实测结果：|脚本实测/.exec(body) : null;
-  const prefix = marker ? body.slice(0, marker.index).trim() : "";
-  const separateMethod = prefix && /写入|运行/.test(prefix) && !/风险|失败|限制|需|假设|未|待|错误|异常|不确定/.test(prefix);
+  const { marker, prefix, separateMethod } = methodParts(kind, body);
   const summary = kind === "实验结论" ? summarizeConclusion(body) : null;
   const compact = Boolean(summary?.metrics.length);
   const verdict = summary?.metrics.some((metric) => metric.status === "failed") ? "failed" : summary?.metrics.some((metric) => metric.status === "passed") ? "passed" : undefined;
@@ -83,5 +93,35 @@ export function ResearchApprovalPlan({ message }: { message: string }) {
       : <><span>运行</span><pre>{[step.program, ...step.args.map((arg) => JSON.stringify(arg))].join(" ")}</pre></>}
     </li>)}</ol>
     <div className={styles.acceptance}><span>验收</span><code>{c.kind === "file_exists" ? `${c.path} 存在` : `${c.path} · ${c.key} ${c.operator} ${c.value}`}</code></div>
+  </section>;
+}
+
+function ReviewDraft({ text }: { text: string }) {
+  const paper = useContext(PaperWritingContext);
+  if (!paper?.openWriting) return <ResearchMarkdown text={text} allowImages={false} />;
+  const title = text.slice(2, text.indexOf("\n")).trim();
+  const { body, name } = paper.workspace;
+  const present = body.includes(text);
+  const append = !present && Boolean(body.trim());
+  const next = append ? body + "\n\n" + text : text;
+  const oversized = paperByteLength(next) > MAX_PAPER_BYTES;
+  const { openWriting, updateWorkspace } = paper;
+  function open() {
+    if (!present) updateWorkspace({ name: name || title.slice(0, 200), body: next });
+    openWriting();
+  }
+  const action = <Button size="small" disabled={!paper.ready || oversized} icon={<FilePenLine size={14} />}
+    onClick={append ? undefined : open}>在论文文稿中打开</Button>;
+  return <section className={styles.card} aria-label="综述文稿">
+    <div className={styles.body}><strong>{title}</strong>
+      <p>正文 {text.split(/^## 参考文献/m)[0].replace(/^#+.*$/gm, "").match(/\p{Script=Han}/gu)?.length} 个汉字</p>
+    </div>
+    <div className={styles.method}>
+      {append ? <Popconfirm title="保留现有文稿，将综述追加到文末？" okText="追加" cancelText="取消" onConfirm={open}>{action}</Popconfirm> : action}
+      {oversized && <p role="status">合并后超过 64 KiB，请先复制正文并另存。</p>}
+    </div>
+    <Details className={styles.method} label="查看全文与参考文献">
+      <div className={styles.body}><ResearchMarkdown text={text} allowImages={false} /></div>
+    </Details>
   </section>;
 }

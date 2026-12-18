@@ -2,6 +2,7 @@
  * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
+import { ShortReview, checkArticle, isWriting, writingPolicy } from "./review-writing.js";
 import { createAgentSessionFromServices, getAgentDir, SessionManager, type SettingsManager } from "../agent/sdk.js";
 import { researchResources, type ResearchResources } from "./resources.js";
 import { InvalidModelOutput, ModelFailure, type Trace, type UsageReporter } from "./inference.js";
@@ -116,7 +117,7 @@ function validateOutput(phase: Phase, context: unknown, output: string) {
 }
 
 async function modelOutput(session: Session, phase: Phase, context: unknown, prompt: string, signal: AbortSignal,
-  report?: UsageReporter, check?: Options["checkResponse"]) {
+  report?: UsageReporter, check?: Options["checkResponse"], partial?: ShortReview) {
   await session.prompt(prompt, { expandPromptTemplates: false });
   signal.throwIfAborted();
   const message = [...session.messages].reverse().find(m => m.role === "assistant");
@@ -129,6 +130,11 @@ async function modelOutput(session: Session, phase: Phase, context: unknown, pro
   const output = message.content.map(p => p.type === "text" ? p.text : "").join("");
   if (output.length > 100000) throw new Error("模型结果过长");
   check?.(output, message.content.some(part => part.type === "toolCall"));
+  return responseValue(context, output, phase, session, partial);
+}
+
+function responseValue(context: unknown, output: string, phase: Phase, session: Session, partial?: ShortReview) {
+  if (isWriting(context)) return checkArticle(partial ? partial.combine(output) : output, context.articleLength, context.sources.length);
   try { return validateOutput(phase, context, output); }
   catch (error) {
     // 纠错在空会话中进行。超出模型整个窗口的无效响应视为异常，禁止自动重发。
@@ -154,7 +160,7 @@ function stagePrompt(session: Session, model: { contextWindow: number; maxTokens
     const limit = Math.min(available, budget.limit);
     return boundedResearchPrompt(phase, context, { limit, compactAt: limit * 0.75, compactTo: limit * 0.6 });
   }
-  const retry = correction ? { validation_error: correction, instruction: "按本阶段契约纠正结构并返回完整 JSON，不执行动作。" } : {};
+  const retry = correction ? { validation_error: correction, instruction: isWriting(context) ? "按补正要求输出 Markdown。" : "按本阶段契约纠正结构并返回完整 JSON，不执行动作。" } : {};
   for (const limit of [600, 120]) {
     const prompt = JSON.stringify({ phase, context: promptContext(phase, context, limit), ...retry });
     if (Buffer.byteLength(prompt) <= available) return prompt;
@@ -164,9 +170,15 @@ function stagePrompt(session: Session, model: { contextWindow: number; maxTokens
 }
 
 /** 每次纠正建立全新的无工具会话，避免 SDK 按旧会话恢复无效草稿。 */
+function retryDetails(error: InvalidModelOutput) {
+  if (error instanceof ShortReview) return { partial: error, correction: error.correction };
+  return { partial: undefined, correction: error.message };
+}
+
 async function requestStage(open: () => Promise<Session>, source: Omit<Parameters<Trace>[0], "model">,
   signal: AbortSignal, { trace, checkResponse, singleAttempt }: Options) {
   const { phase, context } = source;
+  let partial: ShortReview | undefined;
   let correction: string | undefined;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     signal.throwIfAborted();
@@ -182,12 +194,12 @@ async function requestStage(open: () => Promise<Session>, source: Omit<Parameter
         ...source, model: { provider: selected.provider, modelId: selected.id },
         tokenCeiling: selected.contextWindow + selected.maxTokens,
       };
-      const request = (report?: UsageReporter) => modelOutput(session, phase, context, prompt, signal, report, checkResponse);
+      const request = (report?: UsageReporter) => modelOutput(session, phase, context, prompt, signal, report, checkResponse, partial);
       return await (trace ? trace(input, request) : request());
     } catch (error) {
       if (singleAttempt || !(error instanceof InvalidModelOutput) || attempt > 0) throw error;
       if (session.model) assertResearchRetryFits(error.message, [], researchInputBudget(session.model, session.systemPrompt));
-      correction = error.message;
+      ({ partial, correction } = retryDetails(error));
     } finally { signal.removeEventListener("abort", abort); session.dispose(); }
   }
 }
@@ -223,7 +235,8 @@ export function piReasoner(cwd: string, model?: TaskModelRef, options: Options =
     // 每次外部请求都需独立登记，禁止 SDK 在单次活动里重发或触发额外压缩请求。
     if (options.trace) settings.applyOverrides({ retry: { enabled: false, provider: { maxRetries: 0 } }, compaction: { enabled: false } });
     const phaseContract = options.checkResponse && phase === "decide" ? assessmentContract : policyFor(phase, context);
-    const resourceLoader = await researchResources(cwd, agentDir, phase, `${researchPolicy}\n${phaseContract}`, options);
+    const policy = isWriting(context) ? writingPolicy : researchPolicy + "\n" + phaseContract;
+    const resourceLoader = await researchResources(cwd, agentDir, phase, policy, options);
     signal.throwIfAborted();
     const services = { cwd, agentDir, settingsManager: settings, modelRuntime, resourceLoader, diagnostics: [] };
     const scope = await resolveVisibleModels(services.modelRuntime, settings.getEnabledModels());
@@ -239,7 +252,7 @@ export function piReasoner(cwd: string, model?: TaskModelRef, options: Options =
       })).session;
     };
     return requestStage(open, {
-      phase, context, policy: researchPolicy + phaseContract, skills: resourceLoader.getAppendSystemPrompt(),
+      phase, context, policy, skills: resourceLoader.getAppendSystemPrompt(),
     }, signal, options);
   };
 }
