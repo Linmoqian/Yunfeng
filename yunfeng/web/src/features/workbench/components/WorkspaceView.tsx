@@ -235,7 +235,7 @@ function useSelectedTab(props: WorkspaceViewProps, tabs: ReturnType<typeof useWo
       if (task) tabs.open({ id: `task-${task.id}`, title: task.title, kind: "task", entityId: task.id });
     } else if (props.currentSessionId) {
       const session = props.sessions.find((item) => item.id === props.currentSessionId);
-      if (session) tabs.open({ id: `session-${session.id}`, title: session.name || session.firstMessage || "旧会话", kind: "session", entityId: session.id });
+      if (session) tabs.open({ id: `session-${session.id}`, title: sessionToLegacySummary(session).title, kind: "session", entityId: session.id });
     }
     // 仅响应选择和初始数据到达，状态更新不抢占正在浏览的工具标签。
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -257,7 +257,7 @@ function workspaceTabActions(props: WorkspaceViewProps, tabs: ReturnType<typeof 
   function resolveTitle(tab: WorkspaceTab): string {
     const task = props.tasks.find((item) => tab.kind === "task" && item.id === tab.entityId);
     const session = props.sessions.find((item) => tab.kind === "session" && item.id === tab.entityId);
-    return tab.renamed ? tab.title : task?.title ?? session?.name ?? tab.title;
+    return tab.renamed ? tab.title : task?.title ?? (session ? sessionToLegacySummary(session).title : tab.title);
   }
   return { activate, close, reopen, resolveTitle };
 }

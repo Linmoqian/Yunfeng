@@ -146,10 +146,13 @@
 .tabInk { position: absolute; inset: auto 12px 0; height: 2px; background: var(--yf-brand-primary); border-radius: 2px; pointer-events: none; }
 .tab[data-active="true"] .tabLabel { font-weight: 600; }
 .tab[data-active="true"] .tabLabel svg, .newChat svg { color: var(--yf-brand-primary); }
-.navigation .newChat { background: color-mix(in srgb, var(--yf-brand-primary) 9%, var(--yf-bg-canvas)); }
+.start { display: flex; align-items: center; gap: 4px; }
+.navigation .newChat { flex: 1; min-width: 0; margin: 0; padding-block: 6px; background: transparent; box-shadow: none; border: 0; }
+.navigation .newChat svg { color: var(--yf-text-primary); }
+.panel[data-compact="true"] .start { flex-direction: column; }
 .navigation .newChat:hover { background: color-mix(in srgb, var(--yf-brand-primary) 16%, var(--yf-bg-canvas)); }
 .navigation .search:focus-within { background: var(--yf-bg-canvas); border-color: var(--yf-brand-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--yf-brand-primary) 10%, transparent); }
-.navigation .conversationRow[data-active="true"] { background: var(--yf-bg-canvas); box-shadow: inset 3px 0 var(--yf-brand-primary); }
+.navigation .conversationRow[data-active="true"] { background: color-mix(in srgb, var(--yf-text-primary) 7%, var(--yf-bg-secondary)); box-shadow: none; }
 .conversationRow[data-active="true"] .navButton { font-weight: 600; }
 @media (prefers-reduced-motion: no-preference) {
   .navButton, .iconButton, .panelHeader button, .tab, .conversationRow, .search { transition: background-color 150ms, color 150ms, border-color 160ms, box-shadow 160ms, opacity 140ms, transform 140ms; }
@@ -186,4 +189,26 @@
 @media (prefers-reduced-motion: no-preference) {
   .dockTarget { transition: background-color 140ms; }
   .dockTarget span { transition: transform 160ms ease-out; }
+}
+
+/* 新会话的标题、输入和起步操作一起居中，已有消息仍然底部输入。 */
+.shell :global(.focus-panel--inline .focus-panel__body):has([data-welcome]) {
+  overflow-y: auto; justify-content: safe center; padding-block: 12px clamp(12px, 7vh, 72px);
+}
+.shell :global(.focus-panel--inline .conversation-section):has([data-welcome]) {
+  flex: none; width: 100%; max-width: 760px; margin-inline: auto; overflow: visible;
+}
+.navigation .search { margin: 8px 2px; background: var(--yf-bg-canvas); }
+.navigation .sectionLabel { padding-inline: 9px; font-size: 12px; }
+.navigation .conversationRow .navButton { font-size: 13px; min-height: 34px; }
+.navigation .navFooter { border: 0; gap: 2px; }
+.navigation .navFooter .navButton { font-size: 13px; }
+@media (min-width: 656px) {
+  .panel:has(.navigation) { border-color: transparent; background: var(--yf-bg-secondary); }
+  .body .center { border-color: var(--yf-border-divider); border-radius: var(--yf-radius-md); }
+  .panel:has(.navigation) .panelHeader { padding-inline: 16px; }
+  .navigation { padding-inline: 8px; }
+}
+@media (max-height: 540px) {
+  .shell :global(.focus-panel--inline .focus-panel__body):has([data-welcome]) { padding-block: 4px; }
 }

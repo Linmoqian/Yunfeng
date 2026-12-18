@@ -2,11 +2,11 @@
  * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
-.dock { flex: none; width: min(820px, calc(100% - 40px)); margin: 0 auto; padding: 8px 0 max(16px, env(safe-area-inset-bottom)); }
+.dock { flex: none; width: min(760px, calc(100% - 40px)); margin: 0 auto; padding: 8px 0 max(16px, env(safe-area-inset-bottom)); }
 .composer { min-width: 0; padding: 0 0 8px; border: 1px solid var(--yf-border-divider); border-radius: 24px; background: var(--yf-bg-canvas); box-shadow: 0 4px 22px rgb(0 0 0 / 4%), 0 1px 3px rgb(0 0 0 / 3%); transition: border-color 140ms ease, box-shadow 140ms ease; }
 .composer:focus-within { border-color: var(--yf-border-default); box-shadow: 0 4px 24px rgb(0 0 0 / 5%); }
 .composer textarea { display: block; min-height: 56px !important; padding: 13px 14px 8px; resize: none; border: 0 !important; border-radius: 24px; background: transparent !important; box-shadow: none !important; font-size: 14px; line-height: 1.6; }
-.composer textarea.message { min-height: 76px !important; }
+.composer textarea.message { min-height: 64px !important; }
 .composer textarea::placeholder { color: var(--yf-text-tertiary); }
 .footer { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 8px 0 14px; }
 .mode { display: inline-flex; flex: none; align-items: center; gap: 5px; min-height: 26px; padding: 2px 8px; border: 1px solid color-mix(in srgb, var(--yf-brand-primary) 12%, var(--yf-border-divider)); border-radius: 999px; background: color-mix(in srgb, var(--yf-brand-primary) 4%, var(--yf-bg-canvas)); color: var(--yf-brand-primary); font-size: 12px; }
@@ -15,7 +15,7 @@
 .model > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .actions { display: flex; flex: none; align-items: center; gap: 6px; }
 .actions button:global(.ant-btn) { flex: none; min-width: 30px; height: 30px; box-shadow: none; }
-.submit:global(.ant-btn), .stop:global(.ant-btn) { width: 30px; }
+.submit:global(.ant-btn), .stop:global(.ant-btn) { width: 30px; padding-inline: 0; }
 .stop:global(.ant-btn) { border-color: var(--yf-border-divider); color: var(--yf-text-secondary); }
 .stop:global(.ant-btn):not(:disabled):hover { border-color: var(--yf-border-default); color: var(--yf-text-primary); background: var(--yf-bg-secondary); }
 .submit:global(.ant-btn), .queue:global(.ant-btn) { border: 0; color: var(--yf-bg-canvas); background: var(--yf-text-primary); }
@@ -39,4 +39,22 @@
   .submit svg { transition: transform 160ms ease-out; }
   .submit:enabled:hover svg { transform: translateY(-2px); }
   .submit:enabled:active svg { transform: scale(.85); }
+}
+
+.ideas { display: flex; min-height: 48px; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; padding-top: 8px; }
+.ideas button {
+  display: inline-flex; align-items: center; gap: 7px; padding: 7px 11px; border-radius: var(--yf-radius-md);
+  border: 0; font-size: 13px; color: var(--yf-text-secondary); background: transparent; cursor: pointer;
+}
+.ideas button:hover, .ideas button:focus-visible { color: var(--yf-text-primary); background: var(--yf-bg-secondary); }
+.ideas svg { color: var(--yf-text-tertiary); }
+.footer .model, .footer .mode { background: transparent; border: 0; padding-inline: 3px; color: var(--yf-text-secondary); }
+.actions .submit:global(.ant-btn) { width: 32px; min-width: 32px; height: 32px; padding: 0; border-radius: 50%; }
+@media (prefers-reduced-motion: no-preference) {
+  .ideas button { transition: background 150ms, color 150ms, transform 150ms; }
+  .ideas button:active { transform: scale(.97); }
+}
+@media (max-width: 480px) {
+  .ideas { gap: 2px; }
+  .ideas button { padding-inline: 5px; gap: 4px; font-size: 12px; }
 }

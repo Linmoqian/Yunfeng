@@ -11,6 +11,8 @@ import { SESSION_ENTER } from "../workspaceMotion";
 import { ResearchSetupBar, type ResearchDraftConfig } from "./ResearchSetupBar";
 import styles from "./ConversationWelcome.module.css";
 
+const headings = { development: "接下来做什么？", research: "想研究什么？" };
+
 interface Props {
   mode: "development" | "research";
   onModeChange: (mode: "development" | "research") => void;
@@ -21,10 +23,10 @@ export function ConversationWelcome({ mode, onModeChange, researchConfig, onRese
   const reduced = useReducedMotion();
   const [keyboard, setKeyboard] = useState(false);
   const instant = Boolean(reduced || keyboard);
-  return <section className={styles.welcome} aria-label="新会话欢迎页">
+  return <section className={styles.welcome} data-welcome={mode} aria-label="新会话欢迎页">
     <motion.img initial={false} animate={{ rotate: instant ? 0 : mode === "research" ? -6 : 0, y: instant ? 0 : mode === "research" ? -4 : 0 }}
-      transition={{ type: "spring", stiffness: 260, damping: 19 }} src={cloudMascot} alt="云枫吉祥物" width={112} height={112} />
-    <h1>今天想完成什么？</h1>
+      transition={{ type: "spring", stiffness: 260, damping: 19 }} src={cloudMascot} alt="云枫吉祥物" width={68} height={68} />
+    <h1>{headings[mode]}</h1>
     <Segmented
       className={styles.modeSelector}
       data-instant={instant || undefined}

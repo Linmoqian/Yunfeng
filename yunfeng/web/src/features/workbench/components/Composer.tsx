@@ -3,7 +3,7 @@
  * @author: https://github.com/Linmoqian
  */
 import { Button, Input } from "antd";
-import { ArrowUp, Code2, FlaskConical, ListEnd, Square, Zap } from "lucide-react";
+import { ArrowUp, BookOpen, Bug, Files, ListChecks, ScanSearch, Code2, FlaskConical, ListEnd, Square, Zap } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
 import styles from "./Composer.module.css";
 import type { ResearchOptions } from "../../../services/taskService";
@@ -101,6 +101,10 @@ export function Composer({ isDraft, research = false, status, changes, queued, m
         <SubmissionActions {...{showStop, stopping, offline, onStop, sending, disabled, queueing, isLegacy}} />
       </div>
     </form>
+    <DraftIdeas visible={isDraft} draft={draft} research={research} onSelect={text => {
+      setDraft(text);
+      document.getElementById(messageId)?.focus();
+    }} />
     </div>
   );
 }
@@ -119,7 +123,7 @@ function FrozenInput({ frozen, changes, status, onNewResearch }: Pick<ComposerPr
 function placeholder(research: boolean, isDraft: boolean, running: boolean) {
   if (research) return isDraft ? "输入研究目标，发送后核对…" : "补充目标，重新规划…";
   if (running) return "Agent 正在运行，消息将排入下一轮";
-  return isDraft ? "输入后建立新对话" : "给 Yunfeng 发送消息";
+  return isDraft ? "描述任务，或询问项目中的问题…" : "给 Yunfeng 发送消息";
 }
 
 type ActionProps = Pick<ComposerProps, "stopping" | "offline" | "onStop" | "sending" | "isLegacy"> & {
@@ -150,5 +154,27 @@ function SubmissionActions({showStop, stopping, offline, onStop, sending, disabl
       aria-label={submitLabel}
       title={submitLabel}
     >{queueing ? "排队" : null}</Button>
+  </div>;
+}
+
+const developmentIdeas = [
+  [Files, "了解项目", "请梳理当前项目的目录结构、主要入口和本地运行方式。"],
+  [ScanSearch, "审查改动", "请检查当前未提交的改动，按风险列出问题和对应的验证方法。"],
+  [Bug, "排查问题", "请帮我定位问题，先分析可能的原因和复现方法。现象是："],
+] as const;
+const researchIdeas = [
+  [BookOpen, "文献综述", "请围绕以下主题整理文献综述，标明可核查的来源和研究局限："],
+  [ListChecks, "梳理证据", "请对比以下观点的支持证据、反例和不确定性："],
+] as const;
+
+function DraftIdeas({ visible, draft, research, onSelect }: {
+  visible: boolean; draft: string; research: boolean; onSelect: (text: string) => void;
+}) {
+  if (!visible) return null;
+  const ideas = research ? researchIdeas : developmentIdeas;
+  return <div className={styles.ideas}>
+    {!draft && ideas.map(([Icon, label, text]) => <button key={label} type="button" onClick={() => onSelect(text)}>
+      <Icon size={15} aria-hidden="true" />{label}
+    </button>)}
   </div>;
 }

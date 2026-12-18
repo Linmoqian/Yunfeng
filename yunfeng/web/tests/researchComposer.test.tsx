@@ -1,5 +1,5 @@
 /* 会话输入的发送、排队、失败保留和键盘规则。
- * Created on 2026-12-03
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { afterEach, expect, test, vi } from "vitest";
@@ -67,4 +67,15 @@ test("中文输入候选确认不提交，Shift+Enter 换行，Enter 提交", as
   expect(input.value).toBe("首行\n次行");
   await userEvent.keyboard("{Enter}");
   expect(onSubmit).toHaveBeenCalledExactlyOnceWith("首行\n次行");
+});
+
+test("新会话选择建议后聚焦输入框，保留编辑权且不会自动发送", async () => {
+  const onSubmit = vi.fn();
+  render(<Composer {...props} isDraft running={false} streamStatus="idle" onSubmit={onSubmit} onStop={vi.fn()} />);
+  await userEvent.click(screen.getByRole("button", { name: "了解项目" }));
+  const input = screen.getByRole("textbox") as HTMLTextAreaElement;
+  expect(input.value).toContain("项目");
+  expect(document.activeElement).toBe(input);
+  expect(onSubmit).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "了解项目" })).toBeNull();
 });
