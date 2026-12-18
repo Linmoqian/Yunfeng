@@ -1,5 +1,5 @@
 /* 移动端首屏、任务、工具与数据边界验收
- * Created on 2026-12-15
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 // @vitest-environment jsdom
@@ -263,4 +263,27 @@ it("项目新建等待首次发送，失败保留草稿，重试沿用项目及�
     cwd: "/Projects/实验记录", model: { provider: "demo", modelId: "fast" },
   });
   await screen.findByText(/已收到你的任务/);
+});
+
+it("输入工具与模型菜单逐层返回焦点，点击输入区收起并保留草稿", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(screen.getByText("体验演示"));
+  const input = await screen.findByLabelText("消息");
+  await user.type(input, "草稿");
+  const more = screen.getByTitle("更多输入选项");
+  await user.click(more);
+  const model = screen.getByLabelText("选择模型");
+  await user.click(model);
+  await user.tab();
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(model);
+  expect(model.getAttribute("aria-expanded")).toBe("false");
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(more);
+  expect(more.getAttribute("aria-expanded")).toBe("false");
+  await user.click(more);
+  await user.click(input);
+  expect(screen.queryByLabelText("选择模型")).toBeNull();
+  expect(screen.getByDisplayValue("草稿")).toBe(input);
 });

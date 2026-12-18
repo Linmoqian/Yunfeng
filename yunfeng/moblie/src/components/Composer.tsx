@@ -1,8 +1,8 @@
 /* 会话和新建任务共用的模型选择、输入与发送区域
- * Created on 2026-12-17
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, Plus, Square, SquareTerminal } from "lucide-react";
 
 interface Props {
@@ -19,6 +19,17 @@ interface Props {
 export function Composer({ value, onChange, disabled, isStreaming, onSend, onAbort, terminal, children }: Props) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const [more, setMore] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!more) return;
+    function dismiss(event: PointerEvent) {
+      if (!(event.target instanceof Node)) return;
+      if (!menu.current?.contains(event.target) && !trigger.current?.contains(event.target)) setMore(false);
+    }
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [more]);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -29,10 +40,15 @@ export function Composer({ value, onChange, disabled, isStreaming, onSend, onAbo
     if (value.trim() && !disabled && !isStreaming) void onSend(value.trim());
   };
   return <div className="composer">
-    <div className="composer-inner">
-      <button className="composer-plus" title="更多输入选项" aria-expanded={more}
+    <div className="composer-inner" onKeyDown={event => {
+      if (!more || event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+      event.preventDefault();
+      setMore(false);
+      trigger.current?.focus();
+    }}>
+      <button ref={trigger} className="composer-plus" title="更多输入选项" aria-expanded={more}
         onClick={() => setMore(!more)}><Plus size={21} /></button>
-      {more && <div className="compose-actions">
+      {more && <div ref={menu} className="compose-actions">
         {children}
         <button onClick={() => { setMore(false); terminal(); }}><SquareTerminal size={16} />终端</button>
       </div>}

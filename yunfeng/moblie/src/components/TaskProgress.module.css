@@ -1,5 +1,5 @@
 /* 沿用会话的分隔线和色彩，移动端保留 44 像素触摸高度。
- * Created on 2026-12-17
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .progress { border-bottom: 1px solid var(--yf-border-divider); flex: none; min-width: 0; }
@@ -34,3 +34,10 @@
 .records dd { margin: 0; overflow-wrap: anywhere; }
 .records code { display: block; font-size: 12px; user-select: text; }
 @media (hover: hover) { .toggle:hover { background: var(--yf-bg-secondary); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .toggle { transition: background-color 140ms; }
+  .toggle > svg { transition: transform 180ms ease-out; }
+  .records { animation: reveal 160ms ease-out; }
+}
+@keyframes reveal { from { opacity: 0; transform: translateY(-4px); } }

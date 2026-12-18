@@ -1,5 +1,5 @@
 /* 项目首页、会话、设备选择及演示工具的布局
- * Created on 2026-12-15
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 /* 移动端浅色用中性灰区分层级，保留枫叶和任务状态色。 */
@@ -48,7 +48,56 @@
 .mobile-root [hidden] { display: none; }
 .mobile-root .icon-button { width: 40px; height: 40px; }
 .mobile-root button:disabled { cursor: default; opacity: .55; }
-.mobile-root button:not(:disabled):active { transform: scale(.97); }
+.mobile-root button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.mobile-root button:not(:disabled):active { opacity: .78; }
+.mobile-root :is(.session-tools, .drawer-toggle, .member-icon, .member-count, .member-assign, .pending-tag, .composer-plus) { flex-shrink: 0; }
+.mobile-root :is(.member-name, .message-content, .chat-title, .task-board, .board-column, .rustdesk-info) { min-width: 0; }
+.mobile-root :is(.member-name, .tool-chip, .message-content, .action-sheet-header strong, .empty-hint, .settings-sheet, .demo-files button) {
+  overflow-wrap: anywhere;
+}
+.mobile-root :is(.member-count, .board-column-count) {
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--surface-muted);
+  font-variant-numeric: tabular-nums;
+}
+.mobile-root :is(.team-view, .action-sheet, .settings-sheet, .model-menu, .approval-stack, .task-board-scroll) { overscroll-behavior: contain; }
+.mobile-root .toast { width: max-content; max-width: calc(100% - 32px); overflow-wrap: anywhere; bottom: calc(20px + var(--bottom)); }
+.mobile-root .field-row-actions, .mobile-root .remote-footer { flex-wrap: wrap; }
+.mobile-root .rustdesk-body { overflow-y: auto; }
+.mobile-root .rustdesk-field strong { user-select: text; }
+.mobile-root .pc-picker > button:has(svg:last-child:not(:first-child)) { background: var(--surface-muted); }
+.workspace .markdown-body table { display: block; overflow-x: auto; }
+.workspace .markdown-body :is(th, td) { min-width: 6em; }
+.workspace .composer-inner:focus-within, .mobile-root .field-label input:focus-visible, .terminal-demo form:focus-within {
+  border-color: var(--yf-text-secondary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.composer-plus[aria-expanded=true] { background: var(--surface); }
+.composer-plus[aria-expanded=true] svg { transform: rotate(45deg); }
+.model-trigger[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+.mobile-root .member-heading > svg, .mobile-root .model-trigger svg { flex-shrink: 0; }
+@media (hover: hover) {
+  .workspace :is(.board-card, .drawer-nav button, .session-tools button, .reply-tools button, .composer-plus):hover {
+    background: var(--accent-soft);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-root :is(.action-sheet, .remote-panel, .model-menu, .compose-actions) {
+    transform-origin: bottom center;
+    animation: sheet-in 185ms cubic-bezier(.2,.76,.26,1);
+  }
+  .mobile-root :is(.welcome, .task-setup, .tool-view, .team-view, .task-board, .drawer-search, .member-task, .jump-bottom) {
+    animation: message-in 175ms ease-out;
+  }
+  .mobile-root :is(.composer-plus, .member-heading, .group-toolbar) svg, .model-trigger svg:last-child {
+    transition: transform 175ms ease-out;
+  }
+  .mobile-root :is(button, .member-task, .board-card, .session-item-wrap, .composer-inner, .field-label input) {
+    transition: color 140ms, background-color 140ms, border-color 140ms, box-shadow 140ms, opacity 120ms, transform 140ms;
+  }
+  .mobile-root :is(.icon-button, .composer-plus, .composer-button, .profile, .new-task):not(:disabled):active { transform: scale(.94); }
+}
 .mobile-root .window-controls { position: absolute; top: 5px; left: 9px; z-index: 1; }
 .workspace-body, .tool-view { min-height: 0; flex: 1; }
 .workspace {
@@ -336,6 +385,16 @@
   .workspace-body .chat-header-inner { gap: 9px; }
   .workspace-body .chat-header { padding-inline: 12px; }
 }
+@media (max-width: 380px) {
+  .workspace .message-stream, .workspace .composer, .team-view, .task-board-scroll { padding-inline: 12px; }
+  .workspace-body .chat-header-inner { gap: 5px; }
+  .workspace .board-card-main { padding-left: 8px; }
+  .member-task, .member-group p { margin-left: 8px; }
+  .mobile-root .rustdesk-field { padding: 9px; gap: 6px; }
+  .mobile-root .rustdesk-field span { width: 5em; }
+  .mobile-root .task-setup { padding-inline: 14px; }
+  .workspace .approval-actions button { flex: 1; }
+}
 @media (max-height: 500px) {
   .drawer-brand { padding-block: 10px; }
   .drawer-devices { margin-block: 5px; }
@@ -363,12 +422,14 @@
 .mobile-root .welcome [data-slot=button] { font-size: 15px; }
 .mobile-root .welcome p { max-width: 270px; }
 .mobile-root .action-sheet { max-height: 100%; overflow: auto; }
-.workspace .approval-actions { justify-content: flex-end; }
+.workspace .approval-actions { justify-content: flex-end; flex-wrap: wrap; }
 .workspace .approval-actions button { min-width: 72px; }
 .workspace .model-option span { min-width: 0; overflow-wrap: anywhere; }
 
 
 @media (pointer: coarse) {
   .mobile-root .window-controls { display: none; }
+  .mobile-root :is(.field-label input, .approval-input, .task-setup select) { font-size: 16px; }
+  .workspace :is(.model-option, .task-more-button, .reply-tools button) { min-height: 40px; min-width: 40px; }
   .desktop-main .drawer-brand:has(.window-controls) { margin-top: 0; }
 }

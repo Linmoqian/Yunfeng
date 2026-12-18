@@ -1,5 +1,5 @@
 /* 在输入区向上展开当前电脑可用模型
- * Created on 2026-12-15
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { useEffect, useRef, useState } from "react";
@@ -15,6 +15,7 @@ interface ModelMenuProps {
 
 export function ModelMenu({ options, currentModel, disabled, onSelect }: ModelMenuProps) {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -28,13 +29,15 @@ export function ModelMenu({ options, currentModel, disabled, onSelect }: ModelMe
 
   return (
     <div ref={ref} style={{ position: "relative" }} onKeyDown={e => {
-      if (e.key === "Escape" && open) {
+      if (e.key === "Escape" && open && !e.nativeEvent.isComposing) {
         e.preventDefault();
+        trigger.current?.focus();
         setOpen(false);
       }
     }}>
       <button
         type="button"
+        ref={trigger}
         className="model-trigger"
         aria-label="选择模型" aria-expanded={open}
         disabled={disabled}
@@ -55,6 +58,7 @@ export function ModelMenu({ options, currentModel, disabled, onSelect }: ModelMe
                 className={`model-option${active ? " is-active" : ""}`}
                 onClick={() => {
                   setOpen(false);
+                  trigger.current?.focus();
                   void onSelect(m.provider, m.id);
                 }}
               >
