@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import userEvent from "@testing-library/user-event";
 import { App } from "antd";
 import type { TeamWorkspace } from "../src/features/workbench/hooks/useTeamWorkspace";
+import { TeamWorkbench } from "../src/features/workbench/components/TeamWorkbench";
 import { TeamChat } from "../src/features/workbench/components/TeamChat";
 import { TeamContacts } from "../src/features/workbench/components/TeamContacts";
 import { TeamNoticeBoard } from "../src/features/workbench/components/TeamNoticeBoard";
@@ -164,4 +165,19 @@ test("浏览器团队入口可用键盘浏览成员分工，不展示无法提�
   expect(screen.getByText(/执行约定的脚本/)).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "接受邀请" }));
   expect(screen.getByText(/粘贴邀请/)).toBeTruthy();
+});
+
+test("协作链接错误在弹窗内提示，修正后保留标题并保存", async () => {
+  const state = workspace({ files: [] });
+  render(<App><TeamWorkbench state={state} /></App>);
+  await userEvent.click(screen.getByRole("button", { name: "添加协作链接" }));
+  await userEvent.type(screen.getByLabelText("链接标题"), "实验结果");
+  const field = screen.getByLabelText("链接地址");
+  await userEvent.type(field, "https://");
+  await userEvent.click(screen.getByRole("button", { name: "保存链接" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("请输入完整的 HTTP 或 HTTPS 地址");
+  expect(state.saveBoard).not.toHaveBeenCalled();
+  await userEvent.type(field, "example.org/results");
+  await userEvent.click(screen.getByRole("button", { name: "保存链接" }));
+  expect(state.saveBoard).toHaveBeenCalledWith(state.board, [...state.links, { title: "实验结果", url: "https://example.org/results" }]);
 });

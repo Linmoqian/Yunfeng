@@ -1,5 +1,5 @@
 /* 成员铭牌与资料表单；使用现有字体、浅色边界和轻量胶囊。
- * Created on 2026-11-30
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 .member { display: flex; align-items: center; min-width: 0; border: 1px solid var(--yf-border-divider); border-radius: 13px; background: var(--yf-bg-canvas); }
@@ -22,18 +22,18 @@
 .info dt, .info small { color: var(--yf-text-tertiary); font-size: 10px; }
 .info dd { margin: 0; overflow-wrap: anywhere; }
 .info small { display: block; margin-top: 12px; }
-.editor { display: flex; flex-direction: column; gap: 13px; padding-top: 12px; font-family: var(--font-body); }
+.editor { container-type: inline-size; display: flex; flex-direction: column; gap: 13px; padding-top: 12px; font-family: var(--font-body); }
 .editor label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--yf-text-secondary); }
 .kindLabel { display: inline-flex; align-items: center; gap: 8px; }
 .kindLabel svg { flex: none; color: var(--yf-brand-primary); }
 .row { display: flex; gap: 12px; }
 .row > label { flex: 1; min-width: 0; }
 .settingsToggle:global(.ant-btn) { align-self: flex-start; margin-left: -6px; border-radius: 7px; color: var(--yf-text-secondary); font-size: 12px; }
-.details { display: flex; flex-direction: column; gap: 13px; padding: 12px 0; border-block: 1px solid var(--yf-border-divider); }
+.details { display: flex; flex-direction: column; max-height: max(150px, calc(100dvh - 340px)); overflow-y: auto; scrollbar-width: thin; gap: 14px; padding: 14px; background: var(--yf-bg-surface); border-radius: 12px; }
 .editor .switch { flex-direction: row; justify-content: space-between; align-items: center; }
-.hint { margin: -5px 0 0; color: var(--yf-text-tertiary); font-size: 11px; }
+.hint { margin: -6px 0 0; color: var(--yf-text-secondary); font-size: 12px; line-height: 1.65; }
 .actions { display: flex; justify-content: flex-end; gap: 6px; }
-.actions button { border-radius: 999px; font-size: 12px; }
+.actions button { border-radius: 8px; min-width: 72px; font-size: 13px; }
 .error { margin: 0; font-size: 12px; color: var(--yf-semantic-error); }
 .organization { min-width: 0; container-type: inline-size; }
 .graphToolbar { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
@@ -79,3 +79,16 @@
 .dropPreview { composes: hint from "../../../components/common/interaction/drag.module.css"; }
 .rootDrop { composes: dropChip from "../../../components/common/interaction/drag.module.css"; }
 .organization[data-dragging="true"] { -webkit-user-select: none; user-select: none; }
+
+.editor label { font-weight: 500; }
+.editor :global(.ant-select) { width: 100%; }
+.editor .settingsToggle { margin-left: 0; align-self: stretch; justify-content: flex-start; padding-inline: 0; }
+.editor .settingsToggle[aria-expanded="true"] { color: var(--yf-text-primary); }
+.error { overflow-wrap: anywhere; line-height: 1.7; }
+@container (max-width: 320px) {
+  .row { flex-direction: column; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .details, .error { animation: revealSettings .2s ease-out; }
+  @keyframes revealSettings { from { opacity: 0; transform: translateY(-4px); } }
+}

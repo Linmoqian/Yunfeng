@@ -1,5 +1,5 @@
 /* 成员铭牌编辑；权限由 Rust 保存，设备资料不表示已经连接真实机器人。
- * Created on 2026-11-30
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { Button, Input, Modal, Select, Switch } from "antd";
@@ -68,7 +68,7 @@ export function MemberEditor({ member, save, close }: { member: MemberCard | nul
   }
 
   return (
-    <Modal
+    <Modal centered
       open
       title={member ? "成员资料" : "添加成员"}
       width={420}
@@ -80,7 +80,7 @@ export function MemberEditor({ member, save, close }: { member: MemberCard | nul
     >
       <form className={styles.editor} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         <label>成员名称
-          <Input autoFocus maxLength={80} value={profile.name} disabled={saving}
+          <Input autoFocus placeholder="输入成员名称" maxLength={80} value={profile.name} disabled={saving}
             onChange={(event) => setProfile({ ...profile, name: event.target.value })} />
         </label>
         <label>身份
@@ -154,8 +154,8 @@ export function MemberEditor({ member, save, close }: { member: MemberCard | nul
         </div>}
         {failed && <p role="alert" className={styles.error}>保存未完成，草稿已保留。请检查资料后重试。</p>}
         <div className={styles.actions}>
-          <Button type="text" size="small" disabled={saving} onClick={close}>取消</Button>
-          <Button type="primary" size="small" htmlType="submit" aria-label={member ? "保存成员" : "添加成员"}
+          <Button type="text" disabled={saving} onClick={close}>取消</Button>
+          <Button type="primary" htmlType="submit" aria-label={member ? "保存成员" : "添加成员"}
             loading={saving} disabled={!profile.name.trim()}>{member ? "保存" : "添加"}</Button>
         </div>
       </form>

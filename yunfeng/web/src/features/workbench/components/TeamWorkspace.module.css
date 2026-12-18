@@ -18,7 +18,7 @@
 .fields :global(.ant-input) { height: 34px; border-radius: 9px; font-size: 13px; background: var(--yf-bg-surface); }
 .fields :global(.ant-input)::placeholder { font-size: 12px; color: var(--yf-text-tertiary); }
 .createButton:global(.ant-btn) { align-self: flex-end; height: 28px; padding-inline: 13px; border-radius: 999px; box-shadow: none; font-size: 12px; }
-.hint { margin: 4px 0 10px; color: var(--yf-text-tertiary); font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
+.hint { margin: 8px 0 10px; color: var(--yf-text-secondary); font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
 .identifier { margin: 4px 0 8px; font-family: var(--font-mono); font-size: 11px; color: var(--yf-text-secondary); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .savedTeam:global(.ant-btn) { justify-content: space-between; border-radius: 8px; font-size: 12px; }
 .joinButton:global(.ant-btn) { min-height: 32px; border-radius: 9px; }
@@ -36,10 +36,11 @@
 .nodeIdentity { margin-top: 8px; color: var(--yf-text-secondary); font-size: 11px; }
 .nodeIdentity summary { cursor: pointer; width: fit-content; }
 .nodeIdentity summary:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: 2px; }
-.invitation { display: grid; gap: 8px; margin-block: 12px; }
+.dialog, .invitation { display: grid; gap: 12px; margin-block: 16px; min-width: 0; }
 .invitation > p { margin: 0; }
+.invitation .hint { color: var(--yf-text-primary); font-size: 13px; line-height: 1.7; }
 .actions { display: flex; justify-content: flex-end; gap: 4px; padding-bottom: 6px; }
-.actions :global(.ant-btn) { color: var(--yf-text-secondary); font-size: 12px; }
+.actions :global(.ant-btn) { font-size: 13px; border-radius: 8px; }
 .chat { container-type: inline-size; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 .toolbar { display: flex; align-items: center; flex: none; gap: 10px; min-height: 55px; padding: 0 18px; border-bottom: 1px solid var(--yf-border-divider); }
 .toolbar h2 { overflow: hidden; min-width: 0; margin: 0; color: var(--yf-text-primary); font-family: var(--font-body); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
@@ -57,7 +58,7 @@
 .empty h3 { margin: 0; font-family: var(--font-body); font-size: 17px; font-weight: 500; letter-spacing: 0.02em; }
 .composer textarea:disabled { cursor: default; color: var(--yf-text-tertiary); }
 .submit:global(.ant-btn) { margin-left: auto; }
-.workbench { padding: 12px 16px; }
+.workbench { padding: 10px 14px; min-width: 0; }
 .noticeBoard { overflow: hidden; padding: 14px; margin: 4px 0 16px; border-radius: 12px; background: color-mix(in srgb, #359bdd 6%, var(--yf-bg-canvas)); }
 .boardHeader { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .boardHeader h3 { margin: 0; font-size: 13px; font-weight: 600; }
@@ -73,7 +74,7 @@
 .boardFooter { display: flex; align-items: center; gap: 5px; padding-top: 10px; border-top: 1px solid var(--yf-border-divider); font-size: 10px; color: var(--yf-text-tertiary); }
 .boardEditor { padding: 14px 0 12px; }
 .boardEditor textarea { font-size: 13px; line-height: 1.8; border-radius: 10px; background: var(--yf-bg-canvas); }
-.saveError { margin: 8px 0 0; color: var(--yf-semantic-error); font-size: 12px; }
+.saveError { margin: 6px 0; padding: 8px 10px; color: var(--yf-semantic-error); background: color-mix(in srgb, currentColor 6%, transparent); border-radius: 8px; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
 .boardActions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
 .boardActions :global(.ant-btn) { border-radius: 999px; font-size: 12px; box-shadow: none; }
 @media (max-width: 650px) { .toolbar { padding-left: 12px; gap: 6px; } .localStatus { font-size: 10px; padding-inline: 6px; } .chatLog { padding-inline: 14px; } }
@@ -108,3 +109,29 @@
   .sectionToggle, .chevron, .viewToggle { transition: none; }
 }
 .composer:has(textarea:disabled) .shortcut { display: none; }
+
+.dialog label, .invitation label { display: grid; gap: 6px; color: var(--yf-text-secondary); font-size: 13px; }
+.dialog { margin-bottom: 0; }
+.dialog .actions { padding-bottom: 0; }
+.dialog .saveError { margin: 0; }
+.peer { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.peer p { margin: 0; line-height: 1.65; }
+.peer small, .peer p { color: var(--yf-text-secondary); font-size: 12px; }
+.peer code { color: var(--yf-text-primary); font-size: 15px; letter-spacing: .08em; }
+.peer :global(.ant-btn) { height: auto; min-height: 32px; padding-inline: 6px; white-space: normal; font-size: 12px; }
+.fields .permission { flex-direction: row; gap: 10px; align-items: center; justify-content: space-between; }
+.permission :global(.ant-switch) { flex: none; }
+.fields, .nodeConnection, .nodeConnection > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.savedTeam > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.workbench :global(.ant-tabs-tab) > div > span { display: inline-flex; align-items: center; gap: 5px; }
+.workbench :global(.ant-tabs-tab) + :global(.ant-tabs-tab) { margin-left: 16px; }
+.listHeading, .listRow { display: flex; min-width: 0; align-items: center; gap: 7px; padding-block: 7px; }
+.listHeading strong, .listRow a, .listRow > span { flex: 1; min-width: 0; }
+.listRow { border-bottom: 1px solid var(--yf-border-divider); font-size: 13px; }
+.listRow a, .listRow > span { overflow-wrap: anywhere; line-height: 1.6; }
+.listRow small, .listRow > svg, .listHeading > svg { flex: none; color: var(--yf-text-secondary); }
+.listRow :global(.ant-btn) { flex: none; color: var(--yf-text-secondary); }
+.listRow a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .listRow, .saveError, .invitation > :global(.ant-input-affix-wrapper) { animation: viewIn .18s ease-out; }
+}
