@@ -34,14 +34,14 @@ export function useThemeMode(): ThemeContextValue {
 /** 生成 Ant Design 主题配置。明暗由 algorithm 切换，token 映射 Yunfeng 语义。 */
 export function buildAntdTheme(isDark: boolean, baseToken: Record<string, string | undefined>): ThemeConfig {
   const canvas = baseToken["--yf-bg-canvas"] ?? (isDark ? "#000000" : "#ffffff");
-  const surface = baseToken["--yf-bg-surface"] ?? (isDark ? "#2c2c2e" : "#fafafc");
+  const surface = baseToken["--yf-bg-surface"] ?? (isDark ? "#2c2c2e" : "#fafafa");
   const raised = baseToken["--yf-bg-elevated"] ?? (isDark ? "#333336" : "#ffffff");
-  const textPrimary = baseToken["--yf-text-primary"] ?? (isDark ? "#f5f5f7" : "#1d1d1f");
+  const textPrimary = baseToken["--yf-text-primary"] ?? (isDark ? "#f5f5f5" : "#1d1d1f");
   const textSecondary = baseToken["--yf-text-secondary"] ?? (isDark ? "#98989d" : "#6e6e73");
   const borderDivider = baseToken["--yf-border-divider"] ?? (isDark ? "#2c2c2e" : "#f0f0f0");
   const borderDefault = baseToken["--yf-border-default"] ?? (isDark ? "#3a3a3c" : "#d2d2d7");
-  const brand = baseToken["--yf-brand-primary"] ?? (isDark ? "#c3a6e0" : "#8665a6");
-  const brandHover = baseToken["--yf-brand-hover"] ?? (isDark ? "#d2bce9" : "#765594");
+  const brand = baseToken["--yf-brand-primary"] ?? (isDark ? "#d4d4d4" : "#414141");
+  const brandHover = baseToken["--yf-brand-hover"] ?? (isDark ? "#eeeeee" : "#242424");
   const onPrimary = baseToken["--yf-brand-on-primary"] ?? (isDark ? "#1d1d1f" : "#ffffff");
   const error = baseToken["--yf-semantic-error"] ?? (isDark ? "#ff453a" : "#ff3b30");
   const success = baseToken["--yf-semantic-success"] ?? (isDark ? "#30d158" : "#34c759");

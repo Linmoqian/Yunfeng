@@ -1,5 +1,5 @@
 /* 验证共享设计变量及任务看板主题。
- * Created on 2026-11-30
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import assert from "node:assert/strict";
@@ -41,7 +41,7 @@ test("运行时主题声明完整阴影，并由兼容语义映射到 yf token",
   assert.match(tokenCss, /--positive:\s*var\(--yf-semantic-success\)/);
 });
 
-test("淡紫强调色与主按钮文字在明暗主题均保持可读对比度", () => {
+test("中性灰强调色与主按钮文字在明暗主题均保持可读对比度", () => {
   const luminance = (hex: string) => {
     const rgb = hex.slice(1).match(/.{2}/g)!.map((part) => parseInt(part, 16) / 255);
     const linear = rgb.map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
@@ -54,6 +54,9 @@ test("淡紫强调色与主按钮文字在明暗主题均保持可读对比度",
   for (const mode of ["light", "dark"] as const) {
     const primary = tokenSource.color.brand.primary.$value[mode];
     const hover = tokenSource.color.brand.hover.$value[mode];
+    for (const color of [primary, hover, tokenSource.color.semantic.info.$value[mode]]) {
+      assert.match(color, /^#([0-9a-f]{2})\1\1$/i, mode + " 交互强调色使用中性灰");
+    }
     const label = tokenSource.color.brand["on-primary"].$value[mode];
     const surface = tokenSource.color.bg.surface.$value[mode];
     assert.ok(contrast(primary, label) >= 4.5, `${mode} 按钮文字`);

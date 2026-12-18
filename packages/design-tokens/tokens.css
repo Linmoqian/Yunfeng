@@ -1,17 +1,17 @@
 /* 云枫跨客户端共享入口。
- * Created on 2026-10-19
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --yf-brand-primary: #8665a6;
-  --yf-brand-hover: #765594;
+  --yf-brand-primary: #414141;
+  --yf-brand-hover: #242424;
   --yf-brand-on-primary: #ffffff;
   --yf-bg-canvas: #ffffff;
-  --yf-bg-secondary: #f5f5f7;
-  --yf-bg-surface: #fafafc;
+  --yf-bg-secondary: #f5f5f5;
+  --yf-bg-surface: #fafafa;
   --yf-bg-elevated: #ffffff;
   --yf-text-primary: #1d1d1f;
   --yf-text-secondary: #6e6e73;
@@ -21,7 +21,7 @@
   --yf-semantic-success: #34c759;
   --yf-semantic-warning: #ff9500;
   --yf-semantic-error: #ff3b30;
-  --yf-semantic-info: #8665a6;
+  --yf-semantic-info: #414141;
   --yf-shadow-color: rgb(0 0 0 / 12%);
 
   --yf-radius-none: 0;
@@ -63,14 +63,14 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --yf-brand-primary: #c3a6e0;
-    --yf-brand-hover: #d2bce9;
+    --yf-brand-primary: #d4d4d4;
+    --yf-brand-hover: #eeeeee;
     --yf-brand-on-primary: #1d1d1f;
     --yf-bg-canvas: #000000;
     --yf-bg-secondary: #1c1c1e;
     --yf-bg-surface: #2c2c2e;
     --yf-bg-elevated: #333336;
-    --yf-text-primary: #f5f5f7;
+    --yf-text-primary: #f5f5f5;
     --yf-text-secondary: #98989d;
     --yf-text-tertiary: #636366;
     --yf-border-default: #3a3a3c;
@@ -78,21 +78,21 @@
     --yf-semantic-success: #30d158;
     --yf-semantic-warning: #ff9f0a;
     --yf-semantic-error: #ff453a;
-    --yf-semantic-info: #c3a6e0;
+    --yf-semantic-info: #d4d4d4;
     --yf-shadow-color: rgb(0 0 0 / 50%);
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --yf-brand-primary: #c3a6e0;
-  --yf-brand-hover: #d2bce9;
+  --yf-brand-primary: #d4d4d4;
+  --yf-brand-hover: #eeeeee;
   --yf-brand-on-primary: #1d1d1f;
   --yf-bg-canvas: #000000;
   --yf-bg-secondary: #1c1c1e;
   --yf-bg-surface: #2c2c2e;
   --yf-bg-elevated: #333336;
-  --yf-text-primary: #f5f5f7;
+  --yf-text-primary: #f5f5f5;
   --yf-text-secondary: #98989d;
   --yf-text-tertiary: #636366;
   --yf-border-default: #3a3a3c;
@@ -100,6 +100,6 @@
   --yf-semantic-success: #30d158;
   --yf-semantic-warning: #ff9f0a;
   --yf-semantic-error: #ff453a;
-  --yf-semantic-info: #c3a6e0;
+  --yf-semantic-info: #d4d4d4;
   --yf-shadow-color: rgb(0 0 0 / 50%);
 }
