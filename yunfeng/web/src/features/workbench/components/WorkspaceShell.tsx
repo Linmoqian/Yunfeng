@@ -11,8 +11,8 @@ import { DockPanel } from "./DockPanel";
 import type { PaperSource } from "./paperSource";
 import styles from "./WorkspaceShell.module.css";
 
-export function WorkspaceShell({ navigation, workbench, children, team = false, toolPanels }: {
-  navigation: ReactNode; workbench: ReactNode; children: ReactNode; team?: boolean;
+export function WorkspaceShell({ navigation, workbench, children, team = false, inlineDockControls, toolPanels }: {
+  navigation: ReactNode; workbench: ReactNode; children: ReactNode; team?: boolean; inlineDockControls?: boolean;
   toolPanels?: {
     leftTitle: string; rightTitle: string; left: ReactNode; right: ReactNode;
     review?: { source: PaperSource; content: ReactNode };
@@ -49,7 +49,7 @@ export function WorkspaceShell({ navigation, workbench, children, team = false, 
         <div className={styles.body}>
           <DockPanel panel="navigation" title={leftTitle} dock={dock}>{toolContent("navigation", leftTitle, toolPanels?.left ?? navigation)}</DockPanel>
           <main className={styles.center} style={{ order: 1 }}>
-            <div className={styles.recall}>
+            <div className={styles.recall} data-inline={inlineDockControls}>
               <button type="button" aria-label="显示或隐藏工作区" aria-pressed={dock.layout.navigationOpen} onClick={() => dock.toggle("navigation")} title="显示或隐藏工作区"><PanelLeft size={16} /></button>
               <button type="button" aria-label="显示或隐藏工作台" aria-pressed={dock.layout.workbenchOpen} onClick={() => dock.toggle("workbench")} title="显示或隐藏工作台"><PanelRight size={16} /></button>
             </div>

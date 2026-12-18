@@ -2,9 +2,9 @@
  * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { App } from "antd";
-import type { ModelCatalog, ModelSelection, SessionSnapshot, TaskState } from "../../../services/taskService";
+import { loadTask, type ModelCatalog, type ModelSelection, type SessionSnapshot, type TaskState } from "../../../services/taskService";
 import { sessionToLegacySummary, taskToSummary, type TaskSummary } from "../taskPresentation";
 import { useWorkspaceTabs, type WorkspaceTab } from "../hooks/useWorkspaceTabs";
 import { useTeamWorkspace } from "../hooks/useTeamWorkspace";
@@ -32,12 +32,13 @@ import type { PaperSource } from "./paperSource";
 import { isResearchTool, RESEARCH_TOOLS } from "../research-tools/model";
 import { usePaperResearch } from "../hooks/usePaperResearch";
 import { ResearchPaperIntakeContext } from "./ResearchPaperIntake";
+import { WorkspaceQuickOpen, type QuickOpenFilter } from "./WorkspaceQuickOpen";
 
 const TaskFocusPanel = lazy(() => import("../TaskFocusPanel").then((module) => ({ default: module.TaskFocusPanel })));
 const TaskboardPage = lazy(() => import("../../../routes/taskboard/TaskboardPage").then((module) => ({ default: module.TaskboardPage })));
 interface WorkspaceViewProps {
   navigationLoading?: boolean; navigationError?: string | null;
-  tasks: TaskState[]; sessions: SessionSnapshot[]; summaries: TaskSummary[];
+  tasks: TaskState[]; sessions: SessionSnapshot[]; summaries: TaskSummary[]; allSummaries: TaskSummary[];
   currentTaskId: string | null; currentSessionId: string | null;
   initialMessage: { taskId: string; text: string } | null; search: string;
   modelCatalog: ModelCatalog; modelSelection: ModelSelection | null;
@@ -60,19 +61,13 @@ export function WorkspaceView(props: WorkspaceViewProps) {
   const research = isResearchTool(researchId) ? RESEARCH_TOOLS.find((tool) => tool.id === researchId) : undefined;
   useEffect(() => { if (isResearchTool(researchId)) paper.open(researchId); }, [researchId]);
   const [teamOpen, setTeamOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickFilter, setQuickFilter] = useState<QuickOpenFilter>("all");
+  const [workflowRequested, setWorkflowRequested] = useState(false);
+  const workflowOpened = useCallback(() => setWorkflowRequested(false), []);
   const team = useTeamWorkspace(teamOpen);
   const [infoContainer, setInfoContainer] = useState<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (props.currentTaskId) {
-      const task = props.tasks.find((item) => item.id === props.currentTaskId);
-      if (task) tabs.open({ id: `task-${task.id}`, title: task.title, kind: "task", entityId: task.id });
-    } else if (props.currentSessionId) {
-      const session = props.sessions.find((item) => item.id === props.currentSessionId);
-      if (session) tabs.open({ id: `session-${session.id}`, title: session.name || session.firstMessage || "旧会话", kind: "session", entityId: session.id });
-    }
-    // 仅响应选择和初始数据到达，状态更新不抢占正在浏览的工具标签。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.currentTaskId, props.currentSessionId, Boolean(props.tasks.length), Boolean(props.sessions.length)]);
+  useSelectedTab(props, tabs);
   function openDraft(draftMode?: "research") {
     setTeamOpen(false);
     tabs.open({ id: `draft-${crypto.randomUUID()}`, title: "新建会话", kind: "draft", draftMode });
@@ -84,22 +79,19 @@ export function WorkspaceView(props: WorkspaceViewProps) {
     tabs.open({ id: `${task.isLegacy ? "session" : "task"}-${task.isLegacy ? task.sessionId : task.id}`, title: task.title, kind: task.isLegacy ? "session" : "task", entityId: task.isLegacy ? task.sessionId : task.id });
     props.onOpen(task);
   }
-  function activate(id: string) {
-    tabs.setActive(id);
-    const tab = tabs.items.find((item) => item.id === id);
-    if (tab?.kind === "draft") { props.onNew(); return; }
-    const task = props.tasks.find((item) => tab?.kind === "task" && item.id === tab.entityId);
-    const session = props.sessions.find((item) => tab?.kind === "session" && item.id === tab.entityId);
-    if (task) props.onOpen(taskToSummary(task));
-    else if (session) props.onOpen(sessionToLegacySummary(session));
-  }
-  function close(id: string) { const next = tabs.close(id); if (next !== "home") activate(next); else props.onClear(); }
-  function reopen() { const tab = tabs.reopen(); if (tab) { const task = props.summaries.find((item) => item.id === tab.entityId || item.sessionId === tab.entityId); if (task) props.onOpen(task); } }
+  const { activate, close, reopen, resolveTitle } = workspaceTabActions(props, tabs);
   function openUtility(id: string, title: string) {
     setTeamOpen(false);
     if (id === "tool-writing" && !paperTaskId && props.currentTaskId) setPaperTaskId(props.currentTaskId);
     tabs.open({ id, title, kind: "utility" });
   }
+
+  function openQuickOpen(filter: QuickOpenFilter = "all") {
+    setQuickFilter(filter);
+    setQuickOpen(true);
+  }
+
+  const openAgentTask = taskOpener(props, openTask, (text) => void message.error(text));
   async function collectResearchMaterial(id: string) {
     const result = await intake.addMaterial(id);
     if (result && !paperTaskId && props.currentTaskId) setPaperTaskId(props.currentTaskId);
@@ -118,25 +110,17 @@ export function WorkspaceView(props: WorkspaceViewProps) {
     sourceTrigger.current = source && trigger instanceof HTMLElement ? { source, element: trigger } : null;
     paper.setReading(source);
   }
-  useEffect(() => {
-    const shortcuts = (event: KeyboardEvent) => {
-      if ((!event.metaKey && !event.ctrlKey) || props.settings.open || event.isComposing) return;
-      if (event.key.toLowerCase() === "t") { event.preventDefault(); if (event.shiftKey) reopen(); else startNew(); }
-      if (event.key.toLowerCase() === "w") { event.preventDefault(); close(tabs.active); }
-    };
-    window.addEventListener("keydown", shortcuts);
-    return () => window.removeEventListener("keydown", shortcuts);
+  useWorkspaceShortcuts({
+    settingsOpen: props.settings.open, quickOpen, openQuickOpen, reopen, startNew, closeActive: () => close(tabs.active),
   });
-  function resolveTitle(tab: WorkspaceTab): string {
-    const task = props.tasks.find((item) => tab.kind === "task" && item.id === tab.entityId);
-    const session = props.sessions.find((item) => tab.kind === "session" && item.id === tab.entityId);
-    return tab.renamed ? tab.title : task?.title ?? session?.name ?? tab.title;
-  }
+  const showTaskboard = tabs.active === "board";
+
   function renderSession(tab: WorkspaceTab) {
     const task = props.tasks.find((item) => item.id === tab.entityId);
     const session = props.sessions.find((item) => item.id === tab.entityId);
     if (tab.kind === "utility") {
-      if (tab.id === "board") return tabs.active === tab.id && !teamOpen ? <TaskboardPage embedded /> : null;
+      if (tab.id === "board") return showTaskboard && !teamOpen ? <TaskboardPage embedded onOpenTaskSession={openAgentTask} workflowRequested={workflowRequested}
+        onWorkflowOpened={workflowOpened} onOpenAgentTask={openAgentTask} /> : null;
       if (isResearchTool(tab.id.replace(/^tool-/, ""))) return tabs.active === tab.id ? <PaperWriting onReviewSource={reviewPaperSource} /> : null;
       return <WorkspaceUtility id={tab.id} title={tab.title} />;
     }
@@ -156,7 +140,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
       const task = props.tasks.find(item => item.id === id && item.status !== "archived");
       if (task) openTask(taskToSummary(task));
     }}>
-    <WorkspaceShell team={teamOpen}
+    <WorkspaceShell team={teamOpen} inlineDockControls={showTaskboard}
       toolPanels={!teamOpen && research ? {
         leftTitle: research.left, rightTitle: research.right,
         left: <PaperNavigation indexCandidates={intake.references} onCollectReference={intake.collectReference}
@@ -168,9 +152,10 @@ export function WorkspaceView(props: WorkspaceViewProps) {
       } : undefined}
       navigation={<><div className={shell.dockStage} hidden={teamOpen}><WorkspaceNavigation loading={props.navigationLoading && !props.tasks.length && !props.sessions.length} error={props.navigationError} onRetry={props.onReconnect} tasks={props.summaries} activeId={props.currentTaskId ?? props.currentSessionId ?? undefined}
         notices={<WorkspaceNotices tasks={props.tasks} connection={props.settings.connectionState} onOpen={openTask} />}
-        search={props.search} onSearch={props.onSearch} onOpen={openTask} onNew={startNew} onUtility={openUtility} onTeam={() => setTeamOpen(true)} onSettings={props.onSettings} onRename={props.onRename} onArchive={props.onArchive} onReopen={props.onReopen} archived={props.archived} onArchivedChange={props.onArchivedChange} /></div>
+        search={props.search} onSearch={props.onSearch} onOpen={openTask} onNew={startNew} onUtility={openUtility} onQuickOpen={() => openQuickOpen()} onTeam={() => setTeamOpen(true)} onSettings={props.onSettings} onRename={props.onRename} onArchive={props.onArchive} onReopen={props.onReopen} archived={props.archived} onArchivedChange={props.onArchivedChange} /></div>
         <div className={shell.dockStage} hidden={!teamOpen}><TeamContacts state={team} onBack={() => setTeamOpen(false)} /></div></>}
-      workbench={<><div className={shell.dockStage} hidden={teamOpen}><WorkspaceWorkbench tasks={props.summaries} onOpen={openTask} onUtility={openUtility} infoRef={setInfoContainer} onPaperMaterialDrop={dropResearchOnTab} /></div>
+      workbench={<><div className={shell.dockStage} hidden={teamOpen}><WorkspaceWorkbench tasks={props.allSummaries} activeId={props.currentTaskId}
+        onOpen={openTask} onBrowse={openQuickOpen} onUtility={openUtility} infoRef={setInfoContainer} onPaperMaterialDrop={dropResearchOnTab} /></div>
         <div className={shell.dockStage} hidden={!teamOpen}><TeamWorkbench state={team} /></div></>}>
       {teamOpen ? <TeamChat state={team} onBack={() => setTeamOpen(false)} /> : <>
         <WorkspaceTabs tabs={tabs} onActivate={activate} onClose={close} onNew={startNew} onReopen={reopen} resolveTitle={resolveTitle} onPaperMaterialDrop={dropResearchOnTab} />
@@ -183,5 +168,93 @@ export function WorkspaceView(props: WorkspaceViewProps) {
     </WorkspaceShell>
     </ProgramNavigation>
     <WorkspaceSettings {...props.settings} />
+    <WorkspaceQuickOpen open={quickOpen} filter={quickFilter} onFilter={setQuickFilter} tasks={props.allSummaries}
+      onClose={() => setQuickOpen(false)} onOpenTask={openTask} commands={[
+        { id: "new", label: "新建任务", keywords: "会话 new task", run: startNew },
+        { id: "board", label: "任务看板", keywords: "项目 board", run: () => openUtility("board", "任务看板") },
+        { id: "workflow", label: "议题工作流", keywords: "运行 审阅 workflow", run: () => { setWorkflowRequested(true); openUtility("board", "任务看板"); } },
+        { id: "resources", label: "资源", keywords: "文件 files", run: () => openUtility("resources", "资源") },
+        { id: "writing", label: "论文文稿", keywords: "写作 导出 paper", run: () => openUtility("tool-writing", "论文文稿") },
+        { id: "settings", label: "设置", keywords: "模型 配置 settings", run: props.onSettings },
+      ]} />
   </ResearchPaperIntakeContext.Provider></PaperWritingContext.Provider></WorkspaceLoadingProvider>;
+}
+
+interface WorkspaceShortcuts {
+  settingsOpen: boolean;
+  quickOpen: boolean;
+  openQuickOpen: () => void;
+  reopen: () => void;
+  startNew: () => void;
+  closeActive: () => void;
+}
+
+function useWorkspaceShortcuts(actions: WorkspaceShortcuts) {
+  useEffect(() => {
+    const shortcuts = (event: KeyboardEvent) => {
+      if (actions.settingsOpen || actions.quickOpen || !isWorkspaceShortcut(event)) return;
+      const key = event.key.toLowerCase();
+      if (key === "k" && !event.shiftKey) {
+        const modal = Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]'));
+        if (modal.some((dialog) => dialog.getClientRects().length > 0)) return;
+        event.preventDefault();
+        actions.openQuickOpen();
+      }
+      if (key === "t") { event.preventDefault(); if (event.shiftKey) actions.reopen(); else actions.startNew(); }
+      if (key === "w") { event.preventDefault(); actions.closeActive(); }
+    };
+    window.addEventListener("keydown", shortcuts);
+    return () => window.removeEventListener("keydown", shortcuts);
+  });
+}
+
+function isWorkspaceShortcut(event: KeyboardEvent) {
+  return (event.metaKey || event.ctrlKey) && !event.altKey && !event.isComposing && !event.defaultPrevented;
+}
+
+function useSelectedTab(props: WorkspaceViewProps, tabs: ReturnType<typeof useWorkspaceTabs>) {
+  useEffect(() => {
+    if (props.currentTaskId) {
+      const task = props.tasks.find((item) => item.id === props.currentTaskId);
+      if (task) tabs.open({ id: `task-${task.id}`, title: task.title, kind: "task", entityId: task.id });
+    } else if (props.currentSessionId) {
+      const session = props.sessions.find((item) => item.id === props.currentSessionId);
+      if (session) tabs.open({ id: `session-${session.id}`, title: session.name || session.firstMessage || "旧会话", kind: "session", entityId: session.id });
+    }
+    // 仅响应选择和初始数据到达，状态更新不抢占正在浏览的工具标签。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.currentTaskId, props.currentSessionId, Boolean(props.tasks.length), Boolean(props.sessions.length)]);
+}
+
+function workspaceTabActions(props: WorkspaceViewProps, tabs: ReturnType<typeof useWorkspaceTabs>) {
+  function activate(id: string) {
+    tabs.setActive(id);
+    const tab = tabs.items.find((item) => item.id === id);
+    if (tab?.kind === "draft") { props.onNew(); return; }
+    const task = props.tasks.find((item) => tab?.kind === "task" && item.id === tab.entityId);
+    const session = props.sessions.find((item) => tab?.kind === "session" && item.id === tab.entityId);
+    if (task) props.onOpen(taskToSummary(task));
+    else if (session) props.onOpen(sessionToLegacySummary(session));
+  }
+  function close(id: string) { const next = tabs.close(id); if (next !== "home") activate(next); else props.onClear(); }
+  function reopen() { const tab = tabs.reopen(); if (tab) { const task = props.summaries.find((item) => item.id === tab.entityId || item.sessionId === tab.entityId); if (task) props.onOpen(task); } }
+  function resolveTitle(tab: WorkspaceTab): string {
+    const task = props.tasks.find((item) => tab.kind === "task" && item.id === tab.entityId);
+    const session = props.sessions.find((item) => tab.kind === "session" && item.id === tab.entityId);
+    return tab.renamed ? tab.title : task?.title ?? session?.name ?? tab.title;
+  }
+  return { activate, close, reopen, resolveTitle };
+}
+
+function taskOpener(props: WorkspaceViewProps, openTask: (task: TaskSummary) => void, onError: (message: string) => void) {
+  async function openAgentTask(id: string) {
+    try {
+      const task = props.tasks.find((item) => item.id === id) ?? await loadTask(id);
+      props.onTaskUpdated(task);
+      openTask(taskToSummary(task));
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "无法打开代理会话");
+    }
+  }
+  return openAgentTask;
 }

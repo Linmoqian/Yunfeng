@@ -1,0 +1,49 @@
+/* 已完成开发回合的概括、状态与工具记录。
+ * Created on 2026-12-01
+ * @author: https://github.com/Linmoqian
+ */
+.summary {
+  min-width: 0;
+  margin: 8px 0 12px;
+  color: var(--yf-text-secondary);
+  font: 12px/1.5 var(--font-body);
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: var(--yf-radius-sm);
+  background: var(--yf-bg-secondary);
+  cursor: pointer;
+  list-style: none;
+}
+
+.trigger::-webkit-details-marker { display: none; }
+.trigger:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: 2px; }
+.trigger:hover .title { color: var(--yf-brand-primary); }
+.chevron { flex: none; transition: transform var(--yf-motion-fast) var(--yf-motion-ease); }
+.summary[open] .chevron { transform: rotate(90deg); }
+
+.metrics {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 2px 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.title { color: var(--yf-text-primary); font-weight: 500; white-space: nowrap; }
+.metric { white-space: nowrap; }
+.metric::before { content: "·"; margin-inline-end: 6px; color: var(--yf-text-tertiary); }
+.failed { color: var(--yf-semantic-error); }
+.cancelled { color: var(--yf-semantic-warning); }
+.record { min-width: 0; margin: 6px 0 0 7px; padding-inline-start: 10px; border-inline-start: 1px solid var(--yf-border-divider); }
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron { transition: none; }
+}

@@ -2,6 +2,7 @@
  * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
+import { ReviewAction, TaskSummary, showProcessing } from "./TaskSessionActions";
 import { useState } from "react";
 import { attachmentContentUrl } from "../api";
 import {
@@ -24,7 +25,6 @@ import { LabelPicker } from "./LabelPicker";
 import { TaskPropertyPicker } from "./TaskPropertyPicker";
 import { TaskConversationMenu } from "./TaskConversationMenu";
 import { TaskboardIcon } from "./TaskboardIcon";
-import completeIcon from "../assets/figma-taskboard/card-complete.svg";
 import processingAnimation from "../assets/figma-taskboard/loading-16.svg";
 
 const PRIORITY_LABELS: Record<TaskPriority, string> = {
@@ -33,7 +33,7 @@ const PRIORITY_LABELS: Record<TaskPriority, string> = {
   high: "高",
   medium: "中",
   low: "低",
-};
+}
 
 interface TaskCardProps {
   task: Task;
@@ -50,6 +50,7 @@ interface TaskCardProps {
   onEdit: (task: Task) => void;
   onUpdate: (task: Task, changes: Partial<TaskDraft>) => Promise<Task>;
   onComplete?: (task: Task) => void;
+  onOpenTaskSession?: (task: Task) => void;
   onContextMenu: (task: Task, position: { x: number; y: number }) => void;
   onDragStart: (task: Task, height: number) => void;
   onDragEnd: () => void;
@@ -312,6 +313,7 @@ export function TaskCard({
   onEdit,
   onUpdate,
   onComplete,
+  onOpenTaskSession,
   onContextMenu,
   onDragStart,
   onDragEnd,
@@ -326,11 +328,7 @@ export function TaskCard({
     avatarUrl: task.creatorAvatarUrl,
   };
   const processingCard = task.status === "in_progress";
-  const supportsConversation = task.status === "in_progress"
-    || task.status === "in_review"
-    || task.status === "blocked"
-    || task.status === "done"
-    || task.status === "canceled";
+  const supportsConversation = ["in_progress", "in_review", "blocked", "done", "canceled"].includes(task.status);
   const showsConversation = supportsConversation && presentation.conversations.length > 0;
   const showsInlineParticipants = variant === "main"
     && task.participants.length > 0;
@@ -340,6 +338,7 @@ export function TaskCard({
     && (hasProperties || showsInlineParticipants || showsConversation);
   const propertyDisabled = savingProperty !== null;
   const cardTitle = <h3 id={`task-${task.id}-title`}>{task.title}</h3>;
+  const showsProcessingDetails = showProcessing(task, presentation.processing.running, showsConversation);
 
   function updateProperty(changes: Partial<TaskDraft>, property: NonNullable<typeof savingProperty>) {
     setSavingProperty(property);
@@ -383,21 +382,7 @@ export function TaskCard({
           </span>
         )}
         {presentation.unread && <span className="task-unread-dot" aria-label="有未读更新" />}
-        {task.status === "in_review" && onComplete && (
-          <button
-            className="task-card-complete"
-            type="button"
-            aria-label={`完成 ${task.identifier}`}
-            title="完成"
-            onClick={(event) => {
-              event.stopPropagation();
-              onComplete(task);
-            }}
-          >
-            <img src={completeIcon} alt="" aria-hidden="true" />
-            <span>完成</span>
-          </button>
-        )}
+        <ReviewAction task={task} onComplete={onComplete} onOpenTaskSession={onOpenTaskSession} />
         {variant === "sidebar" && (
           <span className="sidebar-card-creator">
             <AssigneeControl
@@ -413,6 +398,7 @@ export function TaskCard({
       </div>
 
       {variant === "sidebar" && cardTitle}
+      <TaskSummary task={task} visible={variant === "main" && !image} />
 
       {image && (
         <TaskCardMedia key={image} src={image} />
@@ -469,7 +455,7 @@ export function TaskCard({
         </div>
       )}
 
-      {processingCard && (
+      {showsProcessingDetails && (
         <>
           <ProcessingProgress presentation={presentation} />
           <ProcessingStatusRow

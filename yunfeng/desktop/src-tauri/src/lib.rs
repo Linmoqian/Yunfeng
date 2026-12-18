@@ -11,6 +11,7 @@ pub mod desktop_service;
 mod desktop_window;
 #[cfg(test)]
 mod layout_tests;
+mod molecular_docking;
 mod service_autostart;
 mod service_client;
 mod terminal;
@@ -800,9 +801,11 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(component_sharing::export::ExportRuntime::default())
+        .manage(molecular_docking::Runtime::default())
         .invoke_handler(tauri::generate_handler![
             component_sharing::paper_asset_action,
             component_sharing::export::paper_export_pdf,
+            molecular_docking::biology_run_demo_docking,
             terminal::terminal_action,
             collaboration::collaboration_action,
             component_sharing::focus_command::component_focus,
@@ -838,6 +841,7 @@ pub fn run() {
                 }
             }
             if let RunEvent::Exit = event {
+                app.state::<molecular_docking::Runtime>().stop();
                 app.state::<terminal::Runtime>().stop_all();
                 let server = app.state::<ServerState>();
                 // 退出窗口仅清理自有子进程，停止独立服务必须显式发起管理命令。

@@ -1,5 +1,5 @@
 /* 可操作的模式、指标与消息队列样例，仅维护审阅页局部状态。
- * Created on 2026-10-18
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import { Input, Segmented } from "antd";
@@ -17,7 +17,7 @@ export function ModeSample() {
   const { reduced, transition } = useYunfengMotion();
   const instant = reduced || keyboard;
   return <>
-    <Segmented className={modeStyles.modeSelector} data-instant={instant || undefined} aria-label="样例工作模式" value={mode} onChange={setMode}
+    <Segmented className={modeStyles.modeSelector} data-instant={instant || undefined} aria-label="样例工作模式" shape="round" value={mode} onChange={setMode}
       onPointerDownCapture={() => setKeyboard(false)} onKeyDownCapture={() => setKeyboard(true)}
       options={[{ value: "development", label: <div className={modeStyles.modeLabel}><Code2 size={15} />开发</div> }, { value: "research", label: <div className={modeStyles.modeLabel}><FlaskConical size={15} />科研</div> }]} />
     <div className={styles.description} aria-live="polite">{[["development", "编写代码、排查问题。"], ["research", "观察、实验并积累结论。"]].map(([value, text]) => <motion.span key={value} aria-hidden={mode !== value} initial={false} animate={{ opacity: mode === value ? 1 : 0 }} transition={instant ? { duration: 0 } : transition("enter")}>{text}</motion.span>)}</div>

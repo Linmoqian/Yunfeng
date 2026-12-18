@@ -33,6 +33,8 @@
 .loadState svg { flex: none; }
 .loadState span { min-width: 0; }
 .loadState button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.quickOpen kbd { margin-left: auto; padding: 1px 4px; border: 1px solid var(--yf-border-divider); border-radius: 4px; color: var(--yf-text-secondary); font: inherit; font-size: 10px; white-space: nowrap; }
+[data-compact="true"] .quickOpen kbd { display: none; }
 .groupToggle:hover, .loadState button:hover { background: var(--yf-bg-secondary); }
 .groupToggle:focus-visible, .loadState button:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: 2px; }
 @keyframes spin { to { transform: rotate(360deg); } }

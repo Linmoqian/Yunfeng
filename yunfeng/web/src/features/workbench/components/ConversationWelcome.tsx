@@ -24,6 +24,7 @@ export function ConversationWelcome({ mode, onModeChange }: Props) {
       data-instant={instant || undefined}
       aria-label="工作模式"
       size="large"
+      shape="round"
       value={mode}
       onChange={onModeChange}
       onPointerDownCapture={() => setKeyboard(false)}

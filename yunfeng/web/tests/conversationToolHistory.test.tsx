@@ -1,5 +1,5 @@
 /* 会话恢复工具调用、结果和实时回执，不重复显示或推断结果。
- * Created on 2026-10-28
+ * Created on 2026-12-01
  * @author: https://github.com/Linmoqian
  */
 import { cleanup, render, screen, within } from "@testing-library/react";
@@ -28,4 +28,63 @@ test("从历史消息恢复调用顺序、参数、失败结果，并与实时�
   await userEvent.click(screen.getByRole("button", { name: /终端.*失败/ }));
   expect(screen.getByText("超时")).toBeTruthy();
   expect(screen.getByText(/echo test/)).toBeTruthy();
+});
+
+test("恢复已确认修改的 Pi 差异并以项目相对路径显示", async () => {
+  const items = normalizeConversationMessages([
+    { role: "assistant", content: [{ type: "toolCall", id: "edit-1", name: "edit", arguments: { path: "D:/shop/src/cart.ts" } }] },
+    { role: "toolResult", toolCallId: "edit-1", isError: false, content: [{ type: "text", text: "已写入" }], details: { firstChangedLine: 12, diff: "-12 oldCount\n+12 newCount" } },
+  ]);
+  render(<ConversationLog items={items} cwd="D:/shop" toolCalls={[]} loading={false} streamStatus="idle" approvals={[]} streamError={null} busyCommand={null} hasTask showThinking={false} onCopy={vi.fn()} onFork={vi.fn()} onResend={vi.fn()} onApproval={vi.fn()} />);
+  const row = screen.getByRole("button", { name: /修改 src\/cart.ts 第 12 行/ });
+  expect(screen.queryByLabelText("代码改动")).toBeNull();
+  await userEvent.click(row);
+  expect(within(screen.getByLabelText("代码改动")).getByText("newCount")).toBeTruthy();
+});
+
+test("只收拢确认结束的开发轮，保留总结、失败计数和执行中的工具", async () => {
+  const items = normalizeConversationMessages([
+    { id: "user-1", role: "user", content: "调整结算门槛" },
+    { id: "step-1", role: "assistant", stopReason: "toolUse", content: [
+      { type: "text", text: "准备调整结算配置" },
+      { type: "toolCall", id: "edit-closed", name: "edit", arguments: { path: "D:/shop/src/cart.ts" } },
+      { type: "toolCall", id: "test-closed", name: "bash", arguments: { command: "npm test" } },
+    ] },
+    { role: "toolResult", toolCallId: "edit-closed", isError: false, content: "已写入", details: { firstChangedLine: 12, diff: "-12 oldCount\n+12 newCount" } },
+    { role: "toolResult", toolCallId: "test-closed", isError: true, content: "测试退出" },
+    { id: "reply-1", role: "assistant", stopReason: "stop", content: [{ type: "text", text: "已调整结算门槛，测试需要复查。" }] },
+    { id: "user-2", role: "user", content: "复查测试" },
+    { id: "step-2", role: "assistant", stopReason: "toolUse", content: [
+      { type: "toolCall", id: "read-current", name: "read", arguments: { path: "src/cart.test.ts" } },
+    ] },
+  ]);
+  render(<ConversationLog items={items} cwd="D:/shop" toolCalls={[{ callId: "read-current", name: "read" }]} loading={false} running streamStatus="streaming" approvals={[]} streamError={null} busyCommand={null} hasTask showThinking={false} onCopy={vi.fn()} onFork={vi.fn()} onResend={vi.fn()} onApproval={vi.fn()} />);
+
+  const summary = screen.getByText("本轮执行").closest("summary");
+  expect(summary?.textContent).toMatch(/1 个文件.*2 次工具调用.*1 次失败/);
+  expect(summary?.closest("details")?.open).toBe(false);
+  expect(screen.getByText("已调整结算门槛，测试需要复查。")).toBeTruthy();
+  expect(screen.queryByText("准备调整结算配置")).toBeNull();
+  expect(screen.queryByRole("button", { name: /修改 src\/cart.ts/ })).toBeNull();
+  expect(screen.getByRole("button", { name: /读取 src\/cart.test.ts 运行中/ })).toBeTruthy();
+
+  await userEvent.click(summary!);
+  expect(await screen.findByText("准备调整结算配置")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: /修改 src\/cart.ts 第 12 行/ }));
+  expect(within(screen.getByLabelText("代码改动")).getByText("newCount")).toBeTruthy();
+});
+
+test("收到了工具回执但没有最终回答的回合继续显示工具", () => {
+  const items = normalizeConversationMessages([
+    { role: "user", content: "运行测试" },
+    { role: "assistant", stopReason: "toolUse", content: [
+      { type: "text", text: "开始检查" },
+      { type: "toolCall", id: "test-interrupted", name: "bash", arguments: { command: "npm test" } },
+    ] },
+    { role: "toolResult", toolCallId: "test-interrupted", isError: true, content: "测试退出" },
+  ]);
+  render(<ConversationLog items={items} toolCalls={[]} loading={false} running={false} streamStatus="idle" approvals={[]} streamError={null} busyCommand={null} hasTask showThinking={false} onCopy={vi.fn()} onFork={vi.fn()} onResend={vi.fn()} onApproval={vi.fn()} />);
+
+  expect(screen.queryByText("本轮执行")).toBeNull();
+  expect(screen.getByRole("button", { name: /终端.*失败/ })).toBeTruthy();
 });

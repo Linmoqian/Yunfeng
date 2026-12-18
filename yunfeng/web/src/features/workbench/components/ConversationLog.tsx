@@ -21,7 +21,10 @@ import {
 export type { ConversationItem, ConversationRole, MessageStatus } from "../conversationState";
 
 import { ToolFeedback } from "./ToolFeedback";
+import { DevelopmentTurnSummary } from "./DevelopmentTurnSummary";
 import type { ToolCallInfo } from "../toolFeedback";
+import { getToolChange } from "../toolChange";
+import { collectConversationTurns } from "../conversationTurns";
 
 export type { ToolCallInfo, ApprovalInfo };
 
@@ -39,6 +42,7 @@ interface ApprovalInfo {
 
 interface ConversationLogProps {
   research?: boolean;
+  cwd?: string;
   activity?: ReactNode;
   items: ConversationItem[];
   toolCalls: ToolCallInfo[];
@@ -165,23 +169,28 @@ function ApprovalCard({
 }
 
 export const ConversationLog = forwardRef<HTMLDivElement, ConversationLogProps>(function ConversationLog(
-  { items, research, activity, toolCalls, loading, running, streamStatus, approvals, busyCommand, hasTask, showThinking, onCopy, onFork, onResend, onApproval, streamError },
+  { items, research, cwd, activity, toolCalls, loading, running, streamStatus, approvals, busyCommand, hasTask, showThinking, onCopy, onFork, onResend, onApproval, streamError },
   ref,
 ) {
-  const visibleItems = items.filter((item) => item.role !== "tool");
-  const historicalIds = new Set(visibleItems.flatMap((item) => item.toolCalls?.map((call) => call.callId) ?? []));
   const liveById = new Map(toolCalls.map((call) => [call.callId, call]));
+  const visibleItems = items.filter((item) => item.role !== "tool").map((item) => item.toolCalls?.length ? {
+    ...item,
+    toolCalls: item.toolCalls.map((call) => {
+      const live = liveById.get(call.callId);
+      if (!live || (call.outcome !== "unknown" && (!live.finishedAt || live.outcome === "unknown"))) return call;
+      return { ...call, ...live, args: call.args ?? live.args, finishedAt: live.finishedAt, outcome: live.outcome };
+    }),
+  } : item);
+  const historicalIds = new Set(visibleItems.flatMap((item) => item.toolCalls?.map((call) => call.callId) ?? []));
+  const liveOnly = toolCalls.filter((call) => !historicalIds.has(call.callId));
+  const latestChangeId = research ? undefined : [...toolCalls].reverse().find((call) => getToolChange(call))?.callId;
   const toolRunning = toolCalls.some((call) => !call.finishedAt);
   const replying = items.some((item) => item.streaming && item.text);
   const thinkingActive = Boolean(running && !research && !toolRunning && !replying);
   const liveThinking = thinkingActive ? visibleItems.find((item) => item.streaming && item.thinking) : undefined;
 
-  return (
-    <div ref={ref} className="conversation-log" role="log" aria-label="任务对话" aria-live="polite">
-      {(loading || streamStatus === "connecting") ? <ConversationLoading /> : null}
-      {!loading && !streamError && visibleItems.length === 0 ? <p className="conversation-placeholder">这段会话还没有可展示的消息。</p> : null}
-
-      {visibleItems.map((item) => (
+  function renderEntry(item: ConversationItem, followChanges = true) {
+    return (
         <Fragment key={item.id}>
         {(item.text || (item.thinking && item !== liveThinking) || item.role === "user") && <article
           className={`conversation-message conversation-message--${item.role} ${item.streaming ? "conversation-message--streaming" : ""} ${item.status === "failed" ? "conversation-message--failed" : ""}`.trim()}
@@ -223,12 +232,30 @@ export const ConversationLog = forwardRef<HTMLDivElement, ConversationLogProps>(
             ) : null}
           </div>
         </article>}
-        {item.toolCalls?.length ? <ToolFeedback calls={item.toolCalls.map((call) => {
-          const live = liveById.get(call.callId);
-          return live && (live.finishedAt || call.outcome === "unknown") ? { ...call, ...live } : call;
-        })} /> : null}
+        {item.toolCalls?.length ? <ToolFeedback cwd={cwd} latestChangeId={followChanges ? latestChangeId : undefined} calls={item.toolCalls} /> : null}
         </Fragment>
-      ))}
+    );
+  }
+
+  const canSummarize = !running && !loading && streamStatus === "idle" && !streamError
+    && !liveOnly.length && !approvals.some((approval) => approval.status === "pending");
+  return (
+    <div ref={ref} className="conversation-log" role="log" aria-label="任务对话" aria-live="polite">
+      {(loading || streamStatus === "connecting") ? <ConversationLoading /> : null}
+      {!loading && !streamError && visibleItems.length === 0 ? <p className="conversation-placeholder">这段会话还没有可展示的消息。</p> : null}
+
+      {research ? visibleItems.map((item) => renderEntry(item)) : collectConversationTurns(visibleItems, canSummarize).map((turn) => {
+        const { request, steps, completed } = turn;
+        return <Fragment key={request?.id ?? steps[0].id}>
+          {request && renderEntry(request)}
+          {completed ? <>
+            <DevelopmentTurnSummary calls={completed.calls} cwd={cwd}>
+              {completed.steps.map((item) => renderEntry(item, false))}
+            </DevelopmentTurnSummary>
+            {renderEntry(completed.reply)}
+          </> : steps.map((item) => renderEntry(item))}
+        </Fragment>;
+      })}
 
       {thinkingActive ? <ThinkingActivity defaultOpen={showThinking}>
         {liveThinking?.thinking ? <ConversationMarkdown text={liveThinking.thinking} /> : null}
@@ -236,7 +263,7 @@ export const ConversationLog = forwardRef<HTMLDivElement, ConversationLogProps>(
         <MapleCloudLoading compact />
         {toolRunning ? "正在调用工具" : "正在回复"}
       </Capsule> : null}
-      <ToolFeedback calls={toolCalls.filter((call) => !historicalIds.has(call.callId))} />
+      <ToolFeedback cwd={cwd} latestChangeId={latestChangeId} calls={liveOnly} />
 
       <PendingApprovals approvals={approvals} research={research} onApproval={onApproval}
         busyCommand={busyCommand} streamStatus={streamStatus} />

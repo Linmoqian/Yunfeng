@@ -1,5 +1,5 @@
-/* 议题工作流的运行轨迹和阶段列表。
- * Created on 2026-12-02
+/* 议题工作流的阶段、导航和产物样式。
+ * Created on 2026-12-03
  * @author: https://github.com/Linmoqian
  */
 .shell {
@@ -12,6 +12,7 @@
 }
 
 .panel {
+  --panel-padding: clamp(12px, 2.5vw, 24px);
   width: min(100%, 1060px);
   margin-inline: auto;
   border: 1px solid var(--yf-border-default);
@@ -20,19 +21,17 @@
   background: var(--yf-bg-elevated);
 }
 
-.header, .footer {
-  padding: 17px clamp(14px, 2.5vw, 24px);
-}
+.header { padding: 16px var(--panel-padding) 12px; }
 
-.titleRow, .title, .actions, .summary, .footer,
-.artifact, .trackRole, .itemTitle, .itemMetadata {
+.titleRow, .title, .actions, .summary,
+.trackRole, .itemTitle {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.titleRow, .footer, .artifact { justify-content: space-between; }
-.titleRow, .footer, .actions { flex-wrap: wrap; }
+.titleRow { justify-content: space-between; }
+.titleRow, .actions { flex-wrap: wrap; }
 .title { color: var(--yf-brand-primary); }
 .title h2 { margin: 0; color: var(--yf-text-primary); font-size: 17px; }
 
@@ -70,7 +69,7 @@
 
 .alert { margin-top: 12px; }
 .muted { color: var(--yf-text-secondary); font-size: 12px; }
-.header p, .footer p { margin: 8px 0 0; }
+.header p { margin: 8px 0 0; }
 
 .trackScroll {
   overflow-x: auto;
@@ -92,8 +91,8 @@
 
 .trackStep {
   position: relative;
-  flex: 1 0 132px;
-  min-width: 132px;
+  flex: 1 0 115px;
+  min-width: 115px;
 }
 
 .trackStep:not(:last-child)::before {
@@ -194,37 +193,65 @@ button.stageButton { cursor: pointer; }
   border-radius: var(--yf-radius-md);
   background: var(--yf-bg-secondary);
 }
-.itemTitle svg { flex: none; color: var(--yf-brand-primary); }
+.itemTitle { flex-wrap: wrap; }
+.itemTitle > svg { flex: none; color: var(--yf-brand-primary); }
 .itemTitle strong { min-width: 0; flex: 1; font-weight: 500; overflow-wrap: anywhere; }
-.itemMetadata, .item p { margin: 4px 0 0 22px; color: var(--yf-text-secondary); font-size: 12px; }
+.item p { margin: 4px 0 0 22px; color: var(--yf-text-secondary); font-size: 12px; }
 .item p { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.footer {
-  border-top: 1px solid var(--yf-border-divider);
-  align-items: flex-start;
-  gap: 14px;
+
+.views > :global(.ant-tabs-nav) { margin: 0 0 8px; padding-inline: var(--panel-padding); }
+.tab, .stageProgress { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.tabCount {
+  padding: 0 5px;
+  border-radius: var(--yf-radius-pill);
+  background: color-mix(in srgb, var(--yf-brand-primary) 13%, var(--yf-bg-elevated));
+  color: var(--yf-text-primary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
-.artifacts { min-width: 0; }
-.artifacts h3 { margin: 0; font-size: 13px; }
-.artifacts h3 span { padding-left: 5px; color: var(--yf-text-secondary); font-weight: 400; }
-.artifact { margin-top: 4px; }
-.artifact > :first-child {
-  min-width: 0;
-  height: auto;
-  text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.preview {
-  max-height: 60vh;
-  overflow: auto;
-  margin: 0;
-  padding: 14px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.stageProgress progress {
+  width: 48px;
+  height: 6px;
+  border: 0;
+  border-radius: var(--yf-radius-pill);
   background: var(--yf-bg-secondary);
-  border-radius: var(--yf-radius-sm);
+  accent-color: var(--yf-brand-primary);
 }
+
+.artifacts { padding: 6px var(--panel-padding) 20px; }
+.artifactBar, .artifactBar > span { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.artifactBar { justify-content: space-between; margin-bottom: 10px; }
+.artifactBar > span { min-width: 0; color: var(--yf-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
+.artifactBar > span svg { flex: none; }
+.artifactBar :global(.ant-select) { max-width: 100%; }
+.report {
+  min-width: 0;
+  padding: 12px clamp(12px, 2vw, 22px) 18px;
+  border: 1px solid var(--yf-border-divider);
+  border-radius: var(--yf-radius-md);
+  background: var(--yf-bg-surface);
+}
+.empty { margin: 0; padding: 10px var(--panel-padding) 18px; color: var(--yf-text-secondary); font-size: 13px; }
+.markdown { max-width: 76ch; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
+.markdown :is(h1, h2, h3, h4) { line-height: 1.4; }
+.markdown h1 { font-size: 19px; }
+.markdown h2 { font-size: 16px; }
+.markdown :is(h3, h4) { font-size: 14px; }
+.markdown :is(ul, ol) { padding-inline-start: 20px; }
+.markdown pre {
+  overflow-x: auto;
+  padding: 8px;
+  border-radius: var(--yf-radius-xs);
+  background: var(--yf-bg-secondary);
+  font-size: 12px;
+}
+.markdown table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.markdown :is(th, td) { padding: 4px 7px; border: 1px solid var(--yf-border-default); }
+.markdown a { color: var(--yf-brand-primary); }
+.markdown blockquote { margin: 0; padding-inline-start: 12px; border-inline-start: 2px solid var(--yf-border-default); }
+.markdown > :last-child { margin-bottom: 0; }
+
 .configuration { margin-top: 18px; }
 
 @media (prefers-reduced-motion: reduce) {

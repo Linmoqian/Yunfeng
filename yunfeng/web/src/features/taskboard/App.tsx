@@ -1,5 +1,5 @@
 /* 项目任务看板的导航、视图切换、议题操作、状态投影与工作流入口。
- * Created on 2026-12-02
+ * Created on 2026-12-03
  * @author: https://github.com/Linmoqian
  */
 
@@ -46,7 +46,6 @@ import {
   removeTaskRelation,
   restoreTask as restoreTaskRequest,
   setCurrentUserActor,
-  uploadAttachment,
   updateTask as updateTaskRequest,
 } from "./api";
 import {
@@ -59,20 +58,17 @@ import { AiChat, type AiChatOpenThreadRequest } from "./components/AiChat";
 import { DashboardView } from "./components/DashboardView";
 import { IssueListView } from "./components/IssueListView";
 import { OtherTasksPanel } from "./components/OtherTasksPanel";
-import {
-  resolveInlineMediaMarkdown,
-  type PendingInlineImage,
-} from "./components/InlineMediaComposer";
 import { LinearIcon } from "./components/LinearIcon";
 import { ProjectAutomationMenu } from "./components/ProjectAutomationMenu";
 import { TaskboardIcon } from "./components/TaskboardIcon";
 import { TaskContextMenu } from "./components/TaskContextMenu";
 import { TaskDetail } from "./components/TaskDetail";
-import { TaskEditor, type NewTaskEditorDraft } from "./components/TaskEditor";
+import { QuickTaskCreate, QUICK_TASK_CREATE_ID, QUICK_TASK_TITLE_ID } from "./components/QuickTaskCreate";
 import { TaskFilterMenu } from "./components/TaskFilterMenu";
 import { buildIssueUrl, readIssueIdentifier } from "./issueRoute";
 import {
   MAIN_STATUSES,
+  SECONDARY_STATUSES,
   type SecondaryTaskStatus,
 } from "./issueBoardStatuses";
 import { DEFAULT_LABELS } from "./labels";
@@ -129,11 +125,6 @@ const WorkflowRunPanel = lazy(() => import("./workflow/WorkflowRunPanel").then((
 const GanttView = lazy(() => import("./components/GanttView").then((module) => ({
   default: module.GanttView,
 })));
-
-interface EditorState {
-  task: Task | null;
-  status: TaskStatus;
-}
 
 interface ContextMenuState {
   taskId: string;
@@ -475,10 +466,35 @@ function LocalRealtimeSync({
   return null;
 }
 
-export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
+function useWorkflowRequest(requested: boolean | undefined, selectView: (view: BoardView) => void, opened?: () => void) {
+  useEffect(() => {
+    if (!requested) return;
+    selectView("workflow-run");
+    opened?.();
+  }, [requested, selectView, opened]);
+}
+
+function supportsWorkspaceTask(embedded: boolean, open: TaskboardAppProps["onOpenTaskSession"]) {
+  return !embedded && Boolean(open);
+}
+
+function hostWorkspacePath(task: Task) {
+  return task.developmentContext?.type === "worktree" ? task.developmentContext.path : null;
+}
+
+interface TaskboardAppProps {
+  onBackToWorkspace?: () => void;
+  onOpenTaskSession?: (taskId: string) => void | Promise<void>;
+  workflowRequested?: boolean;
+  onWorkflowOpened?: () => void;
+  onOpenAgentTask?: (id: string) => void;
+}
+
+export function App({ onBackToWorkspace, onOpenTaskSession, workflowRequested, onWorkflowOpened, onOpenAgentTask }: TaskboardAppProps) {
   const query = useMemo(() => new URLSearchParams(window.location.search), []);
   const host = query.get("host");
-  const embedded = host === "codex" || host === "workbuddy";
+  const embedded = ["codex", "workbuddy"].includes(String(host));
+  const opensWorkspaceTask = supportsWorkspaceTask(embedded, onOpenTaskSession);
   const undoShortcut = navigator.userAgent.includes("Macintosh") ? "⌘Z" : "Ctrl+Z";
   const { resolvedMode: theme, setMode: setTheme } = useThemeMode();
   const [hostContext, setHostContext] = useState<HostContext | null>(null);
@@ -511,7 +527,6 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState(readTaskFilters);
   const [boardView, setBoardView] = useState<BoardView>(() => readProjectBoardView(initialProjectId));
-  const [dashboardSummaryAnimatedProjectId, setDashboardSummaryAnimatedProjectId] = useState<string | null>(null);
   const [ganttZoom, setGanttZoom] = useState<GanttZoom>("week");
   const [ganttHideCompleted, setGanttHideCompleted] = useState(false);
   const [ganttTodayRequest, setGanttTodayRequest] = useState(0);
@@ -520,8 +535,10 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
   const [otherTasksMounted, setOtherTasksMounted] = useState(false);
   const [otherTasksVisible, setOtherTasksVisible] = useState(false);
   const [otherTasksStatus, setOtherTasksStatus] = useState<SecondaryTaskStatus>("backlog");
-  const [editor, setEditor] = useState<EditorState | null>(null);
-  const [newTaskDraft, setNewTaskDraft] = useState<NewTaskEditorDraft | null>(null);
+  const [quickTask, setQuickTask] = useState<{ projectId: string } | null>(null);
+  const quickTaskRef = useRef(quickTask);
+  quickTaskRef.current = quickTask;
+  const quickTaskButtonRef = useRef<HTMLButtonElement>(null);
   const [detailTaskIdentifier, setDetailTaskIdentifier] = useState<string | null>(
     () => readIssueIdentifier(window.location.search),
   );
@@ -571,9 +588,14 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
     setAnnouncementValue(message);
   }, []);
 
-  const markDashboardSummaryAnimationStarted = useCallback((projectId: string) => {
-    setDashboardSummaryAnimatedProjectId(projectId);
-  }, []);
+  const selectBoardView = useCallback((view: BoardView) => {
+    setContextMenu(null);
+    setGanttViewMenuOpen(false);
+    setBoardView(view);
+    if (selectedProjectId) {
+      window.localStorage.setItem(`${PROJECT_VIEW_KEY_PREFIX}${selectedProjectId}`, view);
+    }
+  }, [selectedProjectId]);
 
   const rememberDeviceWorkspacePath = useCallback((projectId: string, workspacePath: string) => {
     if (projectId === GLOBAL_PROJECT_ID) return;
@@ -995,12 +1017,10 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
   }, [selectedProjectId]);
 
   useEffect(() => {
-    if (!selectedProjectId) {
-      setDashboardSummaryAnimatedProjectId(null);
-    } else if (boardView !== "dashboard") {
-      setDashboardSummaryAnimatedProjectId(selectedProjectId);
-    }
-  }, [boardView, selectedProjectId]);
+    if (quickTask && quickTask.projectId !== selectedProjectId) setQuickTask(null);
+  }, [quickTask, selectedProjectId]);
+
+  useWorkflowRequest(workflowRequested, selectBoardView, onWorkflowOpened);
 
   useEffect(() => {
     writeTaskFilters(filters);
@@ -1378,6 +1398,14 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
     setTasks((tasks) => sortTasks(tasks.map((task) => task.id === restored.id ? restored : task)));
   }
 
+  const showQuickTask = quickTask?.projectId === selectedProjectId && boardView !== "workflow";
+  const openQuickTask = useCallback(() => {
+    setQuickTask((current) => (
+      current?.projectId === selectedProjectId ? current : { projectId: selectedProjectId }
+    ));
+    document.getElementById(QUICK_TASK_TITLE_ID)?.focus();
+  }, [selectedProjectId]);
+
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
@@ -1387,7 +1415,7 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
         && (event.metaKey || event.ctrlKey)
         && !event.shiftKey
         && !isTyping
-        && !editor
+        && !showQuickTask
       ) {
         event.preventDefault();
         void performUndo();
@@ -1403,7 +1431,7 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
         && boardView !== "workflow-run"
       ) {
         event.preventDefault();
-        setEditor({ task: null, status: "todo" });
+        openQuickTask();
       }
       if (
         event.key === "/"
@@ -1421,7 +1449,7 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
 
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
-  }, [boardView, contextMenu, detailTaskId, editor, projectMenuOpen, selectedProjectId]);
+  }, [boardView, contextMenu, detailTaskId, openQuickTask, projectMenuOpen, selectedProjectId, showQuickTask]);
 
   const filteredTasks = useMemo(() => {
     return tasks.filter(
@@ -1514,90 +1542,45 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
   }, [hasRunningTask]);
 
 
-  function selectBoardView(view: BoardView) {
-    closeContextMenu();
-    setGanttViewMenuOpen(false);
-    setBoardView(view);
-    if (selectedProjectId) {
-      window.localStorage.setItem(`${PROJECT_VIEW_KEY_PREFIX}${selectedProjectId}`, view);
-    }
+  function closeQuickTask() {
+    setQuickTask(null);
+    quickTaskButtonRef.current?.focus();
   }
 
-  async function saveEditor(
-    draft: TaskDraft,
-    attachments: File[],
-    inlineImages: PendingInlineImage[],
-  ) {
-    if (!selectedProjectId || !editor) return;
-    setActionError(null);
-    try {
-      const creating = editor.task === null;
-      let saved = editor.task
-        ? await updateTaskRequest(editor.task, draft)
-        : await createTaskRequest(selectedProjectId, draft);
-      if (creating) {
-        setProjects((current) => current.map((project) => (
-          project.id === selectedProjectId
-            ? { ...project, issueCount: project.issueCount + 1 }
-            : project
-        )));
-      }
-      let uploadedAttachments = 0;
-      let failedAttachments = 0;
-      if (creating && (attachments.length > 0 || inlineImages.length > 0)) {
-        const [results, inlineAttachments] = await Promise.all([
-          Promise.allSettled(
-            attachments.map((file) => uploadAttachment(saved.id, file)),
-          ),
-          Promise.all(
-            inlineImages.map((image) => uploadAttachment(saved.id, image.file)),
-          ),
-        ]);
-        uploadedAttachments = results.filter((result) => result.status === "fulfilled").length;
-        failedAttachments = results.length - uploadedAttachments;
-        if (inlineImages.length > 0) {
-          const description = resolveInlineMediaMarkdown(
-            draft.description,
-            inlineImages,
-            inlineAttachments,
-          );
-          saved = await updateTaskRequest(saved, { ...draft, description });
-        }
-      }
-      setTasks((current) => sortTasks([
-        ...current.filter((task) => task.id !== saved.id),
-        saved,
-      ]));
-      if (creating) setNewTaskDraft(null);
-      setEditor(null);
-      if (failedAttachments > 0) {
-        setActionError(`${saved.identifier} 已创建，但有 ${failedAttachments} 个附件上传失败，可在详情页重试。`);
-      }
-      if (creating) {
-        const totalUploaded = uploadedAttachments + inlineImages.length;
-        const message = `${saved.identifier} 已创建${totalUploaded > 0 ? `，已上传 ${totalUploaded} 个附件` : ""}。`;
-        pushUndo(message, async () => {
-          const candidate = tasksRef.current.find((task) => task.id === saved.id);
-          const current = candidate && candidate.version >= saved.version ? candidate : saved;
-          await archiveTaskRequest(current);
-          setTasks((tasks) => tasks.filter((task) => task.id !== saved.id));
-        });
-      } else if (editor.task) {
-        const previous = editor.task;
-        const previousAssigneeTarget = assigneeTargetForActor(previous.assignee, currentUser);
-        if (!draft.assigneeTarget || previousAssigneeTarget) {
-          pushUndo(
-            `${saved.identifier} 已更新。`,
-            () => restoreTaskDetails(previous, saved, previousAssigneeTarget),
-          );
-        }
-      }
-    } catch (error) {
-      if (error instanceof ApiError && error.code === "VERSION_CONFLICT") {
-        void refreshTasks(selectedProjectId, { quiet: true });
-      }
-      throw error;
+  async function createQuickTask(title: string) {
+    const saved = await createTaskRequest(selectedProjectId, {
+      title, description: "", status: "todo", priority: "none", labels: [],
+      developmentContext: null, startDate: null, dueDate: null, recurrence: null,
+    });
+    setProjects((current) => current.map((project) => (
+      project.id === GLOBAL_PROJECT_ID || project.id === saved.projectId
+        ? { ...project, issueCount: project.issueCount + 1 }
+        : project
+    )));
+    if (selectedProjectIdRef.current !== selectedProjectId) return;
+
+    setTasks((current) => sortTasks([
+      ...current.filter((task) => task.id !== saved.id),
+      saved,
+    ]));
+    if (quickTaskRef.current !== quickTask) return;
+
+    setSearch((current) => matchesTaskSearch(saved, current) ? current : "");
+    setFilters((current) => matchesTaskFilters(saved, current) ? current : EMPTY_TASK_FILTERS);
+    if (detailTaskIdentifier) closeTaskDetail();
+    selectBoardView("issues");
+    const secondaryStatus = SECONDARY_STATUSES.find((status) => status === saved.status);
+    if (secondaryStatus) {
+      setOtherTasksStatus(secondaryStatus);
+      setOtherTasksOpen(true);
     }
+    closeQuickTask();
+    pushUndo("任务已创建。", async () => {
+      const candidate = tasksRef.current.find((task) => task.id === saved.id);
+      const current = candidate && candidate.version >= saved.version ? candidate : saved;
+      await archiveTaskRequest(current);
+      setTasks((tasks) => tasks.filter((task) => task.id !== saved.id));
+    });
   }
 
   async function moveTask(
@@ -1852,10 +1835,28 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
     window.parent.postMessage({ type: "taskboard:expand-sidebar" }, "*");
   }
 
-  function openTaskInThread(task: Task) {
-    const worktreePath = task.developmentContext?.type === "worktree"
-      ? task.developmentContext.path
-      : null;
+
+
+  async function openTaskInThread(task: Task) {
+    if (openingThreadTaskId) return;
+    if (opensWorkspaceTask && onOpenTaskSession) {
+      setOpeningThreadTaskId(task.id);
+      setActionError(null);
+      try {
+        await onOpenTaskSession(task.id);
+      } catch (error) {
+        setActionError(`无法打开任务对话。${errorMessage(error)}`);
+      } finally {
+        setOpeningThreadTaskId(null);
+      }
+      return;
+    }
+
+    openHostThread(task);
+  }
+
+  function openHostThread(task: Task) {
+    const worktreePath = hostWorkspacePath(task);
     const workspacePath = worktreePath
       ?? selectedDeviceWorkspacePath
       ?? developmentScan.workspacePath
@@ -1869,7 +1870,6 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
       window.location.assign(`codex://new?${query.toString().replace(/\+/g, "%20")}`);
       return;
     }
-    if (openingThreadTaskId) return;
     const codexProject = hostContext?.projects?.find((project) => project.id === selectedProject?.id);
     setOpeningThreadTaskId(task.id);
     setActionError(null);
@@ -1894,6 +1894,10 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
     setProjectContextMenu(null);
     setProjectMenuOpen(false);
     setDetailTaskIdentifier(null);
+    // 从总览直达工作流后，首次选择项目时沿用工作流入口。
+    if (selectedProjectId === GLOBAL_PROJECT_ID && boardView === "workflow-run") {
+      window.localStorage.setItem(`${PROJECT_VIEW_KEY_PREFIX}${projectId}`, boardView);
+    }
     setBoardView(readProjectBoardView(projectId));
     rememberProjectOpen(projectId);
     setSelectedProjectId(projectId);
@@ -2160,8 +2164,11 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
               <button
                 className="icon-button header-create-button"
                 type="button"
-                onClick={() => setEditor({ task: null, status: "todo" })}
+                ref={quickTaskButtonRef}
+                onClick={openQuickTask}
                 aria-label="新建任务"
+                aria-expanded={showQuickTask}
+                aria-controls={showQuickTask ? QUICK_TASK_CREATE_ID : undefined}
                 title="新建任务 (C)"
               >
                 <TaskboardIcon name="create" />
@@ -2170,6 +2177,8 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
             )}
           </div>
         </header>
+
+        {showQuickTask && <QuickTaskCreate onCreate={createQuickTask} onClose={closeQuickTask} />}
 
         {selectedProjectId && !detailTask && <div className="board-toolbar">
           <div className="view-tabs" aria-label="看板视图">
@@ -2323,6 +2332,7 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
             )}
             onOpenThread={openThread}
             onOpenInThread={openTaskInThread}
+            opensWorkspaceTask={opensWorkspaceTask}
             onCopy={(text, message) => void copyText(text, message)}
             openingThread={openingThreadTaskId === detailTask.id}
             onError={setActionError}
@@ -2330,13 +2340,9 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
         ) : boardView === "dashboard" ? (
           <DashboardView
             key={selectedProjectId}
-            projectId={selectedProjectId}
             projectCreatedAt={selectedProject?.createdAt ?? null}
             tasks={tasks}
             presentations={taskPresentations}
-            currentUser={currentUser}
-            animateSummary={dashboardSummaryAnimatedProjectId !== selectedProjectId}
-            onSummaryAnimationStart={markDashboardSummaryAnimationStarted}
             onOpenTask={openTaskDetail}
             onOpenConversation={openTaskConversation}
           />
@@ -2372,6 +2378,11 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
               workspacePath={selectedProject?.workspacePath}
               issues={tasks.filter((task) => task.projectId === selectedProjectId)}
               onOpenBoard={() => selectBoardView("issues")}
+              onOpenIssue={(id) => {
+                const issue = tasks.find((task) => task.id === id);
+                if (issue) openTaskDetail(issue);
+              }}
+              onOpenAgentTask={onOpenAgentTask}
             />
           </Suspense>
         ) : boardView === "workflow" ? (
@@ -2428,10 +2439,10 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
                         contextMenuTaskId={contextMenu?.taskId ?? null}
                         availableLabels={availableLabels}
                         currentUser={currentUser}
-                        onCreate={(initialStatus) => setEditor({ task: null, status: initialStatus })}
                         onEdit={openTaskDetail}
                         onUpdate={updateTaskProperties}
                         onComplete={(task) => void moveTask(task, "done")}
+                        onOpenTaskSession={opensWorkspaceTask ? openTaskInThread : undefined}
                         onContextMenu={(task, position) => setContextMenu({ taskId: task.id, ...position })}
                         onDragStart={startTaskDrag}
                         onDragEnd={endTaskDrag}
@@ -2459,7 +2470,6 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
                     availableLabels={availableLabels}
                     currentUser={currentUser}
                     onStatusChange={setOtherTasksStatus}
-                    onCreate={(initialStatus) => setEditor({ task: null, status: initialStatus })}
                     onEdit={openTaskDetail}
                     onUpdate={updateTaskProperties}
                     onContextMenu={(task, position) => setContextMenu({ taskId: task.id, ...position })}
@@ -2603,24 +2613,6 @@ export function App({ onBackToWorkspace }: { onBackToWorkspace?: () => void }) {
             )}
           </div>
         </div>
-      )}
-
-      {editor && (
-        <TaskEditor
-          key={editor.task?.id ?? `new-${editor.status}`}
-          task={editor.task}
-          initialStatus={editor.status}
-          initialDraft={editor.task ? null : newTaskDraft}
-          labels={availableLabels}
-          currentUser={currentUser}
-          developmentScan={developmentScan}
-          developmentScanLoading={developmentScanLoading}
-          onCancel={(draft) => {
-            if (!editor.task) setNewTaskDraft(draft);
-            setEditor(null);
-          }}
-          onSave={saveEditor}
-        />
       )}
 
       {contextMenu && contextMenuTask && (

@@ -3,13 +3,14 @@
  * @author: https://github.com/Linmoqian
  */
 import { App, Dropdown, Input } from "antd";
-import { MessageSquare, Plus, X } from "lucide-react";
+import { Kanban, MessageSquare, Plus, X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { useWorkspaceTabs, WorkspaceTab } from "../hooks/useWorkspaceTabs";
 import { SPRING_LAYOUT } from "../workspaceMotion";
 import { visibleWorkspaceTabs } from "../workspaceTabsState";
+import { findWorkbenchTool } from "../workbenchTools";
 import styles from "./WorkspaceShell.module.css";
 import { RESEARCH_MATERIAL_MIME } from "../research-tools/researchMaterials";
 
@@ -20,10 +21,13 @@ function useTabPlacement() {
     const center = anchor.current?.parentElement;
     const bar = document.querySelector<HTMLElement>('[aria-label="桌面标题栏"]');
     if (!center || !bar) return;
+    const workspaceActions = bar.querySelector<HTMLElement>("[data-titlebar-workspace-actions]");
+    const windowControls = bar.querySelector<HTMLElement>('[aria-label="最小化窗口"]')?.parentElement;
     const update = () => {
       const bounds = center.getBoundingClientRect();
       const label = bar.querySelector<HTMLElement>("[data-workspace-label]")?.getBoundingClientRect();
-      const controls = bar.querySelector<HTMLElement>('[aria-label="最小化窗口"]')?.parentElement?.getBoundingClientRect();
+      const actions = workspaceActions?.getBoundingClientRect();
+      const controls = actions?.width ? actions : windowControls?.getBoundingClientRect();
       const left = Math.max(bounds.left, (label?.right ?? 0) + 8);
       const right = Math.min(bounds.right, controls ? controls.left - 8 : window.innerWidth - 8);
       setPlacement({ left, width: Math.max(0, right - left) });
@@ -32,6 +36,7 @@ function useTabPlacement() {
     const observer = new ResizeObserver(update);
     observer.observe(center);
     observer.observe(bar);
+    if (workspaceActions) observer.observe(workspaceActions);
     const mutations = new MutationObserver(update);
     for (const sibling of Array.from(center.parentElement?.children ?? [])) {
       observer.observe(sibling);
@@ -68,6 +73,8 @@ export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, reso
   const visibleTabs = visibleWorkspaceTabs(tabs.items, tabs.collapsedGroups);
   function renderTab(tab: WorkspaceTab) {
     const title = resolveTitle(tab);
+    const tool = tab.kind === "utility" ? findWorkbenchTool(tab.id) : undefined;
+    const Icon = tab.id === "board" ? Kanban : tool?.icon ?? MessageSquare;
     return <Dropdown key={tab.id} trigger={["contextMenu"]} autoFocus menu={{ onKeyDown: (event) => {
       if (event.key === "Escape") menuOrigin.current?.focus({ preventScroll: true });
     }, items: [
@@ -113,7 +120,7 @@ export function WorkspaceTabs({ tabs, onActivate, onClose, onNew, onReopen, reso
         <button className={styles.tabLabel} type="button" role="tab" aria-selected={tabs.active === tab.id} tabIndex={tabs.active === tab.id ? 0 : -1} onClick={() => onActivate(tab.id)}>
           {tabs.active === tab.id && <motion.span aria-hidden className={styles.tabInk}
             layoutId={reduced ? undefined : "workspace-active-ink"} transition={SPRING_LAYOUT} />}
-          <MessageSquare size={13} aria-hidden /><span>{title}</span>
+          <Icon size={13} aria-hidden /><span>{title}</span>
         </button>
         <button className={styles.iconButton} type="button" aria-label={`关闭“${title}”标签页`} onClick={() => onClose(tab.id)}><X size={14} /></button>
       </motion.div>

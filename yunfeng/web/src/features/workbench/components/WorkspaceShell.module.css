@@ -28,6 +28,7 @@
 .shell[data-resizing="true"] .panel { transition: none; }
 .shell[data-resizing="true"], .shell[data-resizing="true"] * { user-select: none; }
 .recall { position: absolute; z-index: 3; top: 13px; right: 8px; display: flex; gap: 2px; }
+.recall[data-inline="true"] { position: static; flex: none; justify-content: flex-end; padding: 4px 8px; }
 .recall button[aria-pressed="true"] { color: var(--yf-brand-primary); }
 .navigation { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 0 12px; }
 .navButton { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 8px 10px; border: 0; border-radius: var(--yf-radius-sm); background: transparent; color: var(--yf-text-primary); text-align: left; font-size: 13px; cursor: pointer; }

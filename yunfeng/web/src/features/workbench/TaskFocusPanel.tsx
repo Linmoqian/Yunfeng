@@ -225,6 +225,7 @@ export function TaskFocusPanel({ draft = false, draftMode, onNewResearch, task, 
           : draft && !conversation.length ? <ConversationWelcome mode={workMode} onModeChange={setWorkMode} /> : <ConversationLog
             ref={conversationLogRef}
             research={activeTask?.mode === "research"}
+            cwd={activeTask?.cwd}
             activity={activeTask?.mode === "research" ? <ResearchActivity key={activeTask.id} task={activeTask} /> : undefined}
             items={researchConversation(conversation, activeTask?.mode)}
             toolCalls={toolCalls}

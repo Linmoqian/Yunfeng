@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   loadLegacySessions,
   loadModelCatalog,
+  loadTask,
   loadTasks,
   renameTask,
   sendTaskCommand,
@@ -46,6 +47,15 @@ function taskChange(event: TaskStreamEvent) {
   if (typeof title === "string" && title.trim() && typeof seq === "number") {
     return workbenchActions.titleUpdated({ id: taskId, title, seq });
   }
+}
+
+const taskSummaryFields = ["status", "title", "created", "imported", "forkOf", "pendingApprovalIds"];
+
+function taskSummaryChanged(event: TaskStreamEvent) {
+  if (event.type === "approval_requested" || event.type === "approval_resolved") return true;
+  const payload = event.data;
+  return event.type === "task_updated" && Boolean(payload && typeof payload === "object"
+    && taskSummaryFields.some((key) => key in payload));
 }
 
 function actionableConnectionError(error: string | null): string | null {
@@ -168,26 +178,7 @@ export function WorkbenchPage() {
     }
   }, [dispatch]);
 
-  useEffect(() => {
-    void refreshSnapshot();
-    const stop = subscribeTaskSummary(
-      (event: TaskStreamEvent) => {
-        // 任务快照只更新 tasks；sessions 由 refreshSnapshot 的 REST 结果独立维护，
-        // 避免 SSE 连接/重连时用旧闭包覆盖旧会话列表。
-        if (event.type === "task_snapshot" && Array.isArray(event.tasks)) {
-          dispatch(workbenchActions.tasksSnapshot(event.tasks as TaskState[]));
-          return;
-        }
-        const change = taskChange(event);
-        if (change) dispatch(change);
-      },
-      (connected) => {
-        dispatch(workbenchActions.connection({ state: connected ? "connecting" : "offline" }));
-        if (connected) void refreshSnapshot();
-      },
-    );
-    return () => { stop(); snapshotRequest.current?.abort(); };
-  }, [dispatch, refreshSnapshot]);
+  useTaskSubscription(refreshSnapshot, snapshotRequest);
 
   useEffect(() => {
     if (!snapshotError || snapshotLoading) return;
@@ -290,7 +281,7 @@ export function WorkbenchPage() {
   return (
     <WorkspaceView
       navigationLoading={snapshotLoading} navigationError={null}
-      tasks={tasks} sessions={sessions} summaries={filteredSummaries}
+      tasks={tasks} sessions={sessions} summaries={filteredSummaries} allSummaries={allSummaries}
       currentTaskId={currentTaskId} currentSessionId={currentSessionId}
       initialMessage={initialMessage} search={search}
       modelCatalog={modelCatalog} modelSelection={modelSelection}
@@ -324,4 +315,62 @@ export function WorkbenchPage() {
       }}
     />
   );
+}
+
+function useTaskSubscription(refreshSnapshot: () => Promise<void>, snapshotRequest: React.RefObject<AbortController | null>) {
+  const dispatch = useAppDispatch();
+  useEffect(() => {
+    void refreshSnapshot();
+    const pending = new Map<string, number>();
+    const reads = new Map<string, AbortController>();
+
+    function cancelRead(taskId: string) {
+      window.clearTimeout(pending.get(taskId));
+      pending.delete(taskId);
+      reads.get(taskId)?.abort();
+      reads.delete(taskId);
+    }
+
+    function refreshTask(taskId: string) {
+      cancelRead(taskId);
+      // 审批与状态事件通常成对到达，合并后只回读该任务的权威快照。
+      const timer = window.setTimeout(() => {
+        pending.delete(taskId);
+        const controller = new AbortController();
+        reads.set(taskId, controller);
+        void loadTask(taskId, controller.signal).then((task) => {
+          if (!controller.signal.aborted) dispatch(workbenchActions.taskUpdated(task));
+        }).catch(() => {
+          // 保留上一条已知状态，连接恢复时会重取任务快照。
+        }).finally(() => {
+          if (reads.get(taskId) === controller) reads.delete(taskId);
+        });
+      }, 80);
+      pending.set(taskId, timer);
+    }
+
+    const stop = subscribeTaskSummary(
+      (event: TaskStreamEvent) => {
+        // 任务快照只更新 tasks；sessions 由 refreshSnapshot 的 REST 结果独立维护，
+        // 避免 SSE 连接/重连时用旧闭包覆盖旧会话列表。
+        if (event.type === "task_snapshot" && Array.isArray(event.tasks)) {
+          dispatch(workbenchActions.tasksSnapshot(event.tasks as TaskState[]));
+          return;
+        }
+        const change = taskChange(event);
+        if (change) dispatch(change);
+        if (event.taskId && isTaskStateLike(event.data) && change) cancelRead(event.taskId);
+        else if (event.taskId && taskSummaryChanged(event)) refreshTask(event.taskId);
+      },
+      (connected) => {
+        dispatch(workbenchActions.connection({ state: connected ? "connecting" : "offline" }));
+        if (connected) void refreshSnapshot();
+      },
+    );
+    return () => {
+      stop();
+      snapshotRequest.current?.abort();
+      for (const taskId of new Set([...pending.keys(), ...reads.keys()])) cancelRead(taskId);
+    };
+  }, [dispatch, refreshSnapshot, snapshotRequest]);
 }

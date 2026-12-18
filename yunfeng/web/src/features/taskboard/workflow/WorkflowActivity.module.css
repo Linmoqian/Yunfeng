@@ -1,78 +1,84 @@
-/* 子代理活动胶囊与状态矩阵的局部样式。
- * Created on 2026-12-02
+/* 工作流矩阵、状态筛选和结果详情的局部样式。
+ * Created on 2026-12-03
  * @author: https://github.com/Linmoqian
  */
-.trigger {
+.activity {
+  container-type: inline-size;
+  min-width: 0;
+  padding: 8px var(--panel-padding) 20px;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.controls > :first-child { flex: 1 1 180px; max-width: 300px; }
+.filters, .links, .detailsHeader { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.filters button, .detailStatus {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  min-height: 27px;
   padding: 3px 8px;
   border: 1px solid var(--yf-border-default);
   border-radius: var(--yf-radius-pill);
-  background: var(--yf-bg-surface);
+  background: var(--yf-bg-elevated);
   color: var(--yf-text-secondary);
   font: inherit;
+  font-size: 12px;
   white-space: nowrap;
-  cursor: pointer;
 }
 
-.trigger[data-active="true"] {
-  border-color: color-mix(in srgb, var(--yf-brand-primary) 45%, transparent);
-  background: color-mix(in srgb, var(--yf-brand-primary) 12%, var(--yf-bg-surface));
+.filters button { cursor: pointer; }
+.filters button > span { color: var(--yf-text-secondary); font-variant-numeric: tabular-nums; }
+.filters button svg, .detailStatus svg { color: var(--activity-accent); }
+.filters button:hover, .filters button[aria-pressed="true"] { border-color: var(--yf-brand-primary); }
+.filters button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--yf-brand-primary) 12%, var(--yf-bg-elevated));
   color: var(--yf-text-primary);
 }
 
-.trigger:hover, .trigger[aria-expanded="true"] { border-color: var(--yf-brand-primary); }
-.trigger strong { font-weight: 650; font-variant-numeric: tabular-nums; }
+.activity [data-status="running"] { --activity-accent: var(--yf-brand-primary); }
+.activity [data-status="failed"] { --activity-accent: var(--yf-semantic-error); }
+.activity [data-status="completed"] { --activity-accent: var(--yf-semantic-success); }
+.activity [data-status="pending"] { --activity-accent: var(--yf-text-secondary); }
+.activity [data-status="cancelled"] { --activity-accent: var(--yf-text-tertiary); }
 
-.indicator {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--yf-text-tertiary);
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
 }
-
-.trigger[data-active="true"] .indicator { background: var(--yf-brand-primary); }
-
-.content { width: min(316px, calc(100vw - 64px)); color: var(--yf-text-primary); }
-
-.heading, .summary, .summary li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.heading { justify-content: space-between; }
-.heading > span, .summary, .empty { color: var(--yf-text-secondary); font-size: 12px; }
-
-.summary, .matrix { margin: 0; padding: 0; list-style: none; }
-.summary { flex-wrap: wrap; gap: 4px 10px; margin: 9px 0 11px; }
-.summary li { gap: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-.content [data-status="running"] { --activity-accent: var(--yf-brand-primary); }
-.content [data-status="completed"] { --activity-accent: var(--yf-semantic-success); }
-.content [data-status="pending"] { --activity-accent: var(--yf-text-secondary); }
-.content [data-status="failed"] { --activity-accent: var(--yf-semantic-error); }
-.content [data-status="cancelled"] { --activity-accent: var(--yf-text-tertiary); }
-
-.summary svg { color: var(--activity-accent); }
 
 .matrix {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(29px, 1fr));
-  gap: 5px;
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
 }
 
+.matrix th, .matrix td { padding: 7px 4px; border-bottom: 1px solid var(--yf-border-divider); }
+.matrix thead th { color: var(--yf-text-secondary); }
+.matrix th:first-child { padding-inline: 4px 8px; text-align: left; overflow-wrap: anywhere; }
+.matrix tbody th { font-weight: 500; }
+.matrix th + th, .matrix td { width: clamp(50px, 16%, 72px); text-align: center; }
+.matrix tbody tr:focus-within { background: var(--yf-bg-secondary); }
+
 .cell {
-  display: grid;
+  display: inline-grid;
   place-items: center;
-  width: 100%;
-  aspect-ratio: 1;
+  width: 34px;
+  height: 34px;
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--activity-accent) 42%, var(--yf-border-divider));
   border-radius: var(--yf-radius-xs);
-  background: color-mix(in srgb, var(--activity-accent) 13%, var(--yf-bg-elevated));
-  color: color-mix(in srgb, var(--activity-accent) 70%, var(--yf-text-primary));
+  background: color-mix(in srgb, var(--activity-accent) 12%, var(--yf-bg-elevated));
+  color: color-mix(in srgb, var(--activity-accent) 76%, var(--yf-text-primary));
   cursor: pointer;
 }
 
@@ -80,19 +86,31 @@
 .cell[data-status="running"] { background: color-mix(in srgb, var(--activity-accent) 25%, var(--yf-bg-elevated)); }
 .cell:hover, .cell[aria-pressed="true"] { border-color: var(--activity-accent); }
 .cell[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--activity-accent); }
-.trigger:focus-visible, .cell:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: 2px; }
+.filters button:focus-visible, .cell:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: 2px; }
 
 .details {
-  margin-top: 12px;
-  padding: 10px;
-  border-radius: var(--yf-radius-sm);
-  background: var(--yf-bg-secondary);
-  font-size: 12px;
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--yf-border-divider);
+  border-radius: var(--yf-radius-md);
+  background: var(--yf-bg-surface);
   overflow-wrap: anywhere;
 }
 
-.details dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; margin: 6px 0 0; }
-.details dt { color: var(--yf-text-secondary); }
-.details dd { margin: 0; }
-.details p { max-height: 68px; overflow: auto; margin: 6px 0 0; white-space: pre-wrap; }
-.empty { margin: 0; }
+.detailsHeader { justify-content: space-between; color: var(--yf-text-secondary); font-size: 12px; }
+.details h3 { margin: 8px 0; font-size: 14px; }
+.metadata { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 8px; margin: 8px 0; font-size: 12px; }
+.metadata dt, .unavailable, .empty { color: var(--yf-text-secondary); }
+.metadata dd { margin: 0; }
+.links { margin-top: 8px; }
+.feedback { margin: 9px 0 0; font-size: 12px; white-space: pre-wrap; }
+.empty { margin: 0; padding: 10px var(--panel-padding) 18px; font-size: 13px; }
+.activity .empty { padding-inline: 0; padding-bottom: 0; }
+
+@container (max-width: 630px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (pointer: coarse) {
+  .cell { width: 44px; height: 44px; }
+}

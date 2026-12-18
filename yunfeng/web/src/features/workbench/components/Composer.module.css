@@ -13,11 +13,22 @@
 .model { display: flex; align-items: center; gap: 5px; min-width: 0; max-width: 65%; min-height: 26px; margin-left: auto; padding: 2px 8px; border: 1px solid var(--yf-border-divider); border-radius: 999px; color: var(--yf-text-secondary); font-size: 12px; }
 .model > svg { flex: none; }
 .model > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.submit:global(.ant-btn) { flex: none; width: 30px; min-width: 30px; height: 30px; border: 0; color: var(--yf-bg-canvas); background: var(--yf-text-primary); box-shadow: none; }
-.submit:global(.ant-btn):not(:disabled):hover { color: var(--yf-bg-canvas); background: var(--yf-text-secondary); }
-.submit:global(.ant-btn):disabled { color: var(--yf-text-tertiary); background: var(--yf-bg-secondary); }
+.actions { display: flex; flex: none; align-items: center; gap: 6px; }
+.actions button:global(.ant-btn) { flex: none; min-width: 30px; height: 30px; box-shadow: none; }
+.submit:global(.ant-btn), .stop:global(.ant-btn) { width: 30px; }
+.stop:global(.ant-btn) { border-color: var(--yf-border-divider); color: var(--yf-text-secondary); }
+.stop:global(.ant-btn):not(:disabled):hover { border-color: var(--yf-border-default); color: var(--yf-text-primary); background: var(--yf-bg-secondary); }
+.submit:global(.ant-btn), .queue:global(.ant-btn) { border: 0; color: var(--yf-bg-canvas); background: var(--yf-text-primary); }
+.queue:global(.ant-btn) { gap: 5px; padding: 0 10px; font-size: 12px; }
+.submit:global(.ant-btn):not(:disabled):hover, .queue:global(.ant-btn):not(:disabled):hover { color: var(--yf-bg-canvas); background: var(--yf-text-secondary); }
+.submit:global(.ant-btn):disabled, .queue:global(.ant-btn):disabled { color: var(--yf-text-tertiary); background: var(--yf-bg-secondary); }
 .feedback { margin: 0 14px 8px; color: var(--yf-text-primary); font-size: 12px; overflow-wrap: anywhere; }
-@media (max-width: 600px) { .dock { width: calc(100% - 24px); padding-bottom: max(12px, env(safe-area-inset-bottom)); } .footer { gap: 8px; } .submit:global(.ant-btn) { width: 44px; min-width: 44px; height: 44px; } }
+@media (max-width: 600px) {
+  .dock { width: calc(100% - 24px); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .footer { gap: 8px; }
+  .actions button:global(.ant-btn) { min-width: 44px; height: 44px; }
+  .submit:global(.ant-btn), .stop:global(.ant-btn) { width: 44px; }
+}
 @media (prefers-reduced-motion: reduce) { .composer { transition: none; } }
 .composer:focus-within {
   border-color: color-mix(in srgb, var(--yf-brand-primary) 65%, var(--yf-border-divider));

@@ -1,8 +1,9 @@
 /* 用同一份执行快照展示横向轨迹及阶段详情。
- * Created on 2026-12-02
+ * Created on 2026-12-03
  * @author: https://github.com/Linmoqian
  */
-import { Bot, ChevronDown, Terminal } from "lucide-react";
+import { Button } from "antd";
+import { ArrowUpRight, Bot, ChevronDown, Terminal } from "lucide-react";
 import { useId, useState } from "react";
 import { workflowStages, type WorkflowRun } from "./runner";
 import styles from "./WorkflowRunPanel.module.css";
@@ -18,23 +19,23 @@ const statusText: Record<Stage["status"], string> = {
   cancelled: "已取消",
 };
 
-function StageItemRow({ item, agent }: { item: StageItem; agent: boolean }) {
-  const Icon = agent ? Bot : Terminal;
+function StageItemRow({ item, inspect }: { item: StageItem; inspect?: () => void }) {
+  const Icon = inspect ? Bot : Terminal;
   return <li className={styles.item}>
     <div className={styles.itemTitle}>
       <Icon size={14} aria-hidden="true" />
       <strong>{item.label}</strong>
       <span className={styles.itemStatus} data-status={item.status}>{statusText[item.status]}</span>
+      {inspect && <Button type="text" size="small" icon={<ArrowUpRight size={14} />}
+        onClick={inspect} aria-label={`查看代理任务 ${item.label}`}>查看</Button>}
     </div>
-    {(item.model || item.tokens !== undefined) && <div className={styles.itemMetadata}>
-      {item.model && <span>{item.model}</span>}
-      {item.tokens !== undefined && <span>{item.tokens.toLocaleString("zh-CN")} tokens</span>}
-    </div>}
-    {item.detail && <p>{item.detail}</p>}
+    {!inspect && item.detail && <p>{item.detail}</p>}
   </li>;
 }
 
-export function WorkflowStages({ run }: { run: WorkflowRun | null }) {
+export function WorkflowStages({ run, onInspectAgent }: {
+  run: WorkflowRun | null; onInspectAgent: (stageId: string, issueId: string) => void;
+}) {
   const id = useId();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const stages = workflowStages.map((definition) => ({
@@ -87,7 +88,8 @@ export function WorkflowStages({ run }: { run: WorkflowRun | null }) {
             <strong>{title}</strong><span className={styles.stageStatus}>{statusText[status]}</span>
           </div>}
           {items.length > 0 && <ul id={contentId} className={styles.items} hidden={!open}>
-            {items.map((item) => <StageItemRow key={item.id} item={item} agent={kind === "agent"} />)}
+            {items.map((item) => <StageItemRow key={item.id} item={item}
+              inspect={kind === "agent" ? () => onInspectAgent(stageId, item.id) : undefined} />)}
           </ul>}
         </li>;
       })}
