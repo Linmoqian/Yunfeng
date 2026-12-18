@@ -1,6 +1,6 @@
 /* 工作区快照、连接状态与会话选择组装。
  * 兼容完整任务更新与独立的标题变更事件。
- * Created on 2026-12-17
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -51,9 +51,11 @@ function taskChange(event: TaskStreamEvent) {
 
 const taskSummaryFields = ["status", "title", "created", "imported", "forkOf", "pendingApprovalIds"];
 
-function taskSummaryChanged(event: TaskStreamEvent) {
+function taskSummaryChanged(event: TaskStreamEvent, applied: boolean) {
   if (event.type === "approval_requested" || event.type === "approval_resolved") return true;
   const payload = event.data;
+  // 仅改名的事件已含完整标题，立即回读可能用旧快照覆盖刚收到的名称。
+  if (applied && Object.keys(payload ?? {}).length === 1) return false;
   return event.type === "task_updated" && Boolean(payload && typeof payload === "object"
     && taskSummaryFields.some((key) => key in payload));
 }
@@ -360,7 +362,7 @@ function useTaskSubscription(refreshSnapshot: () => Promise<void>, snapshotReque
         const change = taskChange(event);
         if (change) dispatch(change);
         if (event.taskId && isTaskStateLike(event.data) && change) cancelRead(event.taskId);
-        else if (event.taskId && taskSummaryChanged(event)) refreshTask(event.taskId);
+        else if (event.taskId && taskSummaryChanged(event, Boolean(change))) refreshTask(event.taskId);
       },
       (connected) => {
         dispatch(workbenchActions.connection({ state: connected ? "connecting" : "offline" }));
