@@ -1,11 +1,41 @@
 /* 分栏调宽、吸附与停靠偏好；取消手势时恢复原宽度。
- * Created on 2026-10-13
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { DEFAULT_LAYOUT, WORKSPACE_LAYOUT_STORAGE_KEY, fitWorkspaceLayout, normalizePanelWidth, readWorkspaceLayout, snapPanelWidth, type PanelId, type WorkspaceLayout } from "../workspaceLayout";
 
-export function useWorkspaceLayout() {
+function useDrawer(route?: string) {
+  const [narrow, setNarrow] = useState(window.innerWidth <= 655);
+  const [drawer, showDrawer] = useState<PanelId | null>(null);
+  const navigation = useRef<HTMLButtonElement>(null);
+  const workbench = useRef<HTMLButtonElement>(null);
+  const dismiss = useCallback(() => {
+    showDrawer(null);
+    if (drawer) (drawer === "navigation" ? navigation : workbench).current?.focus();
+  }, [drawer]);
+  useEffect(() => {
+    const resize = () => setNarrow(window.innerWidth <= 655);
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
+  useEffect(() => showDrawer(null), [route, narrow]);
+  useEffect(() => {
+    if (!drawer) return;
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+      const dialogs = document.querySelectorAll('[aria-modal="true"], dialog[open]');
+      if (Array.from(dialogs).some(dialog => dialog.getClientRects().length > 0)) return;
+      dismiss();
+    }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [drawer, dismiss]);
+  return { narrow, drawer, showDrawer, dismiss, navigation, workbench };
+}
+
+export function useWorkspaceLayout(route?: string) {
+  const overlay = useDrawer(route);
   const [layout, setLayout] = useState(readWorkspaceLayout);
   const [resizing, setResizing] = useState<PanelId | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -55,9 +85,14 @@ export function useWorkspaceLayout() {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }
   return {
-    rootRef, layout, renderedLayout, resizing, setLayout, resize, begin, move, finish,
+    ...overlay, rootRef, layout: overlay.narrow ? {
+      ...layout, navigationOpen: overlay.drawer === "navigation", workbenchOpen: overlay.drawer === "workbench",
+    } : layout, renderedLayout: overlay.narrow ? { ...DEFAULT_LAYOUT, reversed: layout.reversed, navigationOpen: false, workbenchOpen: false } : renderedLayout, resizing, setLayout, resize, begin, move, finish,
     reset: () => setLayout({ ...DEFAULT_LAYOUT }),
-    toggle: (panel: PanelId) => setLayout((current) => ({ ...current, [`${panel}Open`]: !current[`${panel}Open`] })),
+    toggle: (panel: PanelId) => {
+      if (overlay.narrow) return overlay.drawer === panel ? overlay.dismiss() : overlay.showDrawer(panel);
+      setLayout((current) => ({ ...current, [`${panel}Open`]: !current[`${panel}Open`] }));
+    },
     swap: () => setLayout((current) => ({ ...current, reversed: !current.reversed })),
   };
 }

@@ -156,7 +156,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
       const task = props.tasks.find(item => item.id === id && item.status !== "archived");
       if (task) openTask(taskToSummary(task));
     }}>
-    <WorkspaceShell team={teamOpen}
+    <WorkspaceShell route={teamOpen ? "team" : tabs.active} team={teamOpen}
       tabs={<WorkspaceTabs tabs={tabs} onActivate={activate} onClose={close} onNew={startNew} onReopen={reopen} resolveTitle={resolveTitle} onPaperMaterialDrop={dropResearchOnTab} />}
       toolPanels={!teamOpen && research ? {
         leftTitle: research.left, rightTitle: research.right,
@@ -167,9 +167,9 @@ export function WorkspaceView(props: WorkspaceViewProps) {
           source={paper.reading} trigger={sourceTrigger.current?.source === paper.reading ? sourceTrigger.current.element : null}
           onClose={() => reviewPaperSource(null)} /> } : undefined,
       } : undefined}
-      navigation={<><div className={shell.dockStage} hidden={teamOpen}><WorkspaceNavigation loading={props.navigationLoading && !props.tasks.length && !props.sessions.length} error={props.navigationError} onRetry={props.onReconnect} tasks={props.summaries} activeId={props.currentTaskId ?? props.currentSessionId ?? undefined}
-        notices={<WorkspaceNotices tasks={props.tasks} connection={props.settings.connectionState} onOpen={openTask} />}
-        search={props.search} onSearch={props.onSearch} onOpen={openTask} onNew={startNew} onUtility={openUtility} onQuickOpen={() => openQuickOpen()} onTeam={() => setTeamOpen(true)} onSettings={() => openSettings()} onRename={props.onRename} onArchive={props.onArchive} onReopen={props.onReopen} archived={props.archived} onArchivedChange={props.onArchivedChange} /></div>
+      navigation={dismiss => <><div className={shell.dockStage} hidden={teamOpen}><WorkspaceNavigation loading={props.navigationLoading && !props.tasks.length && !props.sessions.length} error={props.navigationError} onRetry={props.onReconnect} tasks={props.summaries} activeId={props.currentTaskId ?? props.currentSessionId ?? undefined}
+        notices={<WorkspaceNotices tasks={props.tasks} connection={props.settings.connectionState} onOpen={task => { dismiss(); openTask(task); }} />}
+        search={props.search} onSearch={props.onSearch} onOpen={task => { dismiss(); openTask(task); }} onNew={() => { dismiss(); startNew(); }} onUtility={(id, title) => { dismiss(); openUtility(id, title); }} onQuickOpen={() => { dismiss(); openQuickOpen(); }} onTeam={() => setTeamOpen(true)} onSettings={() => { dismiss(); openSettings(); }} onRename={props.onRename} onArchive={props.onArchive} onReopen={props.onReopen} archived={props.archived} onArchivedChange={props.onArchivedChange} /></div>
         <div className={shell.dockStage} hidden={!teamOpen}><TeamContacts state={team} /></div></>}
       workbench={<><div className={shell.dockStage} hidden={teamOpen}>
         <div ref={setResearchDetailsContainer} className={shell.researchDetails} />

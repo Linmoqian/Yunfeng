@@ -45,3 +45,34 @@ test("标签仅出现在顶部且不属于拖拽区，侧栏折叠保留标签�
   expect(screen.getByRole("textbox", { name: "未发送草稿" })).toBe(draft);
   expect((draft as HTMLInputElement).value).toBe("继续分析");
 });
+
+test("窄屏抽屉互斥，退出后恢复焦点并保留草稿与桌面偏好", () => {
+  const width = window.innerWidth;
+  try {
+    window.innerWidth = 390;
+    render(<Page />);
+    const button = (name: string) => screen.getByRole("button", { name });
+    const nav = button("显示或隐藏工作区");
+    const tools = button("显示或隐藏工作台");
+    const draft = screen.getByLabelText("未发送草稿");
+    fireEvent.change(draft, { target: { value: "稍后发送" } });
+    expect(nav.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(nav);
+    expect(nav.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(tools);
+    expect(nav.getAttribute("aria-pressed")).toBe("false");
+    expect(tools.getAttribute("aria-pressed")).toBe("true");
+    render(<div hidden><div role="dialog" aria-modal="true" /></div>);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(document.activeElement).toBe(tools);
+    fireEvent.click(nav);
+    fireEvent.click(button("关闭侧栏"));
+    expect(screen.getByDisplayValue("稍后发送")).toBe(draft);
+    window.innerWidth = 1200;
+    fireEvent.resize(window);
+    expect(nav.getAttribute("aria-pressed")).toBe("true");
+    expect(tools.getAttribute("aria-pressed")).toBe("false");
+  } finally {
+    window.innerWidth = width;
+  }
+});

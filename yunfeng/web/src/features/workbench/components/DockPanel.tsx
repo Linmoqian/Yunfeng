@@ -1,5 +1,5 @@
 /* LianAgent 停靠侧栏：拖动换边、键盘调宽与 64px 图标模式。
- * Created on 2026-11-30
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { ArrowLeftRight, GripVertical, PanelLeftClose, PanelRightClose, PanelsTopLeft } from "lucide-react";
@@ -19,7 +19,7 @@ export function DockPanel({ panel, title, dock, children, pageOnly = false }: {
   const open = dock.layout[`${panel}Open`];
   return (
     <motion.aside className={styles.panel} data-side={left ? "left" : "right"}
-      data-compact={width <= 160 || undefined} data-open={open} aria-label={title}
+      data-compact={width <= 160 || undefined} inert={!open} data-open={open} aria-label={title}
       style={{ width: open ? width : 0, order: left ? 0 : 2 }}
       layout={reduced || dock.resizing ? false : "position"} transition={SPRING_LAYOUT}>
       <div className={styles.panelContent} hidden={!open}>

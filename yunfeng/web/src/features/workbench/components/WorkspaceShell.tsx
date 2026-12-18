@@ -1,5 +1,5 @@
 /* LianAgent 三栏外壳，业务内容由 Yunfeng 插槽提供。
- * Created on 2026-11-30
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { PanelLeft, PanelRight, RotateCcw } from "lucide-react";
@@ -12,20 +12,31 @@ import { DockPanel } from "./DockPanel";
 import type { PaperSource } from "./paperSource";
 import styles from "./WorkspaceShell.module.css";
 
-export function WorkspaceShell({ navigation, workbench, children, tabs, team = false, toolPanels }: {
+type Navigation = ReactNode | ((dismiss: () => void) => ReactNode);
+
+function sidebar(content: Navigation, dismiss: () => void) {
+  return typeof content === "function" ? content(dismiss) : content;
+}
+
+function drawerBackdrop(dock: ReturnType<typeof useWorkspaceLayout>) {
+  return dock.drawer && <button type="button" className={styles.scrim} aria-label="关闭侧栏" tabIndex={-1} onClick={dock.dismiss} />;
+}
+
+export function WorkspaceShell({ route, navigation, workbench, children, tabs, team = false, toolPanels }: {
+  route?: string;
   tabs?: ReactNode;
-  navigation: ReactNode; workbench: ReactNode; children: ReactNode; team?: boolean;
+  navigation: Navigation; workbench: ReactNode; children: ReactNode; team?: boolean;
   toolPanels?: {
     leftTitle: string; rightTitle: string; left: ReactNode; right: ReactNode;
     review?: { source: PaperSource; content: ReactNode };
   };
 }) {
-  const dock = useWorkspaceLayout();
+  const dock = useWorkspaceLayout(route);
   const leftPanel = dock.renderedLayout.reversed ? "workbench" : "navigation";
   const leadingWidth = dock.renderedLayout[`${leftPanel}Open`] ? dock.renderedLayout[leftPanel] + 12 : 6;
   const controls = <>
-    <button type="button" aria-label="显示或隐藏工作区" aria-pressed={dock.layout.navigationOpen} onClick={() => dock.toggle("navigation")} title="显示或隐藏工作区"><PanelLeft size={16} /></button>
-    <button type="button" aria-label="显示或隐藏工作台" aria-pressed={dock.layout.workbenchOpen} onClick={() => dock.toggle("workbench")} title="显示或隐藏工作台"><PanelRight size={16} /></button>
+    <button type="button" aria-label="显示或隐藏工作区" ref={dock.navigation} aria-pressed={dock.layout.navigationOpen} onClick={() => dock.toggle("navigation")} title="显示或隐藏工作区"><PanelLeft size={16} /></button>
+    <button type="button" aria-label="显示或隐藏工作台" ref={dock.workbench} aria-pressed={dock.layout.workbenchOpen} onClick={() => dock.toggle("workbench")} title="显示或隐藏工作台"><PanelRight size={16} /></button>
   </>;
   const leftTitle = toolPanels?.leftTitle ?? (team ? "通讯录" : "工作区");
   const reviewSource = toolPanels?.review?.source;
@@ -41,12 +52,13 @@ export function WorkspaceShell({ navigation, workbench, children, tabs, team = f
   });
   useEffect(() => {
     if (!reviewSource) return;
+    if (dock.narrow) return dock.showDrawer("workbench");
     dock.setLayout((current) => {
       if (current.workbenchOpen && current.workbench > PANEL_SNAP_THRESHOLD) return current;
       const workbench = current.workbench > PANEL_SNAP_THRESHOLD ? current.workbench : DEFAULT_LAYOUT.workbench;
       return { ...current, workbenchOpen: true, workbench };
     });
-  }, [reviewSource, dock.setLayout]);
+  }, [reviewSource, dock.setLayout, dock.narrow, dock.showDrawer]);
   return (
     <div className={styles.shell} ref={dock.rootRef} data-resizing={Boolean(dock.resizing)}>
       {tabs && <TitleBarContent leadingWidth={leadingWidth}>{tabs}<div className={styles.topbarControls}>{controls}</div></TitleBarContent>}
@@ -56,8 +68,9 @@ export function WorkspaceShell({ navigation, workbench, children, tabs, team = f
         { key: "swap", label: "左右分栏互换" }, { key: "reset", label: "重置分栏布局", icon: <RotateCcw size={14} /> },
       ]} onAction={(key) => { if (key === "swap") dock.swap(); else if (key === "reset") dock.reset(); else if (key === "navigation" || key === "workbench") dock.toggle(key); }}>
         <div className={styles.body}>
-          <DockPanel panel="navigation" title={leftTitle} dock={dock}>{toolContent("navigation", leftTitle, toolPanels?.left ?? navigation)}</DockPanel>
-          <main className={styles.center} style={{ order: 1 }}>
+          <DockPanel panel="navigation" title={leftTitle} dock={dock}>{toolContent("navigation", leftTitle, toolPanels?.left ?? sidebar(navigation, dock.dismiss))}</DockPanel>
+          {drawerBackdrop(dock)}
+          <main inert={Boolean(dock.drawer)} className={styles.center} style={{ order: 1 }}>
             {!tabs && <div className={styles.recall}>{controls}</div>}
             {children}
           </main>
