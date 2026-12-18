@@ -1,34 +1,29 @@
 // 任务领域 API 路由：/api/tasks/... 系列。
 // 保留 /api/agent 与 /api/sessions 供兼容使用，本模块为 Agent 工作台的真实状态来源。
-// Created on 2026-12-15
+// Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 
-import { randomUUID } from "node:crypto";
-import { existsSync, realpathSync } from "node:fs";
-import { createWorkflow, approveWorkflow, resumeWorkflow, disableWorkflow, pauseWorkflow } from "./personal-workflow.js";
-import { getMemoryContext, memoryPlugin } from "../plugins/memory/index.js";
+import { existsSync } from "node:fs";
+import type { IncomingMessage } from "node:http";
+import { SessionManager } from "../agent/sdk.js";
+import { handleMcpSubmission, type McpSubmissionGrant } from "./mcp-submission.js";
+import { resolveTaskApproval } from "./task-approval.js";
+import { workflowCommand } from "./workflow-commands.js";
+import { saveTaskFeedback } from "./task-feedback.js";
 import { getTaskContext } from "./task-context.js";
-import {
-  apiError,
-  toApiErrorBody,
-  type TaskCommand,
-  type TaskState,
-} from "./types.js";
+import { apiError, toApiErrorBody, type TaskCommand, type TaskState } from "./types.js";
 import { CommandRejectedError, isTaskCommand, TaskNotFoundError } from "./task-runtime.js";
 import { getRpcSession, startRpcSession } from "../rpc-manager.js";
-import { readSessionHeader, resolveSessionPath } from "../session-reader.js";
+import { cacheSessionPath, invalidateSessionListCache, readSessionHeader, resolveSessionPath } from "../session-reader.js";
+import { readSessionHistory } from "../session-history.js";
+import { buildSessionContext } from "../session-reader.js";
+import { isUnwrittenTaskSession } from "./unwritten-session.js";
 import {
-  checkPush,
-  commitTaskFiles,
-  getTaskChanges,
-  pushRemote,
-  pushIdentity,
-  validateCommit,
+  checkPush, commitTaskFiles, getTaskChanges, pushRemote, pushIdentity, validateCommit,
 } from "../git-operations.js";
 import { getGitFileDiff } from "../git-changes.js";
-import type { RouteResult } from "../routes.js";
-import { json } from "../routes.js";
-import { getResearchService, publicResearchTask } from "../research/service.js";
+import { json, type RouteResult } from "../routes.js";
+import { getResearchService, publicResearchTask as serializeTask } from "../research/service.js";
 
 function jsonApi(result: RouteResult, fallbackError: unknown): RouteResult {
   const bodyError =
@@ -60,24 +55,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function serializeTask(state: TaskState) {
-  return publicResearchTask(state);
-}
-
-function ensureSessionForTask(sessionId: string): Promise<void> {
+async function ensureSessionForTask(sessionId: string): Promise<void> {
   // 已激活的会话直接用；否则按 pi session 路径再打开一个运行时包装器。
   const activeSession = getRpcSession(sessionId);
   if (activeSession?.isAlive()) {
     getTaskContext().runtime.importSession(activeSession);
-    return Promise.resolve();
+    return;
   }
-  return resolveSessionPath(sessionId).then((filePath) => {
-    if (!filePath) throw new TaskNotFoundError("会话不存在");
-    const cwd = readSessionHeader(filePath)?.cwd ?? process.cwd();
-    return startRpcSession(sessionId, filePath, cwd).then(({ session }) => {
-      getTaskContext().runtime.importSession(session);
-    });
-  });
+  const { store, runtime } = getTaskContext();
+  const history = await readSessionHistory(sessionId);
+  const task = store.findBySession(sessionId);
+  if (!history && (!task || !isUnwrittenTaskSession(task, store.readEvents(task.id)))) {
+    throw new TaskNotFoundError("会话历史不存在，请检查会话存储或新建会话。");
+  }
+  const { session } = await startRpcSession(sessionId, history?.getSessionFile() ?? "", history?.getCwd() ?? task!.cwd,
+    history ? {} : { restoreEmptySessionId: sessionId, ...(task?.model ? { initialModel: task.model } : {}) });
+  runtime.importSession(session);
 }
 
 // ----------------------------------------------------------------------------
@@ -126,63 +119,34 @@ export async function handleTasksGet(query: URLSearchParams): Promise<RouteResul
   });
 }
 
-export async function handleTaskCreate(body: Record<string, unknown>): Promise<RouteResult> {
-  const { store, runtime, hub } = getTaskContext();
-  const cwd = typeof body.cwd === "string" && body.cwd.trim() ? body.cwd : process.cwd();
-  const message = typeof body.message === "string" ? body.message : "";
-  if (body.mode !== undefined && body.mode !== "development" && body.mode !== "research") return jsonApi(json({ error: apiError("bad_request", "工作模式无效", { status: 400 }) }), null);
-  if (!existsSync(cwd)) return jsonApi(json({ error: apiError("bad_request", `目录不存在: ${cwd}`, { status: 400 }) }), null);
+export { handleTaskCreate } from "./task-create.js";
 
-  let provider: string | undefined;
-  let modelId: string | undefined;
-  let model: { provider: string; modelId: string } | undefined;
-  if (typeof body.model === "object" && body.model !== null) {
-    const m = body.model as { provider?: string; modelId?: string };
-    if (typeof m.provider === "string" && typeof m.modelId === "string") {
-      provider = m.provider;
-      modelId = m.modelId;
-      model = { provider, modelId };
-    }
-  }
+export function handleMcpTaskSubmit(req: IncomingMessage, grant: McpSubmissionGrant | undefined): Promise<RouteResult> {
+  return handleMcpSubmission(req, grant, {
+    store: () => getTaskContext().store,
+    prepare: async (cwd, goal, mode) => {
+      if (mode === "research") {
+        const task = await getResearchService().create(cwd, goal, undefined, {
+          permissions: { commands: [], writeRoots: [] },
+        }, false);
+        return task.id;
+      }
 
-  try {
-    if (body.workflow !== undefined) {
-      if (body.mode === "research" || typeof body.cwd !== "string" || !body.cwd.trim()) return json({error:apiError("bad_request","工作流需要显式项目")},400);
-      try {
-        const task = await createWorkflow(cwd,body.workflow);
-        return json({task,sessionId:task.sessionId});
-      } catch { return json({error:apiError("bad_request","工作流定义或项目无效")},400); }
-    }
-    if (body.mode === "research") {
-      const state = await getResearchService().create(cwd, message, model, body);
-      return json({ task: serializeTask(state), sessionId: state.sessionId });
-    }
-    const tools = body.allowedTools;
-    if (tools !== undefined && (!Array.isArray(tools) || tools.length > 64 ||
-      tools.some(name => typeof name !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(name)))) {
-      return jsonApi(json({ error: apiError("bad_request","任务工具范围无效",{status:400}) }),null);
-    }
-    const tempKey = `__task_new__${randomUUID()}`;
-    const { session, realSessionId } = await startRpcSession(tempKey, "", cwd, {
-      ...(provider && modelId ? { initialModel: { provider, modelId } } : {}),
-    });
-    const state = store.create({ sessionId: realSessionId, cwd, title: message.trim().slice(0, 60) || "新建对话", source: "task" });
-    store.update(state.id, s => {
-      if (typeof body.cwd === "string" && body.cwd.trim()) s.projectKey = realpathSync.native(cwd);
-      if (Array.isArray(tools)) s.allowedTools = [...tools];
-    });
-    if (state.allowedTools) session.inner.setActiveToolsByName(state.allowedTools);
-    runtime.importSession(session);
-    await hub.emit(state.id, "task_updated", { status: state.status, created: true });
-    // 异步记录 Git 基线（不阻断首轮启动）
-    void runtime.recordGitBaseline(state.id);
-    if (message.trim()) {
-      await runtime.dispatchCommand(state, { type: "prompt", message });
-    }
-    return json({ task: serializeTask(state), sessionId: realSessionId });
-  } catch (error) {
-    return jsonApi(json({ error: apiError("task_create_failed", error instanceof Error ? error.message : String(error)) }), error);
-  }
+      // SessionManager 持久化首条用户记录。此处只建历史，不启动 Pi 会话或派发模型。
+      const manager = SessionManager.create(cwd, undefined);
+      manager.appendMessage({ role: "user", content: goal, timestamp: Date.now() });
+      const sessionId = manager.getSessionId();
+      const sessionFile = manager.getSessionFile();
+      if (!sessionFile || !existsSync(sessionFile)) throw new Error("待处理会话未保存");
+      cacheSessionPath(sessionId, sessionFile);
+      invalidateSessionListCache();
+      const { store, hub } = getTaskContext();
+      const task = store.create({ sessionId, cwd, title: Array.from(goal).slice(0, 60).join(""), source: "task" });
+      store.update(task.id, (state) => { state.mode = "development"; state.currentAction = "等待工程师确认并开始"; });
+      await hub.emit(task.id, "task_updated", { created: true, status: "waiting_input" });
+      return task.id;
+    },
+  });
 }
 
 export async function handleTaskImport(body: Record<string, unknown>): Promise<RouteResult> {
@@ -228,6 +192,10 @@ export async function handleTaskConversation(id: string, query: URLSearchParams)
   const state = store.get(id);
   if (!state) return jsonApi(json({ error: apiError("task_not_found", "任务不存在", { status: 404 }) }), null);
 
+  if (state.assignment) {
+    const messages = [{ id, role: "user", content: state.assignment.message }];
+    return json({ context: { messages, entryIds: [id] } });
+  }
   if (state.workflow) {
     const { steps, results } = state.workflow;
     const notices = new Set(steps.filter(step => step.action === "notify").map(step => step.id));
@@ -239,40 +207,35 @@ export async function handleTaskConversation(id: string, query: URLSearchParams)
   if (state.mode === "research") return json(getResearchService().conversation(id));
 
   try {
-    await ensureSessionForTask(state.sessionId);
+    const history = await readSessionHistory(state.sessionId);
+    if (!history && !isUnwrittenTaskSession(state, store.readEvents(id))) {
+      return jsonApi(json({ error: apiError("session_not_found", "会话历史不存在，请检查会话存储或新建会话。", { status: 404 }) }), null);
+    }
+    return json({ context: buildSessionContext(history?.getEntries() ?? [], query.get("leafId") ?? history?.getLeafId(), {
+      deferThinking: query.has("deferThinking"), deferToolResultImages: query.has("deferMedia"),
+    }) });
   } catch (error) {
-    return jsonApi(json({ error: apiError("session_not_found", error instanceof Error ? error.message : String(error), { status: 404 }) }), error);
+    return jsonApi(json({ error: apiError("session_read_failed", "会话历史读取失败，请检查文件格式与访问权限。") }), error);
   }
-  // 会话正文仍由 pi session JSONL 保存，这里委托现有会话上下文读取。
-  const { handleSessionContext } = await import("../routes.js");
-  return handleSessionContext(state.sessionId, query);
 }
 
 export async function handleTaskCommands(id: string, body: Record<string, unknown>): Promise<RouteResult> {
-
   const { store, runtime, hub } = getTaskContext();
   const state = store.get(id);
   if (!state) return jsonApi(json({ error: apiError("task_not_found", "任务不存在", { status: 404 }) }), null);
+  if (state.assignment) return jsonApi(json({ error: apiError("assignment_pending", "等待成员接受指派", { status: 409 }) }), null);
 
-  if (body.type==="feedback") {
-    const refId = state.mode==="research" ? state.autonomy?.lastResult?.job_id : state.id;
-    if (!memoryPlugin.enabled || !state.projectKey || !refId || typeof body.message!=="string" ||
-        !body.message.trim() || body.message.length>2000) return json({error:apiError("invalid_feedback","缺少项目回执或有效反馈")},400);
-    const saved=getMemoryContext().service.feedback(state.projectKey,refId,body.message.trim());
-    return saved ? json({ok:true}) : json({error:apiError("missing_receipt","没有对应的任务经历")},404);
+  if (body.jobReview !== undefined && (state.mode !== "research" || body.type !== "retry")) {
+    return jsonApi(json({ error: apiError("job_review_conflict", "作业核对仅适用于科研重试", { status: 409 }) }), null);
   }
-  if (state.workflow) {
-    if(body.type==="pauseWorkflow" && pauseWorkflow(state)) return json({ok:true});
-    if(body.type==="disableWorkflow" && disableWorkflow(state)) return json({ok:true});
-    if ((body.type === "resumeWorkflow" || body.type==="startWorkflow") && await resumeWorkflow(state,body.type==="startWorkflow")) return json({ok:true});
-    return json({error:apiError("workflow_conflict","操作不适用于当前工作流")},409);
-  }
-  if (state.allowedTools && body.type === "fork") {
-    return json({ error: apiError("tool_forbidden", "受限任务不可派生未授权会话") }, 403);
-  }
-  if (body.type === "setTools" && state.allowedTools && Array.isArray(body.toolNames)
-    && body.toolNames.some(name=>!state.allowedTools!.includes(name))) {
-    return jsonApi(json({ error: apiError("tool_forbidden","工具超出任务授权",{status:403}) }),null);
+  if (body.type === "feedback") return saveTaskFeedback(state, body.message);
+  if (state.workflow) return workflowCommand(state, body.type);
+  const allowed = state.allowedTools;
+  if (allowed) {
+    if (body.type === "fork") return json({ error: apiError("tool_forbidden", "受限任务不可派生未授权会话") }, 403);
+    if (body.type === "setTools" && Array.isArray(body.toolNames) && body.toolNames.some(name => !allowed.includes(name))) {
+      return jsonApi(json({ error: apiError("tool_forbidden","工具超出任务授权",{status:403}) }),null);
+    }
   }
   const command = body as TaskCommand;
   if (!isTaskCommand(command)) {
@@ -293,35 +256,33 @@ export async function handleTaskCommands(id: string, body: Record<string, unknow
   }
 }
 
+async function availableTools(sessionId: string) {
+  const wrapper = getRpcSession(sessionId);
+  if (!wrapper?.isAlive()) return [];
+  try {
+    const tools = await wrapper.send({ type: "get_tools" });
+    if (!Array.isArray(tools)) return [];
+    return tools.filter(isRecord).flatMap(tool =>
+      typeof tool.name === "string" ? [{ name: tool.name, active: Boolean(tool.active) }] : []);
+  } catch { return []; }
+}
+
 /** 任务能力：当前模型/思考等级/工具，供前端切换 UI（运行中由命令层拒绝切换）。 */
 export async function handleTaskCapabilities(id: string): Promise<RouteResult> {
   const { store } = getTaskContext();
   const state = store.get(id);
   if (!state) return jsonApi(json({ error: apiError("task_not_found", "任务不存在", { status: 404 }) }), null);
+  if (state.assignment) return json({ capabilities: { model: null, thinkingLevel: null, activeTools: [], tools: [] } });
   if (state.mode === "research") return json({ capabilities: { model: state.model ?? null, thinkingLevel: null, activeTools: state.activeToolNames, tools: state.activeToolNames.map((name) => ({ name, active: true })) } });
 
   try {
     await ensureSessionForTask(state.sessionId);
-    const wrapper = getRpcSession(state.sessionId);
-    let tools: Array<{ name: string; active: boolean }> = [];
-    if (wrapper?.isAlive()) {
-      try {
-        const toolResult = (await wrapper.send({ type: "get_tools" })) as
-          | Array<{ name: string; active?: boolean }>
-          | undefined;
-        tools = Array.isArray(toolResult)
-          ? toolResult.map((tool) => ({ name: tool.name, active: Boolean(tool.active) }))
-          : [];
-      } catch {
-        tools = [];
-      }
-    }
     return json({
       capabilities: {
         model: state.model ?? null,
         thinkingLevel: state.thinkingLevel ?? null,
         activeTools: state.activeToolNames,
-        tools,
+        tools: await availableTools(state.sessionId),
       },
     });
   } catch (error) {
@@ -346,15 +307,8 @@ export async function handleTaskInterventionResolve(id: string, requestId: strin
   if (decision !== "approve" && decision !== "reject") {
     return jsonApi(json({ error: apiError("bad_request", "decision 必须是 approve 或 reject", { status: 400 }) }), null);
   }
-  const value = decision === "approve" ? true : false;
-  if(state.workflow) {
-    const ok=await approveWorkflow(state,requestId,value,body.value);
-    return ok?json({ok}):json({error:apiError("invalid_approval","审批已失效或选择无效")},409);
-  }
-  if (state.mode === "research") {
-    const ok = await getResearchService().resolve(id, requestId, value);
-    return ok ? json({ ok: true }) : jsonApi(json({ error: apiError("intervention_not_found", "科研授权已失效", { status: 404 }) }), null);
-  }
+  const value = decision === "approve";
+  if (state.workflow || state.mode === "research") return resolveTaskApproval(state, requestId, value, body);
   const pending = runtime.listInterventions(id).find(item=>item.id===requestId);
   if(value && pending?.pushDigest && (await pushIdentity(state.cwd))?.digest!==pending.pushDigest) {
     runtime.resolveIntervention(id,requestId,false);
@@ -407,12 +361,16 @@ export async function handleTaskGitDiff(id: string, query: URLSearchParams): Pro
   return json(await getGitFileDiff(state.cwd, filePath));
 }
 
+function gitRestricted(state: TaskState) {
+  return Boolean(state.workflow || state.assignment);
+}
+
 /** 本地安全提交：只提交任务产生且未在基线的文件；错误信息校验、拒绝敏感文件。 */
 export async function handleTaskGitCommit(id: string, body: Record<string, unknown>): Promise<RouteResult> {
   const { store, hub } = getTaskContext();
   const state = store.get(id);
   if (!state) return jsonApi(json({ error: apiError("task_not_found", "任务不存在", { status: 404 }) }), null);
-  if (state.workflow) return json({ error: apiError("workflow_forbidden", "工作流不允许修改 Git 仓库") }, 403);
+  if (gitRestricted(state)) return jsonApi(json({ error: apiError("workflow_forbidden", "工作流不允许修改 Git 仓库", { status: 403 }) }), null);
   const message = typeof body.message === "string" ? body.message : "";
   const decision = await validateCommit({ cwd: state.cwd, baseline: state.gitBaseline ?? [], message });
   if (!decision.allowed) {
@@ -437,7 +395,7 @@ export async function handleTaskGitPush(id: string): Promise<RouteResult> {
   const { store, runtime } = getTaskContext();
   const state = store.get(id);
   if (!state) return jsonApi(json({ error: apiError("task_not_found", "任务不存在", { status: 404 }) }), null);
-  if (state.workflow) return json({ error: apiError("workflow_forbidden", "工作流不允许修改 Git 仓库") }, 403);
+  if (gitRestricted(state)) return jsonApi(json({ error: apiError("workflow_forbidden", "工作流不允许修改 Git 仓库", { status: 403 }) }), null);
   const pushCheck = await checkPush(state.cwd);
   if (!pushCheck.allowed) {
     const reasons: Record<string, string> = {

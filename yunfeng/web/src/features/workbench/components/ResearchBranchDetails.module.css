@@ -1,0 +1,35 @@
+/* 工作台分支详情紧凑布局，可随侧栏宽度换行。
+ * Created on 2026-11-30
+ * @author: https://github.com/Linmoqian
+ */
+.details {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 2px 14px 16px;
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.heading { display: flex; justify-content: space-between; align-items: start; gap: 6px; }
+.heading > div { min-width: 0; }
+.heading h2 { margin: 3px 0 0; font: 600 16px/1.4 var(--font-body); }
+.kind { margin: 0; color: var(--yf-text-secondary); font-size: 11px; }
+.clear { flex: 0 0 auto; color: var(--yf-text-secondary); }
+.states { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+.summary { margin: 0; color: var(--yf-text-secondary); font-size: 13px; line-height: 1.6; }
+.section { display: grid; gap: 6px; border-top: 1px solid var(--yf-border-divider); padding-top: 10px; min-width: 0; }
+.section h3 { margin: 0; font-size: 13px; font-weight: 650; }
+.rows { display: grid; gap: 7px; margin: 0; min-width: 0; }
+.rows > div { display: grid; grid-template-columns: minmax(0, 86px) minmax(0, 1fr); align-items: baseline; gap: 6px; font-size: 12px; line-height: 1.55; }
+.rows dt { color: var(--yf-text-secondary); }
+.rows dd { margin: 0; }
+.rows code { font: 11px/1.5 var(--font-mono); }
+.metric { font-variant-numeric: tabular-nums; }
+
+@container (max-width: 160px) {
+  .rows > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}

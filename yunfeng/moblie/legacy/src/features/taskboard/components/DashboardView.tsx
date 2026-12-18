@@ -1,3 +1,7 @@
+/* 看板概览与任务状态摘要。
+ * Created on 2026-11-30
+ * @author: https://github.com/Linmoqian
+ */
 import { useEffect, useRef, useState } from "react";
 
 import "./DashboardView.css";
@@ -385,17 +389,17 @@ export function DashboardView({
 
   const metrics = [
     {
-      label: "处理中",
+      label: "进行中",
       value: tasks.filter((task) => task.status === "in_progress").length,
       tone: "progress",
     },
     {
-      label: "等你确认",
+      label: "等我处理",
       value: tasks.filter((task) => task.status === "in_review").length,
       tone: "review",
     },
     {
-      label: "遇到阻碍",
+      label: "受阻",
       value: tasks.filter((task) => task.status === "blocked").length,
       tone: "blocked",
     },

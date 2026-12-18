@@ -1,0 +1,211 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1486 1109" width="2972" height="2218" role="img" aria-labelledby="svg-title svg-desc">
+  <title id="svg-title">智能体团队与任务看板</title>
+  <desc id="svg-desc">设计提案  ·  手动选择与项目规则共用启动入口，派发和回执关联同一任务</desc>
+  <rect id="background" x="0" y="0" width="1486" height="1109" fill="white" />
+  <ellipse cx="189.5" cy="269" rx="89" ry="89" id="node-human" fill="#f3f4fb" stroke="#a3aad5" stroke-width="2" />
+  <rect x="434.5" y="197" width="248" height="144" rx="18" id="node-trigger" fill="#f0ebfc" stroke="#b4a1d7" stroke-width="2" />
+  <polygon points="927.5,154 1061,269 927.5,384 794,269" id="node-guard" fill="#fff6e6" stroke="#d7b582" stroke-width="2" />
+  <rect x="1172.5" y="197" width="248" height="144" rx="18" id="node-lead" fill="#f0ebfc" stroke="#b4a1d7" stroke-width="2" />
+  <rect x="65.5" y="728" width="248" height="144" rx="18" id="node-session" fill="#f6effb" stroke="#c6a8d7" stroke-width="2" />
+  <rect x="434.5" y="484" width="248" height="144" rx="18" id="node-board" fill="#edf7f4" stroke="#91b9ae" stroke-width="2" />
+  <rect x="803.5" y="484" width="248" height="144" rx="18" id="node-pending" fill="#fff0ef" stroke="#d0a19c" stroke-width="2" />
+  <rect x="1172.5" y="484" width="248" height="144" rx="18" id="node-mail" fill="#f6effb" stroke="#c6a8d7" stroke-width="2" />
+  <rect x="431" y="728" width="255" height="144" rx="18" id="node-store" fill="#edf7f4" stroke="#91b9ae" stroke-width="2" />
+  <rect x="803.5" y="728" width="248" height="144" rx="18" id="node-verify" fill="#f0ebfc" stroke="#b4a1d7" stroke-width="2" />
+  <rect x="1172.5" y="728" width="248" height="144" rx="18" id="node-members" fill="#f0ebfc" stroke="#b4a1d7" stroke-width="2" />
+  <rect x="65.5" y="484" width="248" height="144" rx="18" id="node-rule" fill="#f0ebfc" stroke="#b4a1d7" stroke-width="2" />
+  <rect x="56" y="914" width="1374" height="98" rx="14" id="notes-panel" fill="#f7f6fb" stroke="#e7e2f1" stroke-width="2" />
+  <ellipse cx="66" cy="1043" rx="10" ry="10" id="legend-shape-event" fill="#f3f4fb" stroke="#a3aad5" stroke-width="2" />
+  <polygon points="253,1033 263,1043 253,1053 243,1043" id="legend-shape-decision" fill="#fff6e6" stroke="#d7b582" stroke-width="2" />
+  <rect x="381" y="1033" width="20" height="20" rx="5" id="legend-shape-step" fill="#f0ebfc" stroke="#b4a1d7" stroke-width="2" />
+  <g id="edge-human-trigger" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="286.5,269 426.5,269" />
+    <polyline points="416.9,274.37 426.5,269 416.9,263.63" />
+  </g>
+  <g id="edge-trigger-guard" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="690.5,269 786,269" />
+    <polyline points="776.4,274.37 786,269 776.4,263.63" />
+  </g>
+  <g id="edge-guard-lead" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="1069,269 1164.5,269" />
+    <polyline points="1154.9,274.37 1164.5,269 1154.9,263.63" />
+  </g>
+  <g id="edge-guard-pending" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="927.5,392 927.5,476" />
+    <polyline points="922.13,466.4 927.5,476 932.87,466.4" />
+  </g>
+  <g id="edge-lead-mail" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="1296.5,349 1296.5,476" />
+    <polyline points="1291.13,466.4 1296.5,476 1301.87,466.4" />
+  </g>
+  <g id="edge-mail-members" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="1296.5,636 1296.5,720" />
+    <polyline points="1291.13,710.4 1296.5,720 1301.87,710.4" />
+  </g>
+  <g id="edge-members-verify" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="1164.5,800 1059.5,800" />
+    <polyline points="1069.1,794.63 1059.5,800 1069.1,805.37" />
+  </g>
+  <g id="edge-verify-store" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="795.5,800 694,800" />
+    <polyline points="703.6,794.63 694,800 703.6,805.37" />
+  </g>
+  <g id="edge-store-board" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="558.5,720 558.5,636" />
+    <polyline points="563.87,645.6 558.5,636 553.13,645.6" />
+  </g>
+  <g id="edge-board-session" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="505.5,636 505.5,678 189.5,678 189.5,720" />
+    <polyline points="184.13,710.4 189.5,720 194.87,710.4" />
+  </g>
+  <g id="edge-rule-trigger" fill="none" stroke="#67559a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="189.5,476 189.5,412.5 558.5,412.5 558.5,349" />
+    <polyline points="563.87,358.6 558.5,349 553.13,358.6" />
+  </g>
+  <text id="proposal" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="700" text-anchor="start">
+    <tspan x="56" y="37">YUNFENG  /  团队工作流</tspan>
+  </text>
+  <text id="title" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="38" font-weight="700" text-anchor="start">
+    <tspan x="56" y="80.5">智能体团队与任务看板</tspan>
+  </text>
+  <text id="subtitle" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="400" text-anchor="start">
+    <tspan x="56" y="121">设计提案  ·  手动选择与项目规则共用启动入口，派发和回执关联同一任务</tspan>
+  </text>
+  <text id="heading-human" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" text-anchor="middle">
+    <tspan x="189.5" y="257.9">工程师</tspan>
+  </text>
+  <text id="content-human" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" text-anchor="middle">
+    <tspan x="189.5" y="291.34">交办一个任务</tspan>
+  </text>
+  <text id="heading-trigger" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="558.5" y="245.1">团队启动入口</tspan>
+  </text>
+  <text id="content-trigger" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="558.5" y="282.32">手动选择或规则命中</tspan>
+    <tspan x="558.5" y="305.36">按任务登记一次</tspan>
+  </text>
+  <text id="heading-guard" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" text-anchor="middle">
+    <tspan x="927.5" y="259.18">可以启动？</tspan>
+  </text>
+  <text id="content-guard" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400" text-anchor="middle">
+    <tspan x="927.5" y="290.34">项目 · 角色 · 容量</tspan>
+  </text>
+  <text id="heading-lead" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="1296.5" y="245.1">协调者</tspan>
+  </text>
+  <text id="content-lead" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="1296.5" y="282.32">拆分依赖与验收条件</tspan>
+    <tspan x="1296.5" y="304.86">提供同项目只读快照</tspan>
+  </text>
+  <text id="heading-session" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="189.5" y="776.1">原任务会话</tspan>
+  </text>
+  <text id="content-session" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="189.5" y="813.32">按任务 ID 查看证据</tspan>
+    <tspan x="189.5" y="836.36">回复问题或处理审批</tspan>
+  </text>
+  <text id="heading-board" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="558.5" y="532.1">看板主卡</tspan>
+  </text>
+  <text id="content-board" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="558.5" y="569.32">进展、阻塞、待审批</tspan>
+    <tspan x="558.5" y="592.36">随原任务更新</tspan>
+  </text>
+  <text id="heading-pending" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="927.5" y="532.1">启动待处理</tspan>
+  </text>
+  <text id="content-pending" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="927.5" y="568.82">记录未通过的原因</tspan>
+    <tspan x="927.5" y="592.36">处理后继续同一任务</tspan>
+  </text>
+  <text id="heading-mail" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="1296.5" y="532.6">成员收件箱</tspan>
+  </text>
+  <text id="content-mail" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="1296.5" y="568.82">分派、定向消息与回复</tspan>
+    <tspan x="1296.5" y="591.86">持久化后按需唤起</tspan>
+  </text>
+  <text id="heading-store" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="558.5" y="776.1">TaskStore 与事件</tspan>
+  </text>
+  <text id="content-store" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="558.5" y="813.32">保存原任务快照</tspan>
+    <tspan x="558.5" y="836.36">发布摘要与任务事件</tspan>
+  </text>
+  <text id="heading-verify" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="927.5" y="776.6">协调者核验</tspan>
+  </text>
+  <text id="content-verify" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="927.5" y="813.32">汇合结果、阻塞与证据</tspan>
+    <tspan x="927.5" y="836.36">触发审批或更新状态</tspan>
+  </text>
+  <text id="heading-members" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="1296.5" y="776.1">团队成员</tspan>
+  </text>
+  <text id="content-members" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="1296.5" y="812.82">Pi 子会话分工执行</tspan>
+    <tspan x="1296.5" y="836.36">回传结果与证据</tspan>
+  </text>
+  <text id="heading-rule" fill="#26223e" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">
+    <tspan x="189.5" y="532.1">项目规则</tspan>
+  </text>
+  <text id="content-rule" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="18" font-weight="400" text-anchor="middle">
+    <tspan x="189.5" y="568.82">工程师启用后匹配</tspan>
+    <tspan x="189.5" y="592.36">新建开发任务</tspan>
+  </text>
+  <text id="label-1" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="middle">
+    <tspan x="738.25" y="252.5">启动意图</tspan>
+  </text>
+  <text id="label-2" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="middle">
+    <tspan x="1116.75" y="252.5">通过</tspan>
+  </text>
+  <text id="label-3" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">
+    <tspan x="940.5" y="435">待处理</tspan>
+  </text>
+  <text id="label-4" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">
+    <tspan x="1309.5" y="414">下达分工</tspan>
+  </text>
+  <text id="label-5" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">
+    <tspan x="1309.5" y="679.5">唤起</tspan>
+  </text>
+  <text id="label-6" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="middle">
+    <tspan x="1112" y="783.5">分工回执</tspan>
+  </text>
+  <text id="label-7" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="middle">
+    <tspan x="744.75" y="783.5">更新原任务</tspan>
+  </text>
+  <text id="label-8" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">
+    <tspan x="571.5" y="680">摘要事件</tspan>
+  </text>
+  <text id="label-9" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="middle">
+    <tspan x="347.5" y="662">等我处理</tspan>
+  </text>
+  <text id="label-10" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="middle">
+    <tspan x="374" y="395.5">规则命中</tspan>
+  </text>
+  <text id="note-heading-0" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="700" text-anchor="start">
+    <tspan x="79" y="947">沟通</tspan>
+  </text>
+  <text id="note-0" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" text-anchor="start">
+    <tspan x="140" y="947.5">成员可在同一运行内点对点对齐。审批回原任务会话，决议只唤起受影响的分工。</tspan>
+  </text>
+  <text id="note-heading-1" fill="#67559a" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="700" text-anchor="start">
+    <tspan x="79" y="979">恢复</tspan>
+  </text>
+  <text id="note-1" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="400" text-anchor="start">
+    <tspan x="140" y="980">结果未知时冻结该分工及其依赖，独立分工继续。主卡完成以已核验的分工为依据。</tspan>
+  </text>
+  <text id="legend-text-event" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">
+    <tspan x="85" y="1046">入口、事件或结束</tspan>
+  </text>
+  <text id="legend-text-decision" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">
+    <tspan x="272" y="1045.5">判断与分流</tspan>
+  </text>
+  <text id="legend-text-step" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">
+    <tspan x="410" y="1045.5">模块或处理步骤</tspan>
+  </text>
+  <text id="evidence" fill="#55556c" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">
+    <tspan x="56" y="1076.5">依据  /  Yunfeng TaskStore、任务会话与 DeepSeek Harness Agent Teams</tspan>
+  </text>
+</svg>

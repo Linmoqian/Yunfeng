@@ -1,5 +1,5 @@
 //! 自动对等同步：单个有界 I/O 工作线程，数据库始终归入口线程所有。
-//! Created on 2026-10-28
+//! Created on 2026-12-18
 //! @author: https://github.com/Linmoqian
 use super::{http, log, peers, presence, types::*, Node};
 use crate::model::{Error, Result};
@@ -116,8 +116,11 @@ fn drive(
         }
         match listener.accept() {
             Ok((mut stream, remote)) if remote.ip().is_loopback() => {
-                stream.set_nonblocking(false).map_err(network)?;
-                let result = http::read(&mut stream)
+                // WinSock 继承监听套接字的模式，阻塞读写才能等到分开发送的正文或超时。
+                let result = stream
+                    .set_nonblocking(false)
+                    .map_err(network)
+                    .and_then(|()| http::read(&mut stream))
                     .and_then(|(route, token, value)| node.handle(&route, &token, value));
                 let _ = http::respond(&mut stream, result);
             }
@@ -179,6 +182,38 @@ fn schedule(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn loopback_request_can_send_body_after_headers() {
+        use std::{
+            io::{Read, Write},
+            net::TcpStream,
+        };
+        let directory = tempfile::tempdir().unwrap();
+        let listener = http::listener("127.0.0.1:0".parse().unwrap()).unwrap();
+        let socket = listener.local_addr().unwrap();
+        let address = format!("http://{socket}");
+        let mut node =
+            Node::open(&directory.path().join("store.sqlite3"), "test", &address).unwrap();
+        let token = node.control.clone();
+        let server = thread::spawn(move || run(&mut node, listener));
+        let mut stream = TcpStream::connect(socket).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        let body = r#"{"action":"snapshot"}"#;
+        write!(stream, "POST /v1/local HTTP/1.1\r\nHost: {socket}\r\nAuthorization: Bearer {token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).unwrap();
+        // 等待入口接收连接，使空的正文触发第二次读取。
+        thread::sleep(Duration::from_millis(200));
+        stream.write_all(body.as_bytes()).unwrap();
+        let mut response = String::new();
+        stream.read_to_string(&mut response).unwrap();
+        assert!(response.starts_with("HTTP/1.1 200 OK"));
+        super::super::client::request(&address, &token, &serde_json::json!({"action":"shutdown"}))
+            .unwrap();
+        server.join().unwrap().unwrap();
+    }
+
     #[test]
     fn slow_peer_does_not_block_local_requests_and_shutdown_reclaims_worker() {
         use std::{io::Read, net::TcpStream};

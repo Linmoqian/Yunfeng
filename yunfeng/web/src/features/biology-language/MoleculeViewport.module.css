@@ -1,0 +1,76 @@
+/* 分子视口、显示切换和原子读取的工作台样式。
+ * Created on 2026-11-30
+ * @author: https://github.com/Linmoqian
+ */
+.viewport {
+  min-width: 0;
+  overflow: hidden;
+  padding: 10px;
+  border: 1px solid var(--yf-border-divider);
+  border-radius: var(--yf-radius-lg);
+  background: var(--yf-bg-surface);
+}
+
+.toolbar,
+.controls,
+.guidance,
+.atom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.toolbar, .guidance { justify-content: space-between; }
+.toolbar { margin-bottom: 8px; }
+.controls { flex-wrap: nowrap; margin-inline-start: auto; gap: 2px; }
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: clamp(180px, 45cqi, 280px);
+  box-sizing: border-box;
+  border: 1px solid var(--yf-border-divider);
+  border-radius: var(--yf-radius-md);
+  background-color: var(--yf-bg-canvas);
+  background-image: radial-gradient(color-mix(in srgb, var(--yf-text-secondary) 20%, transparent) 1px, transparent 1px);
+  background-size: 17px 17px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.canvas:active { cursor: grabbing; }
+.canvas:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: -2px; }
+
+.guidance {
+  margin-block: 8px;
+  color: var(--yf-text-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.legend { display: flex; gap: 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.legend span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--yf-brand-primary); }
+.legend span:last-child::before { opacity: 0.45; }
+
+.atom {
+  min-height: 30px;
+  color: var(--yf-text-secondary);
+  font-size: 12px;
+}
+
+.atom select {
+  min-width: 0;
+  max-width: 100%;
+  height: 28px;
+  padding-inline: 7px;
+  border: 1px solid var(--yf-border-default);
+  border-radius: var(--yf-radius-sm);
+  background: var(--yf-bg-canvas);
+  color: var(--yf-text-primary);
+  font: inherit;
+}
+
+.coordinates { font: 11px/1.6 var(--font-mono); overflow-wrap: anywhere; }
+.coordinates strong { color: var(--yf-text-primary); }

@@ -1,5 +1,5 @@
 //! 协作 IPC 边界：数据库工作交给现有阻塞池，一次只接纳一个操作。
-//! Created on 2026-10-13
+//! Created on 2026-12-18
 //! @author: https://github.com/Linmoqian
 mod backend;
 pub mod model;
@@ -18,6 +18,19 @@ pub enum Input {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase", deny_unknown_fields)]
 pub enum NodeInput {
+    Network {
+        operation: String,
+        address: Option<String>,
+        id: Option<String>,
+        code: Option<String>,
+    },
+    Ownership {
+        #[serde(rename = "ownerId")]
+        owner_id: Option<String>,
+        #[serde(rename = "relationshipManagementAllowed")]
+        relationship_management_allowed: bool,
+    },
+    AutoGroup {},
     #[serde(rename = "nodeConnect")]
     Connect {
         address: String,
@@ -28,6 +41,12 @@ pub enum NodeInput {
     Disconnect {},
     #[serde(rename = "nodeRefresh")]
     Refresh {},
+    #[serde(rename = "nodeInvite")]
+    Invite {},
+    #[serde(rename = "nodeJoin")]
+    Join {
+        invitation: yunfeng_team::node::types::Invitation,
+    },
 }
 use std::{
     path::PathBuf,

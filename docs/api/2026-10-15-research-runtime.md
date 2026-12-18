@@ -35,13 +35,15 @@
 | permissions.commands | body | object[] | 否 | [] | 最多 20 项；program ≤500 字符；args 最多 32 项，每项 ≤2000 字符，无 NUL | 完整程序和参数精确匹配的预授权命令 |
 | permissions.writeRoots | body | string[] | 否 | [".lin/experiments"] | 最多 8 个项目内相对目录，每项 ≤500 字符 | 自动写入范围，不覆盖目录自身 |
 
-科研任务 commands 支持 `abort` 暂停、`retry`/`reopen` 继续、`prompt`/`steer`/`followUp` 补充目标、`setModel` 切换并暂停、`complete`/`archive` 人工关闭，以及空的 `getQueue`/`clearQueue`。补充后的总目标不得超过 10000 字符。人工关闭不表示指标实测通过；以 `autonomy.phase === COMPLETED` 判断自动验收。
+科研任务 commands 支持 `abort` 暂停、`retry`/`reopen` 继续、`prompt`/`steer`/`followUp` 补充目标、`setModel` 切换并暂停、`complete`/`archive` 人工关闭，以及空的 `getQueue`/`clearQueue`。最多追加 20 条补充指令，原目标与全部指令按换行拼接后不得超过 10000 字符。人工关闭不表示指标实测通过；以 `autonomy.phase === COMPLETED` 判断自动验收。
 
-桌面科研输入框统一以 `prompt` 补充目标，服务端中止当前工作、更新目标后重新观察；暂停与继续集中在状态栏。轮次、运行依据和项目目录通过“运行详情”查看。
+桌面科研输入框统一以 `prompt` 补充目标，服务端暂停当前工作，将补充指令追加到 `autonomy.guidance`，重新观察并在后续 decide 与 plan 中使用；暂停与继续集中在状态栏。轮次、运行依据和项目目录通过“运行详情”查看。
 
 任务显式模型优先；未指定时，仓库根 `.env` 的 `YUNFENG_MODEL_PROVIDER` 与 `YUNFENG_MODEL_ID` 优先于 Lin 默认设置。宿主环境变量优先于文件，凭据仅服务端加载，修改后重启后端。`YUNFENG_ENV_FILE` 可指定其他环境文件；不读取 Pi 配置。
 
-批准/拒绝使用既有 `POST /api/tasks/:id/interventions/:requestId/resolve`，body 为 `{"decision":"approve"}` 或 `{"decision":"reject"}`。确认卡展示计划全部步骤、写入内容与验收条件；批准仅适用于该次完整计划，执行或暂停后失效。
+批准/拒绝使用既有 `POST /api/tasks/:id/interventions/:requestId`，body 为 `{"decision":"approve"}` 或 `{"decision":"reject"}`。确认卡展示计划全部步骤、写入内容与验收条件；普通批准仅适用于该次完整计划，执行或暂停后失效。
+
+选择“本次任务信任”会发送 `{"decision":"approve","value":"trust_plan_scope"}`。当前任务可复用计划中符合限制的写入或修改文件的父目录（不含项目根目录），以及程序和参数完全相同的命令。目录和命令仍受权限清单容量限制。联网查询和硬件步骤仍需逐次确认。
 
 ## 响应
 
@@ -51,8 +53,8 @@
 
 | 事件字段 | 类型 | 约束与含义 |
 | --- | --- | --- |
-| data.callId、jobId | string | 服务端作业 ID 与原计划步骤序号组成稳定调用身份；重连仅补发回执，不执行工具 |
-| data.name | string | read / modify / terminal / horizon；相邻写入仍合并为一次 modify 回执 |
+| data.callId、jobId | string | 服务端作业 ID 与原计划步骤序号或独立验收后缀 `acceptance` 组成稳定调用身份。重连仅补发回执 |
+| data.name | string | read / modify / terminal / horizon / research_acceptance。相邻写入合并为一次 modify 回执 |
 | data.startedAt | string | ISO 时间，工具提交到 execute 时记录；包含后续仲裁等待，不保证 OS 进程已经启动 |
 | data.finishedAt、elapsedMs | string、number | 结束时提供；elapsedMs 来自宿主单调时钟，包含提交、仲裁等待与执行 |
 | data.outcome、isError | string、boolean | succeeded / failed / cancelled；isError 对后两者为 true；工具成功不代表节点或长期目标验收通过 |
@@ -72,7 +74,7 @@
 | autonomy.phase | string | 是 | OBSERVING / PLANNING / EXECUTING / WAITING / REFLECTING / PAUSED / COMPLETED / FAILED | 自主阶段 |
 | autonomy.cycle、maxCycles | integer | 是 | 轮次 | 已用与当前上限 |
 | autonomy.reason | string | 是 | 文本 | 当前阶段依据或错误 |
-| autonomy.plan | object | 否 | decision、reason、steps、success_condition、observe_paths | 最近计划；观察文件最多 8 个 |
+| autonomy.plan | object | 否 | decision、reason、steps、success_condition、observe_paths | 最近计划，可能来自上一轮。工作台仅在待审批、执行、等待作业结果或核对结果时显示非空计划的原因和总步数。步数不表示已完成进度。观察文件最多 8 个 |
 | autonomy.jobId、approvalId | string | 否 | 活跃时提供 | 作业或待授权请求 |
 | autonomy.result、lastResult | object | 否 | job_id、status、output、evaluation、completedAt | 当前待反思或上一作业结果 |
 | autonomy.component | object | 否 | component=research、revision、state、可选 result | execute 发布的任务专属科研展示快照，见下文 |
@@ -91,7 +93,7 @@
 
 收益、成功概率和成本均为 0–1 的模型估计；priority=`expected_gain*0.5+confidence*0.3-cost*0.2`。horizon 为评分最高的最多五个可执行节点 ID；selectedId 是本轮选择。规则仅选择正评分、预算允许、尚未成功且未耗尽两次尝试的节点。预算 spent 在副作用前预留，成功、失败或中断均不退还。反思文本不能改变实测结果。
 
-模型 plan 的 complete 仅验收当前节点；服务端 Plan 可包含 node_id、mission_complete 或 pause，客户端不得通过模型输出直接设置这些字段。整个任务只在锁定的长期验收条件实测通过后结束。没有验收条件、没有候选、需要人工信息、停止探索或出现无效重复时暂停；wait 等待真实事件。补充人工目标时重新建立树，保留已用成本；普通 retry 不重置尝试次数、预算或验收条件。
+模型 plan 的 complete 仅验收当前节点；服务端 Plan 可包含 node_id、mission_complete 或 pause，客户端不得通过模型输出直接设置这些字段。整个任务只在锁定的长期验收条件实测通过后结束。没有验收条件、没有候选、需要人工信息、停止探索或出现无效重复时暂停；wait 等待真实事件。补充指令通过 `autonomy.revisions` 追加版本，原目标、已完成节点、验收条件与累计成本保留。在途推理及旧授权不能推进新版本，继续时重新观察。普通 retry 不重置尝试次数、预算或验收条件。手动分析或摘要使用同一任务的执行槽和请求预算，读取原有摘要不新增推理。
 
 科研 conversation 返回 `{context:{messages,entryIds}}`，内容来自已有任务事件；SSE 的 `message_completed` 带 `{message:{id,role,content}}`，`task_updated` 带检查点摘要。断线补发继续沿用事件 seq；客户端按消息 ID 去重。capabilities 仅列出 observe、plan、execute、reflect。
 
@@ -105,9 +107,9 @@
 {"mode":"research","message":"设计并验证本地实验","skills":["experimental-design"]}
 ```
 
-名称按项目 `.lin/skills/<名称>/SKILL.md`、项目 `.agents/skills/<名称>/SKILL.md`、Lin Agent 的 `skills/<名称>/SKILL.md` 顺序解析，首个存在文件优先。拒绝越出对应资源根的链接、非普通文件、无效或不同名的 SDK 元信息；单文件≤32 KiB，所选正文总计≤64 KiB。创建时校验失败沿用 task_create_failed / HTTP 500，不创建任务。恢复时重新加载并核验已保存的名称，资源失效会使模型阶段失败并停止任务，不静默丢弃选择。资源文本会发送给所选模型。
+名称按项目 `.lin/skills/<名称>/SKILL.md`、项目 `.agents/skills/<名称>/SKILL.md`、Lin Agent 的 `skills/<名称>/SKILL.md` 顺序解析，首个存在文件优先。拒绝越出对应资源根的链接、非普通文件、无效或不同名的 SDK 元信息；单文件≤32 KiB，所选正文总计≤64 KiB。创建时校验失败沿用 task_create_failed / HTTP 500，不创建任务。恢复时重新加载并核验已保存的名称，资源失效会使模型阶段失败并停止任务，不静默丢弃选择。模型只接收所选方法的必要节选与来源版本。
 
-仅选中文本注入 Pi 资源上下文；未选中 skill、引用文件和辅助脚本不自动载入。模型直接工具保持禁用，脚本或文件修改须生成既有 execute 计划并通过权限、授权和实测验收。任意磁盘扩展和资源包不会自动执行。
+决策、规划和反思仅按需注入所选方法节选及名称和 SHA-256 摘要。单项节选最多 600 字符，优先保留限制和完整语句，排除示例、无关引用与重复内容。限制或必要说明超限时，服务拒绝加载并提示精简。未选中 skill、引用文件和辅助脚本不自动载入。详见[科研阶段恢复与推理回执](2026-12-17-research-recovery.md)。模型直接工具保持禁用，脚本或文件修改须生成既有 execute 计划并通过权限、授权和实测验收。任意磁盘扩展和资源包不会自动执行。
 
 受信任的服务内调用：
 
@@ -173,7 +175,8 @@ Pi 计划可加入 `{"action":"update_component","component":"research","patch":
 - 执行器返回作业身份后进入 WAITING，结果先持久化再进入作业 Hook。文件 Hook 跟踪最多八个文件，优先长期验收路径、节点验收路径、observe_paths、已观察文件和 README/package.json；最多监听项目根及前三个路径的最近既有父目录，不递归。相同内容和未跟踪文件不唤醒；父目录创建事件重绑，订阅后回读一次关闭观察间隙。监听在工作和等待期间持续保留。
 - Hook 队列最多 32 项，最近 128 个通知 ID 去重，文件路径合并最多八项；文件扫描和 Hook 文件派发各有一次性 8 ms 合并窗口，Pi 通知在微任务中合并，无定时模型轮询。每次只运行一个决策单元，繁忙、作业运行或审批等待时保留通知。同事实文件或 Pi 通知只回读所指文件，不扫描 Git、不保存阶段检查点或推送阶段变化；完整观察仍会再次核对事实。排队期间事实已被观察过时跳过模型，不消耗轮次；Decision Layer 选择 wait 时不调用 Pi 规划。
 - 单服务最多 4 个活跃自主任务与 4 个作业，计划每次最多 8 步并顺序执行。每次 decide/plan/reflect 120 秒超时，作业总时限 30 分钟；输出保留最后 65536 字符，观察与单次写入文件限制 64 KiB。
-- 默认预算 20 轮；用完后暂停。继续时将轮次上限提升至至少当前轮次加 20，成本预算不增加。每轮提出最多五个任务和五个分组，只执行一个节点后重新观察。同一观测文件和 Git 状态下，相同步骤不重复执行，更换验收阈值不能绕过限制；改变项目输入仍受每节点两次限制。节点通过后继续核验长期目标，只有整体实测条件通过才结束。
+- 默认 20 轮，用完后暂停。带有目标简报、验收指标、授权策略、活动预算或接续约定的任务，恢复时保持原上限。根任务可在暂停时按[预算审批](2026-12-17-runtime-budget.md)申请追加 `maxCycles`。分支和后续任务受原分配约束。只有未采用这些字段的旧式调用，才在开始新一轮时沿用继续补足 20 轮的约定。恢复不增加成本预算。
+- 每轮提出最多五个任务和五个分组，只执行一个节点后重新观察。同一观测文件和 Git 状态下，相同步骤不重复执行，更换验收阈值不能绕过限制；改变项目输入仍受每节点两次限制。节点通过后继续核验长期目标，只有整体实测条件通过才结束。
 - 同一任务的暂停、继续、补充目标、切换模型与审批响应按接收顺序串行；失败操作不阻塞后续停止。活动实例上的重复 retry/reopen 不重复唤醒、不增加轮次上限。停止后结束的授权检查不能创建新作业；服务关闭先拒绝新命令，再收尾已接收操作与活动任务。
 - 暂停取消当前决策与作业并关闭监听，及时通过既有 task_updated 发布暂停原因。POSIX 回收命令进程组；Windows 当前仅保证直接子进程，后代进程需后续原生验证。已完成的文件写入不会回滚。Rust 未知作业恢复须等待 stopJob 确认，无法确认回收时保持暂停，禁止启动新决策或回退到其他终端。
 - 检查点先于副作用保存。服务异常重启时，缺少同身份终态回执的作业（含保存为 running 或结果身份不匹配）标记 interrupted 并暂停，继续后先反思，禁止自动重放命令。重启时待确认及已确认未执行的单次授权均失效，状态与审批同步收敛到等待人工处理；权限清单不变。有效终态结果保留并继续核对，重复恢复不重复唤醒活动实例；归档任务不参与恢复。正常关闭保存暂停状态。无作业、无单次授权的活动检查点可在服务恢复时继续，容量之外的任务暂停。
@@ -247,6 +250,7 @@ Pi plan 示例（验收当前选中的节点）：
 
 | 2026-10-18 | 0.1.0 | 兼容扩展 | 显式科研 skills 与 Pi 内置事件桥 | skills 可选，旧任务不加载；通知只引用当前观察文件，自身生命周期不唤醒 |
 | 2026-10-18 | 0.1.0 | 性能 | 事件快速派发、同事实预检、任务内模型目录复用与增量持久化 | 请求与结果结构不变，事件提交后分发；每阶段独立无工具会话 |
+| 2026-12-17 | 0.1.0 | 性能 | 并行观察 I/O、任务内 skill 签名缓存、relate 与 plan 并行、decide 阶段文件摘要瘦身、纯只读探测成功免重型 reflect | 外部契约完全兼容，写文件/命令/文献检索/失败与最终验收仍走完整 reflect 与授权门禁 |
 
 2026-10-16 验证：Server 构建与前端 TypeScript 通过，18 项服务端核心测试和 5 项 React 核心测试通过。macOS 开发应用中，真实 Pi 按 execute 计划发布基线报告（实验 1/2），暂停并重启后快照保留；继续后执行一次优化并发布实验 2/2，压缩体积从 8686 降至 7736 字节（减少 10.94%），解压一致且 completed==1。日志仅有 baseline、optimize 各一次，最终结论由胶囊与报告摘要展示，对话未重复输出同轮反思。原生展开详情、Enter 收起通过；重载时仍存在既有 HTTP 502，需要一次手动重连。其他桌面平台和长命令内的实时报告刷新尚未验收。
 
@@ -277,7 +281,9 @@ UI 通过同一路径提交 `{action:"report",report:{sequence,visible,editing,r
 
 ### 数据库与节点关系调整
 
-科研检查点及节点关系统一持久化到 Server 数据目录的 `research.sqlite`；节点表具有任务范围内的父节点外键，图关系不再由前端或 JSON 副本管理。首次启动导入旧科研 JSON，保留原文件作迁移备份，后续以 SQLite 为准。检查点、节点历史与关系在单事务更新，失败回滚；重启按同一数据目录恢复。需要 Node ≥22.13 的内置 `node:sqlite`，不增加数据库服务。普通开发任务与事件日志保持既有存储方式。旧 JSON 备份不包含升级后的最新进度，降级需先导出数据库中的检查点，不应直接用旧服务接管该目录。
+2026-12-17 起，新建的科研、个人固定自动化、开发和团队任务由 TaskStore 管理 `runtime.sqlite` 中的检查点。旧版科研检查点与节点仍从 `research.sqlite` 读取，同一任务保留原标识并优先采用库中进度。较早的 JSON 副本可能已过期，启动时不再将其自动导入科研库。格式未知、身份冲突或解析失败的记录可从[兼容性预览](2026-12-17-runtime-migration.md)定位。不要通过替换原库或直接降级程序恢复旧快照。
+
+旧版科研库的父子关系由任务内外键约束。显式更新旧科研任务时，检查点、节点历史和关系在同一事务中提交或回滚。重启按同一数据目录恢复，依赖 Node ≥22.13 的内置 `node:sqlite`。
 
 复用 `POST /api/tasks/:id/components/research-graph`，认证和任务隔离沿用上述组件接口。`read` 返回 `{component,revision,state,focus,interaction}`，`state` 是该任务的目标树。调用方须容忍可选字段扩展。
 
@@ -355,3 +361,5 @@ Agent/程序可调用 `graph.client().summarize(revision)`；`action/component` 
 UI 打开关系图后仅在 WAITING/PAUSED/COMPLETED/FAILED 阶段补齐，后续批次随服务端快照逐批接续；失败显示紧凑重试入口，不持续轮询模型。摘要生成使用配置中的决策模型，不依赖 Embedding，也不使用项目文件、执行工具或修改验收结果；仅将节点 ID、类型与完整目标交给模型，产生一次模型调用费用，JSON 校验失败最多纠正一次。
 
 认证和任务范围沿用关系图接口。HTTP 404 为任务不存在或非科研任务；HTTP 400 `{error}` 包括字段无效、模型或摘要结构失败、无目标树、`GRAPH_CONFLICT`（版本变化）和 `GRAPH_BUSY`（科研运行或同任务组件分析未完成）。和相关性分析共用每任务一项、服务内最多四项并发限制；模型总超时45秒，服务关闭时中止。保存前再次检查版本与运行状态，模型不得增删或遗漏本批节点，校验失败整批不保存。新字段为兼容新增，客户端应容忍缺失。
+
+有验收条件的作业在独立调用验收器时发布 `research_acceptance` 的开始和结束回执。图谱用当前作业 ID 对齐这段回执，并用作业结果的 `evaluation.passed` 判断验收结果。原生宿主 v2/v3 的末尾写入批次可在同一次请求内完成条件预检、写入和验收，客户端只能看到批次执行中及随作业结果返回的验收结论。

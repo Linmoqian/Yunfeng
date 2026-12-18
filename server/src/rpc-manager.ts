@@ -18,6 +18,8 @@ import type { AgentSession, AgentSessionEvent, SlashCommandInfo } from "./agent/
 import type { AgentEvent, EventListener, RpcSessionStartOptions } from "./types.js";
 import { cacheSessionPath, invalidateSessionListCache } from "./session-reader.js";
 import { invalidateModelsCache } from "./models-cache.js";
+import { ModelConfigRefresh } from "./model-config-refresh.js";
+import { persistSessionIdentity } from "./agent/session-file.js";
 import { resolveVisibleModels, selectInitialModelScope } from "./model-scope.js";
 import { getProjectTrustStatus, projectTrustReloadOptions } from "./project-trust.js";
 import { persistExplicitStartupPreferences } from "./startup-preferences.js";
@@ -32,6 +34,7 @@ import { sessionTools, withExtensionTools } from "./agent/session-tools.js";
 // ============================================================================
 
 export class AgentSessionWrapper {
+  private readonly modelConfigRefresh = new ModelConfigRefresh();
   private listeners: EventListener[] = [];
   private promptRunning = false;
   private extensionsBound = false;
@@ -41,7 +44,7 @@ export class AgentSessionWrapper {
   private emptyPromptProjectionInstalled = false;
   private unsubscribe: (() => void) | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
-  private onDestroyCallback: (() => void) | null = null;
+  private readonly onDestroyCallbacks = new Set<() => void>();
   private _alive = true;
 
   constructor(public readonly inner: AgentSession) {}
@@ -243,7 +246,7 @@ export class AgentSessionWrapper {
   }
 
   onDestroy(cb: () => void): void {
-    this.onDestroyCallback = cb;
+    this.onDestroyCallbacks.add(cb);
   }
 
   async send(command: Record<string, unknown>): Promise<unknown> {
@@ -258,6 +261,7 @@ export class AgentSessionWrapper {
         }
         const promptImages = command.images as Array<{ type: "image"; data: string; mimeType: string }> | undefined;
         const streamingBehavior = command.streamingBehavior as "steer" | "followUp" | undefined;
+        if (!this.promptRunning && !this.inner.isStreaming) await this.modelConfigRefresh.apply(this.inner);
         this.promptRunning = true;
         notifyRunningChange();
         this.inner.prompt(command.message as string, {
@@ -531,7 +535,8 @@ export class AgentSessionWrapper {
     if (this.idleTimer) clearTimeout(this.idleTimer);
     if (this.inner.isBashRunning) this.inner.abortBash();
     this.unsubscribe?.();
-    this.onDestroyCallback?.();
+    for (const callback of this.onDestroyCallbacks) callback();
+    this.onDestroyCallbacks.clear();
     // 插件分发：会话关闭
     void getPluginRegistry().dispatch("session_shutdown", {
       reason: "quit",
@@ -730,7 +735,8 @@ export async function startRpcSession(
 
     const sessionManager = sessionFile
       ? SessionManager.open(sessionFile, undefined)
-      : SessionManager.create(cwd, undefined);
+      : SessionManager.create(cwd, undefined, options.restoreEmptySessionId ? { id: options.restoreEmptySessionId } : undefined);
+    persistSessionIdentity(sessionManager);
 
     const trustReloadOptions = projectTrustReloadOptions(cwd, agentDir);
     const services = await createAgentSessionServices({

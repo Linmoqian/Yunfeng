@@ -1,6 +1,6 @@
 // 任务聚焦面板的事件流 Hook：聚合会话输出、工具调用、审批与任务状态变更。
 // 按服务端消息身份合并快照和增量；Server TaskStore 是任务事实来源。
-// Created on 2026-12-15
+// Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -9,8 +9,6 @@ import {
   loadTask,
   loadTaskConversation,
   loadSessionConversation,
-  loadTaskInterventions,
-  subscribeTaskEvents,
   type SessionSnapshot,
   type TaskState,
   type TaskStreamEvent,
@@ -27,6 +25,7 @@ import {
 
 import { normalizeConversationMessage, normalizeConversationMessages } from "../conversationMessages";
 import { reduceToolFeedback, settleToolFeedback } from "../toolFeedback";
+import { watchWorkspace } from "./watchWorkspace";
 
 export type StreamStatus = "connecting" | "idle" | "streaming" | "error";
 export type ApprovalKind = "confirm" | "select" | "input";
@@ -60,17 +59,6 @@ export interface StreamResult {
   /** 追加乐观用户消息并返回其 id（发送流程封装）。 */
   beginOptimisticSend: (text: string) => string;
 }
-
-const subscribeWorkspace: typeof subscribeTaskEvents = (taskId, receive, connection, after) => {
-  const notify = (revision?: number) => window.dispatchEvent(new CustomEvent("yunfeng:bio", { detail: { taskId, revision } }));
-  return subscribeTaskEvents(taskId, event => {
-    if (event.type === "bio_updated") notify((event.data as { revision?: number } | undefined)?.revision);
-    receive(event);
-  }, connected => {
-    if (connected) notify();
-    connection?.(connected);
-  }, after);
-};
 
 export function useTaskStream({ task, isDraft, isLegacy, initialMessage, sessionId, onTaskUpdated }: StreamHandlerOptions): StreamResult {
   const [conversation, setConversation] = useState<ConversationItem[]>([]);
@@ -268,8 +256,7 @@ export function useTaskStream({ task, isDraft, isLegacy, initialMessage, session
         }
       }
     };
-    const initialSeq = activeTask.lastEventSeq;
-    const unsubscribe = subscribeWorkspace(taskId, (event) => {
+    const receive = (event: TaskStreamEvent, initialSeq: number) => {
       if (event.seq !== undefined && event.seq <= initialSeq) {
         if (["tool_started", "tool_updated", "tool_finished"].includes(event.type)) setToolCalls((current) => {
           const calls = reduceToolFeedback(current, event), latest = activeTaskRef.current;
@@ -280,10 +267,15 @@ export function useTaskStream({ task, isDraft, isLegacy, initialMessage, session
       }
       handleStreamEvent(event);
       if (event.type === "run_settled") void refreshConversation();
-    }, (connected) => {
-      if (!connected) setStreamStatus("connecting");
+    };
+    const connection = (connected: boolean) => {
+      if (!connected) {
+        setStreamStatus("connecting");
+        setLocalTask(current => current && { ...current, serviceGeneration: undefined });
+      }
       else {
         setStreamStatus((status) => status === "streaming" ? status : "idle");
+        if (activeTask.runtime) return;
         void refreshConversation();
         void loadTask(taskId, controller.signal).then((snapshot) => {
           if (controller.signal.aborted) return;
@@ -294,27 +286,13 @@ export function useTaskStream({ task, isDraft, isLegacy, initialMessage, session
           }
         }).catch(() => { /* 连接恢复后仍由实时快照继续收敛。 */ });
       }
-    }, Math.max(0, initialSeq - 120));
-    void refreshConversation();
-
-    void loadTaskInterventions(taskId, controller.signal)
-      .then((items) => {
-        const raw = items as Array<Record<string, unknown>>;
-        const pending = raw
-          .filter((item) => item.status === "pending")
-          .map((item) => ({
-            requestId: item.id as string,
-            kind: (item.kind as ApprovalKind) ?? "confirm",
-            title: (item.title as string) ?? "审批",
-            message: (item.message as string) ?? "",
-            safeLabel: item.safeLabel as string | undefined,
-            impact: item.impact as string | undefined,
-            options: item.options as string[] | undefined,
-            status: "pending" as const,
-          }));
-        if (pending.length > 0) setApprovals(pending);
-      })
-      .catch(() => { /* 忽略：审批会在 SSE 事件中到达 */ });
+    };
+    const unsubscribe = watchWorkspace({
+      task: activeTask, signal: controller.signal, receive, connection, approvals: setApprovals,
+      snapshot: value => { setLocalTask(value); void refreshConversation(); },
+      error: text => { setStreamError(text); setStreamStatus("error"); setConversationLoading(false); },
+    });
+    if (!activeTask.runtime) void refreshConversation();
 
     return () => {
       controller.abort();

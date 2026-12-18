@@ -1,51 +1,33 @@
-// 任务通知：监听任务状态变化，在页面隐藏时发出本地通知。
-// 首次快照只建基线不通知，避免启动时把历史任务全部提醒一遍。
-
+// 同批提醒按任务去重，默认静默并仅在页面隐藏时申请一次本地通知。
+// Created on 2026-12-17
+// @author: https://github.com/Linmoqian
 import { useEffect, useRef } from "react";
-import type { TaskState, TaskStatus } from "@/lib/types";
-import { notify, taskTransitionNotice } from "@/lib/notifications";
+import type { TaskState } from "@/lib/types";
+import { notify, taskTransitionNotice, type TaskNotice } from "@/lib/notifications";
 
-/** 监听任务列表状态变化；enabled 由设置页控制。 */
-export function useTaskNotifications(tasks: TaskState[], enabled: boolean) {
-  const knownStatusRef = useRef<Map<string, TaskStatus> | null>(null);
+type Snapshot = Map<string, TaskNotice | null>;
 
-  useEffect(() => {
-    // 首次拿到非空列表时只建基线，避免把历史任务全部提醒一遍。
-    if (knownStatusRef.current === null) {
-      if (tasks.length === 0) return;
-      knownStatusRef.current = new Map(tasks.map((task) => [task.id, task.status]));
-      return;
-    }
-    const previous = knownStatusRef.current;
-    const next = new Map(tasks.map((task) => [task.id, task.status]));
-    knownStatusRef.current = next;
-    if (!enabled || document.visibilityState !== "hidden") return;
-
-    for (const [id, status] of next) {
-      const before = previous.get(id);
-      if (before === undefined || before === status) continue;
-      const task = tasks.find((item) => item.id === id);
-      if (task === undefined) continue;
-      const notice = taskTransitionNotice(task);
-      if (notice !== null) void notify(notice.title, notice.body);
-    }
-  }, [tasks, enabled]);
+function changes(previous: Snapshot, current: Snapshot) {
+  const updated: TaskNotice[] = [];
+  for (const [id, notice] of current) {
+    if (!notice || !previous.has(id) || previous.get(id)?.priority === notice.priority) continue;
+    updated.push(notice);
+  }
+  return updated.sort((a, b) => a.priority - b.priority);
 }
 
-/** 审批出现时立即通知（页面隐藏时）。 */
-export function useApprovalNotifications(
-  approvalCount: number,
-  approvalTitle: string | null,
-  enabled: boolean,
-) {
-  const prevCountRef = useRef(approvalCount);
-
+export function useTaskNotifications(tasks: TaskState[], enabled: boolean) {
+  const known = useRef<Snapshot | null>(null);
   useEffect(() => {
-    const previous = prevCountRef.current;
-    prevCountRef.current = approvalCount;
-    if (!enabled || document.visibilityState !== "hidden") return;
-    if (approvalCount > previous && approvalTitle !== null) {
-      void notify("任务需要审批", approvalTitle);
-    }
-  }, [approvalCount, approvalTitle, enabled]);
+    const previous = known.current;
+    const current = new Map(tasks.map(task => [task.id, taskTransitionNotice(task)]));
+    known.current = current;
+    if (!previous || !enabled || document.visibilityState !== "hidden") return;
+
+    const updates = changes(previous, current);
+    const first = updates[0];
+    if (!first) return;
+    const body = updates.length === 1 ? first.body : updates.length + " 个任务有新进展";
+    void notify("P" + first.priority + " · " + first.title, body);
+  }, [tasks, enabled]);
 }

@@ -1,0 +1,19 @@
+/* 待处理状态复用轻量胶囊，说明与操作按需展开。
+ * Created on 2026-10-28
+ * @author: https://github.com/Linmoqian
+ */
+.card { min-width: 0; margin: 0 0 8px; }
+.line { display: flex; align-items: center; gap: 7px; width: fit-content; max-width: 100%; min-height: 30px; margin: 0 auto; padding: 2px 4px 2px 11px; border: 1px solid var(--yf-border-divider); border-radius: 999px; background: var(--yf-bg-canvas); color: var(--yf-text-secondary); font-size: 12px; }
+.dot { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--yf-semantic-warning); }
+.label { flex: none; }
+.summary { min-width: 0; padding-left: 7px; border-left: 1px solid var(--yf-border-divider); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trigger:global(.ant-btn) { flex: none; gap: 3px; padding: 0 7px; border-radius: 999px; color: var(--yf-brand-primary); font-size: 12px; }
+.details { width: min(320px, 75vw); color: var(--yf-text-secondary); font-size: 12px; }
+.detailTitle { margin: 0 0 7px; color: var(--yf-text-primary); font-size: 13px; font-weight: 500; }
+.hint { margin: 0 0 10px; line-height: 1.7; }
+.details summary { width: fit-content; cursor: pointer; color: var(--yf-text-tertiary); }
+.raw { max-height: 28vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 12px; }
+.actions :global(.ant-btn) { border-radius: 999px; font-size: 12px; }
+.reason { margin: 6px 0 0; color: var(--yf-semantic-warning); font-size: 12px; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .trigger:global(.ant-btn), .actions button { min-height: 44px; } }

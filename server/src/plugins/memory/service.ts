@@ -1,9 +1,10 @@
 /* 记忆管理与检索，使用频率不作为可靠性证据。
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { localAccess, type MemoryTask, type Note } from "../../runtime/memory.js";
 import type { MemoryStore } from "./store.js";
 import {
   type Memory,
@@ -42,6 +43,8 @@ export interface ListOptions {
 
 export class MemoryService {
   constructor(private readonly store: MemoryStore) {}
+
+  get enabled() { return process.env.YUNFENG_DISABLE_MEMORY_PLUGIN !== "1"; }
 
   /** 写入一条记忆；user_explicit 直接确认，其余落候选。 */
   add(input: NewMemory, options: AddMemoryOptions = {}): Memory {
@@ -116,6 +119,43 @@ export class MemoryService {
     }).slice(0,8);
   }
 
+  private modelSources(task: MemoryTask, goal: string) {
+    if (!this.enabled || task.assignment || task.runtime?.business === "team") return [];
+    const access = localAccess(task);
+    const notes = access ? this.store.scoped.search(access, goal, "model") : [];
+    const managed = notes.map(({ id, scope, source, version, kind, status, condition, content }) =>
+      ({ id, scope, source, version, kind, confidence: status, condition, content }));
+    const legacy = this.effective(task.projectKey, goal).map(({ id, scope, source, kind, confidence, content }) => ({
+      id, scope, source, kind, confidence, content,
+      version: createHash("sha256").update(JSON.stringify([id, scope, source, kind, content])).digest("hex"),
+    }));
+    return [...managed, ...legacy].slice(0, 8);
+  }
+
+  /** 检查点和历史只存引用。 */
+  forTask(task: MemoryTask, goal: string) {
+    return this.modelSources(task, goal).map(({ id, scope, source, version }) => ({ id, scope, source, version }));
+  }
+
+  /** 老快照可能包含整条记忆，历史引用只取可公开字段。 */
+  references(items: unknown[]) {
+    const refs: Array<{ id: string; scope: Note["scope"]; source: string; version?: number | string }> = [];
+    for (const item of items) {
+      if (!item || typeof item !== "object") continue;
+      const { id, scope, source, version } = item as Record<string, unknown>;
+      if (typeof id !== "string" || typeof source !== "string" || !validScope(scope)) continue;
+      refs.push({ id, scope, source, version: typeof version === "number" || typeof version === "string" ? version : undefined });
+    }
+    return refs;
+  }
+
+  /** 决策与规划各自重新核验当前可见范围，过期的旧快照不能提供正文。 */
+  forModel(task: MemoryTask & { autonomy?: { goal: string } }, references: unknown[]) {
+    if (!references.length || !task.autonomy?.goal) return [];
+    const revisions = new Map(this.references(references).map(ref => [ref.id, ref.version]));
+    return this.modelSources(task, task.autonomy.goal).filter(note => revisions.get(note.id) === note.version);
+  }
+
   /** 列出记忆（管理界面用），按更新时间倒序。 */
   list(options: ListOptions = {}): Memory[] {
     let memories = this.store.findAll();
@@ -188,6 +228,10 @@ export class MemoryService {
   findAll(): Memory[] {
     return this.store.findAll();
   }
+}
+
+function validScope(scope: unknown): scope is Note["scope"] {
+  return scope === "project" || scope === "global" || scope === "team" || scope === "agent" || scope === "task";
 }
 
 /** 排序评分：置信度 > 项目匹配 > 主题匹配（均为加性权重）。 */

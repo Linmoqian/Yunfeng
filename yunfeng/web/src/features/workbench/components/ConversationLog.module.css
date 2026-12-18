@@ -1,0 +1,64 @@
+/* 开发和科研 Agent 回复的 Markdown 排版。
+ * Created on 2026-11-30
+ * @author: https://github.com/Linmoqian
+ */
+.reply {
+  font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+/* 科研卡片的提示和折叠区使用各自的字号，正文段落继承所在容器的排版。 */
+:global(.conversation-message--assistant) :global(.conversation-message__content) .reply :is(p:where(:not([class])), li) {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+:global(.conversation-message__content) .reply > p + p {
+  margin-block-start: 10px;
+}
+
+:global(.conversation-message__content) .reply :is(h1, h2, h3, h4, h5, h6) {
+  margin: 16px 0 8px;
+  font-family: inherit;
+  font-size: 1em;
+  font-weight: 600;
+  letter-spacing: normal;
+  line-height: 1.45;
+}
+
+:global(.conversation-message__content) .reply :is(h1, h2) {
+  font-size: 1.1429em;
+}
+
+:global(.conversation-message__content) .reply > :first-child {
+  margin-block-start: 0;
+}
+
+:global(.conversation-message__content) .reply > :last-child {
+  margin-block-end: 0;
+}
+
+:global(.conversation-message__content) .reply :is(ul, ol) {
+  margin-block: 8px;
+  padding-inline-start: 20px;
+}
+
+:global(.conversation-message__content) .reply li > :is(ul, ol) {
+  margin-block: 2px 0;
+}
+
+:global(.conversation-message__content) .reply li + li {
+  margin-block-start: 2px;
+}
+
+:global(.conversation-message__content) .reply :not(pre) > code {
+  padding: 0.06em 0.28em;
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--yf-text-primary) 6%, transparent);
+  color: color-mix(in srgb, var(--yf-text-primary) 78%, #5074a3);
+  font-size: 0.93em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}

@@ -6,6 +6,7 @@ import { Button, Select } from "antd";
 import { ProgramTasks } from "../embedded/ProgramTasks";
 import { Check, Pencil, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { canManageRelation } from "../services/collaborationService";
 import type { TeamWorkspace } from "../hooks/useTeamWorkspace";
 import type { MemberCard } from "../services/collaborationService";
 import { kindLabels, accessLabels, robotLabels } from "./MemberEditor";
@@ -53,6 +54,6 @@ export function TeamMemberDetails({ member, state, edit, close }: { member: Memb
     <div className={styles.chips}><Capsule>{kindLabels[p.kind]}</Capsule><Capsule>{accessLabels[p.access]}</Capsule><MemberStatus enabled={p.enabled} presence={state.presence?.find((item) => item.memberId === member.id)} /></div>
     {p.assistant && <><dl><dt>模型</dt><dd>{p.assistant.model || "未登记"}</dd><dt>提供方</dt><dd>{p.assistant.provider || "未登记"}</dd></dl><div className={styles.chips}>{p.assistant.skills.map((skill) => <Capsule key={skill}>{skill}</Capsule>)}</div></>}
     {p.robot && <><dl><dt>设备</dt><dd>{robotLabels[p.robot.kind]}{p.robot.model ? ` · ${p.robot.model}` : ""}</dd><dt>控制授权</dt><dd>{p.robotControl ? "已允许" : "未授予"}</dd></dl><div className={styles.chips}>{p.robot.capabilities.map((capability) => <Capsule key={capability}>{capability}</Capsule>)}</div></>}
-    {local ? <RelationEditor member={member} state={state} /> : <p className={styles.remote}>直属关系由所属节点管理</p>}
+    {canManageRelation(member, state.snapshot) ? <RelationEditor member={member} state={state} /> : <p className={styles.remote}>直属关系由所属节点管理</p>}
   </div>;
 }

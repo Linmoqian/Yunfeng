@@ -1,6 +1,6 @@
-// 文件访问授权：允许的根目录集合（会话、科研任务 cwd 与 ~/pi-cwd-*）。
+// 文件访问授权：允许的根目录集合（会话、未归档任务 cwd 与 ~/pi-cwd-*）。
 // 移植自 pi-web lib/file-access.ts（简化，不含项目根 worktree 解析）。
-// Created on 2026-10-15
+// Created on 2026-10-28
 // @author: https://github.com/Linmoqian
 
 import { readdirSync, realpathSync } from "node:fs";
@@ -31,11 +31,11 @@ export function allowFileRoot(dir: string): void {
 export async function getAllowedFileRoots(): Promise<Set<string>> {
   const now = Date.now();
   const cached = globalThis.__piAllowedRootsCache;
-  // 科研任务没有普通 Pi 会话；直接读取 TaskStore，创建或归档后立即生效。
-  const researchRoots = getTaskContext().store.findAll()
-    .filter((task) => task.mode === "research" && task.status !== "archived")
+  // 首次认证失败的开发任务也可能没有 Pi 会话；只信任已落盘的任务目录。
+  const taskRoots = getTaskContext().store.findAll()
+    .filter((task) => task.status !== "archived")
     .map((task) => normalizeSlashes(task.cwd));
-  if (cached && cached.expiresAt > now) return new Set([...cached.roots, ...researchRoots]);
+  if (cached && cached.expiresAt > now) return new Set([...cached.roots, ...taskRoots]);
 
   const sessions = await listAllSessions();
   const roots = new Set<string>();
@@ -54,7 +54,7 @@ export async function getAllowedFileRoots(): Promise<Set<string>> {
   }
 
   globalThis.__piAllowedRootsCache = { roots, expiresAt: now + ALLOWED_ROOTS_TTL_MS };
-  return new Set([...roots, ...researchRoots]);
+  return new Set([...roots, ...taskRoots]);
 }
 
 export function isFilePathAllowed(target: string, allowedRoots: Set<string>): boolean {

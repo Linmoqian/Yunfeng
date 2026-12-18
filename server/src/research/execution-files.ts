@@ -1,16 +1,17 @@
 /* execute 的原子文件写入：桌面复用 Rust，独立 Server 保留 Node 路径。
- * Created on 2026-10-18
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
-import { mkdir, rename, writeFile, unlink, readFile, stat } from "node:fs/promises";
+import { link, mkdir, rename, writeFile, unlink, readFile, stat } from "node:fs/promises";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
-import { projectPath, evaluate } from "./project.js";
+import { projectPath, evaluate, readProjectText } from "./project.js";
+import { beginStep, digest, type SaveActivity } from "./job-activities.js";
 import { nativeResearchFiles } from "./native-files.js";
 import type { FileWrite } from "./native-files.js";
-import type { Condition, Result } from "./types.js";
+import type { Condition, Result, Step } from "./types.js";
 import { toolArbiter, toolResources } from "./tool-arbiter.js";
-async function writeNodeFile(cwd: string, path: string, content: string, signal: AbortSignal): Promise<void> {
+async function writeNodeFile(cwd: string, path: string, content: string, signal: AbortSignal, exclusive = false): Promise<void> {
   const target = await projectPath(cwd, path);
   await mkdir(dirname(target), { recursive: true });
   await projectPath(cwd, path);
@@ -19,7 +20,8 @@ async function writeNodeFile(cwd: string, path: string, content: string, signal:
     await writeFile(temporary, content, { flag: "wx" });
     signal.throwIfAborted();
     await projectPath(cwd, path);
-    await rename(temporary, target);
+    if (exclusive) await link(temporary, target);
+    else await rename(temporary, target);
   } finally { await unlink(temporary).catch(() => {}); }
 }
 /** 一个批次逐文件原子提交，失败可能部分完成；不自动重试，不跨命令/组件步骤合并。 */
@@ -46,6 +48,60 @@ export async function writeExecutionFiles(cwd: string, files: readonly FileWrite
 export async function writeExecutionFile(cwd: string, path: string, content: string, signal: AbortSignal): Promise<void> {
   await writeExecutionFiles(cwd, [{ path, content }], signal);
 }
+
+interface FileJob { save?: SaveActivity; jobId: string; first: number; repair?: boolean }
+
+/** 补交时独占创建，复核通过后即便有人抢先写入，也不能覆盖新文件。 */
+function writeMissingFile(cwd: string, file: FileWrite, signal: AbortSignal) {
+  if (nativeResearchFiles()) throw Error("当前宿主不支持独占补交");
+  return toolArbiter.run({ tool: "modify", resources: toolResources(cwd, [file.path], true), signal,
+    bytes: Buffer.byteLength(file.content) }, () => writeNodeFile(cwd, file.path, file.content, signal, true));
+}
+
+async function verifiedWrite<T>(
+  cwd: string, file: FileWrite, signal: AbortSignal, finish: ReturnType<typeof beginStep>, apply: () => Promise<T>,
+) {
+  let submitted = false;
+  try {
+    const result = await apply();
+    submitted = true;
+    const content = await readProjectText(cwd, file.path);
+    if (content !== file.content) throw Error("写入后内容发生变化，须核对原文件");
+    finish("succeeded", digest(content));
+    return result;
+  } catch (error) {
+    // 本地原子替换之前的错误可判定为失败。跨进程失联、取消或回读失败须另行核对。
+    finish(submitted || signal.aborted || process.env.YUNFENG_RESEARCH_NATIVE !== undefined ? "unknown" : "failed");
+    throw error;
+  }
+}
+
+/** 有持久化出口时逐件提交并回读。宿主批量接口不能证明中断前完成了哪一项。 */
+export async function writeJobFiles(
+  cwd: string, files: readonly FileWrite[], signal: AbortSignal, condition: Condition | undefined,
+  { save, jobId, first, repair }: FileJob,
+): Promise<Result["evaluation"]> {
+  if (!save) return writeExecutionFiles(cwd, files, signal, condition);
+  for (const [offset, file] of files.entries()) {
+    signal.throwIfAborted();
+    const finish = beginStep(save, jobId, first + offset, "file");
+    await verifiedWrite(cwd, file, signal, finish, () => repair
+      ? writeMissingFile(cwd, file, signal) : writeExecutionFile(cwd, file.path, file.content, signal));
+  }
+  if (condition) return evaluate(cwd, condition);
+}
+
+/** 预期内容仅用于核对，实际修改仍须经过原来的精确匹配和原子提交。 */
+export async function patchJobFile(
+  cwd: string, step: Extract<Step, { action: "patch_file" }>, signal: AbortSignal, { save, jobId, first }: FileJob,
+) {
+  const { path, old_text, new_text } = step;
+  const apply = () => patchExecutionFile(cwd, path, old_text, new_text, signal);
+  if (!save) return apply();
+  const content = (await readProjectText(cwd, path)).replace(old_text, () => new_text);
+  return verifiedWrite(cwd, { path, content }, signal, beginStep(save, jobId, first, "file"), apply);
+}
+
 /** 唯一原文匹配才提交，文件大小沿用 64 KiB；不承诺外部进程的原子 CAS。 */
 export async function patchExecutionFile(cwd: string, path: string, old_text: string, new_text: string, signal: AbortSignal): Promise<{ changed: boolean; bytes: number }> {
   signal.throwIfAborted();

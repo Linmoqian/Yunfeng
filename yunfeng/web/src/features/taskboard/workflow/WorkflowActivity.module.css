@@ -1,0 +1,116 @@
+/* 工作流矩阵、状态筛选和结果详情的局部样式。
+ * Created on 2026-12-03
+ * @author: https://github.com/Linmoqian
+ */
+.activity {
+  container-type: inline-size;
+  min-width: 0;
+  padding: 8px var(--panel-padding) 20px;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.controls > :first-child { flex: 1 1 180px; max-width: 300px; }
+.filters, .links, .detailsHeader { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.filters button, .detailStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 27px;
+  padding: 3px 8px;
+  border: 1px solid var(--yf-border-default);
+  border-radius: var(--yf-radius-pill);
+  background: var(--yf-bg-elevated);
+  color: var(--yf-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.filters button { cursor: pointer; }
+.filters button > span { color: var(--yf-text-secondary); font-variant-numeric: tabular-nums; }
+.filters button svg, .detailStatus svg { color: var(--activity-accent); }
+.filters button:hover, .filters button[aria-pressed="true"] { border-color: var(--yf-brand-primary); }
+.filters button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--yf-brand-primary) 12%, var(--yf-bg-elevated));
+  color: var(--yf-text-primary);
+}
+
+.activity [data-status="running"] { --activity-accent: var(--yf-brand-primary); }
+.activity [data-status="failed"] { --activity-accent: var(--yf-semantic-error); }
+.activity [data-status="completed"] { --activity-accent: var(--yf-semantic-success); }
+.activity [data-status="pending"] { --activity-accent: var(--yf-text-secondary); }
+.activity [data-status="cancelled"] { --activity-accent: var(--yf-text-tertiary); }
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.matrix {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.matrix th, .matrix td { padding: 7px 4px; border-bottom: 1px solid var(--yf-border-divider); }
+.matrix thead th { color: var(--yf-text-secondary); }
+.matrix th:first-child { padding-inline: 4px 8px; text-align: left; overflow-wrap: anywhere; }
+.matrix tbody th { font-weight: 500; }
+.matrix th + th, .matrix td { width: clamp(50px, 16%, 72px); text-align: center; }
+.matrix tbody tr:focus-within { background: var(--yf-bg-secondary); }
+
+.cell {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--activity-accent) 42%, var(--yf-border-divider));
+  border-radius: var(--yf-radius-xs);
+  background: color-mix(in srgb, var(--activity-accent) 12%, var(--yf-bg-elevated));
+  color: color-mix(in srgb, var(--activity-accent) 76%, var(--yf-text-primary));
+  cursor: pointer;
+}
+
+.cell[data-status="pending"] { background: var(--yf-bg-secondary); }
+.cell[data-status="running"] { background: color-mix(in srgb, var(--activity-accent) 25%, var(--yf-bg-elevated)); }
+.cell:hover, .cell[aria-pressed="true"] { border-color: var(--activity-accent); }
+.cell[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--activity-accent); }
+.filters button:focus-visible, .cell:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: 2px; }
+
+.details {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--yf-border-divider);
+  border-radius: var(--yf-radius-md);
+  background: var(--yf-bg-surface);
+  overflow-wrap: anywhere;
+}
+
+.detailsHeader { justify-content: space-between; color: var(--yf-text-secondary); font-size: 12px; }
+.details h3 { margin: 8px 0; font-size: 14px; }
+.metadata { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 8px; margin: 8px 0; font-size: 12px; }
+.metadata dt, .unavailable, .empty { color: var(--yf-text-secondary); }
+.metadata dd { margin: 0; }
+.links { margin-top: 8px; }
+.feedback { margin: 9px 0 0; font-size: 12px; white-space: pre-wrap; }
+.empty { margin: 0; padding: 10px var(--panel-padding) 18px; font-size: 13px; }
+.activity .empty { padding-inline: 0; padding-bottom: 0; }
+
+@container (max-width: 630px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (pointer: coarse) {
+  .cell { width: 44px; height: 44px; }
+}

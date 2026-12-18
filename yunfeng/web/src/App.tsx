@@ -1,5 +1,5 @@
 /* 应用路由与共享指针提示的组装入口。
- * Created on 2026-10-18
+ * Created on 2026-10-28
  * @author: https://github.com/Linmoqian
  */
 import { lazy, Suspense } from "react";
@@ -7,6 +7,7 @@ import { createBrowserRouter, RouterProvider, Navigate } from "react-router-dom"
 
 import { useAppBehavior } from "./hooks/useAppBehavior";
 import { TitleBar } from "./components/titlebar/TitleBar";
+import { TitleBarSlotsProvider } from "./components/titlebar/TitleBarSlots";
 import { AppContextMenu } from "./components/context-menu/AppContextMenu";
 import { getRuntimeWindowPlatform } from "./components/titlebar/windowPlatform";
 import { WorkbenchPage } from "./routes/workbench/WorkbenchPage";
@@ -45,13 +46,13 @@ export function App() {
   useAppBehavior();
   return (
     <div className="app-root" data-desktop={getRuntimeWindowPlatform() !== "browser" || undefined}>
-      <AppContextMenu>
+      <TitleBarSlotsProvider><AppContextMenu>
         <TitleBar />
         <AgentFocusOverlay />
         <div className="app-viewport">
           <RouterProvider router={router} />
         </div>
-      </AppContextMenu>
+      </AppContextMenu></TitleBarSlotsProvider>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 # yunfeng-gateway
 
 桌面端与移动端之间的 API 网关：负责对外（局域网）收发信息，对内转发到桌面端 Agent 服务。
-移动端只调用网关；网关按最小权限转发 `/api/tasks*`、`/api/sessions*` 与 `/api/models*`，
+移动端只调用网关。网关按[公开接口表](../docs/api/gateway.md)转发健康、任务、历史会话与模型目录请求，
 并在入口、SSE 生命周期与上游故障处输出关键日志。
 
 ```
@@ -41,7 +41,19 @@ CLI 参数优先，其次环境变量，最后默认值。
 | `--upstream` | `YUNFENG_GATEWAY_UPSTREAM` | `http://127.0.0.1:8000` | 桌面端 Agent 服务地址 |
 | `--auth-token` | `YUNFENG_GATEWAY_TOKEN` | 随机生成 | 移动端访问凭证 |
 | `--cors-origin` | `YUNFENG_GATEWAY_CORS_ORIGIN` | `*` | CORS 允许来源 |
-| `--allow-all` | `YUNFENG_GATEWAY_ALLOW_ALL` | `false` | 是否放开 `/api/*`，始终排除 `/api/hardware` 及其子路径 |
+| `--allow-all` | `YUNFENG_GATEWAY_ALLOW_ALL` | `false` | 调试时额外开放 `GET /api/files/*`，电脑端仍核对目录权限 |
+| `--user-service` | 无 | 关闭 | 连接同一用户启动的独立后台服务，不能同时指定 `--allow-all` |
+
+### 连接独立后台服务
+
+先在电脑上启动[用户服务](../docs/api/2026-12-17-runtime-service.md)，从服务状态查询当前监听端口。网关和服务使用同一用户及受控目录。若启动时指定了 `YUNFENG_DATA_DIR`，请为两个进程设置相同的本机绝对目录。命令中的 `$servicePort` 代表已核对的端口。
+
+```powershell
+pnpm build
+node dist/index.js --user-service --upstream "http://127.0.0.1:$servicePort"
+```
+
+网关先验证移动凭据，再核对本机进程和监听者证明，使用业务密钥逐请求签名。身份核验失败时停止转发。服务重启后会重新核验。如果端口改变，请按新端口重启网关。停服和管理操作只能从电脑管理入口发起。
 
 ## 移动端接入
 
@@ -56,7 +68,7 @@ const tasks = await fetch(`${GATEWAY}/api/tasks`, {
   headers: { Authorization: `Bearer ${TOKEN}` },
 }).then((r) => r.json());
 
-// 任务对话（看到任务内的完整对话）
+// 任务对话（不含私有推理和签名）
 const conversation = await fetch(
   `${GATEWAY}/api/tasks/${encodeURIComponent(taskId)}/conversation?deferMedia`,
   { headers: { Authorization: `Bearer ${TOKEN}` } },
@@ -96,14 +108,14 @@ events.onmessage = (event) => console.log(JSON.parse(event.data));
 
 ## 安全边界
 
-- 网关只转发移动端所需的 `/api/tasks*`、`/api/sessions*`、`/api/models*`；需要其他路径时显式 `--allow-all`。
-- 所有代理请求必须携带 Bearer token；`/health` 公开。token 是局域网内的完整调用能力，请妥善保管。
+- 网关拒绝本机运行时管理、硬件、Git、供应商原始配置和派工入口，不跟随上游重定向。
+- 所有代理请求都要认证。`/health` 只表示网关和上游探测状态。移动端通过 `/api/health` 核对权限和运行代次。
 - 认证 query 会被网关剥离，不会传入上游；请求/转发日志不记录请求体与 token，token 仅在启动阶段打印一次。
 - 网关本身不实现配对码/设备注册；配对与远程桌面由 `yunfeng-mobile-backend`（8788）独立提供，见其 README。
 
 ## 验证
 
 ```bash
-npm test        # node:test + mock 上游集成测试
+pnpm test       # 受控上游和隔离本机 Server 的公开 HTTP/SSE、进程重启测试
 npm run build   # tsc 类型检查与构建
 ```

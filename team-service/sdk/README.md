@@ -27,7 +27,13 @@ await assistant.identity();
 await assistant.sendMessage("实验结果已整理");
 ```
 
-`connectMember` 组装业务服务与传输；底层 `memberTransport` 仅访问回环 HTTP 的 `/v1/member`，20 秒超时，不跟随重定向。只读身份不能发送消息或分享文件；协作身份可以发送与分享；编辑身份可另行保存公告和链接。`enabled=false` 立即拒绝成员请求。角色变更、停用与令牌轮换都在下一次请求生效。完整字段、限制和错误见 [节点接口](../../docs/api/2026-10-17-team-node.md)。
+`connectMember` 组装业务服务与传输。底层 `memberTransport` 仅向回环节点的 `/v1/member` 发送成员令牌，每次请求 20 秒超时，不跟随重定向。只读身份不能发送消息或分享文件。协作身份可以发送与分享。编辑身份可另行保存公告和链接。`enabled=false` 立即拒绝成员请求。角色变更、停用与令牌轮换都在下一次请求生效。完整字段、限制和错误见[节点接口](../../docs/api/2026-10-17-team-node.md)。
+
+## 任务协作
+
+本机 Server 通过 `YUNFENG_TEAM_NODE_URL` 指定受信任的回环节点。调用 `assistant.teamTask(server, { action: "directory" })` 可查询本人和直属成员的声明能力、可用状态与已接收的证明。SDK 只把本次请求和一次性凭据发送到该 Server。普通消息不会代替本人接单。提议、接受、材料、交接与验收见[正式委派与接收接口](../../docs/api/2026-12-17-runtime-team.md)。
+
+Node 客户端连接显式启用的独立用户服务时，单独从 `@yunfeng/team-sdk/user-service` 导入 `userServiceProof`，使用 `connectMember(address, memberToken, userServiceProof(dataDir))`。`dataDir` 应来自本机受控启动配置。主窗口可以改传调用 `service_proof` 的原生适配器。两种方式均须经过原成员授权，不能将服务描述文件传入浏览器。
 
 ## 单向分层
 
@@ -58,7 +64,31 @@ await assistant.sendMessage("实验结果已整理");
 
 普通设备操作先核对身份、设备类型和服务授权，再读取新鲜遥测；运动前要求连接正常、非急停状态、遥测时间不超过 2 秒（允许时钟领先 1 秒），执行必须获得适配器确认。`robotControl` 默认关闭且只能用于机器人，动作还必须出现在登记的 capabilities 中。`robotAuthorize` 只返回授权结果，不执行设备动作。
 
-`emergencyStop()` 是持有硬件适配器的本地失效保护，直接调用适配器，不等待网络授权或普通运动队列；它不是免认证的远程接口。硬件适配器仍须处理连接超时、断线停车、限速、限位、坐标转换、取消与设备安全联锁。软件授权和遥测检查不能替代硬件保护。当前验收只覆盖真实节点授权与测试适配器边界，尚未连接车辆、无人机或机械臂实物。
+`emergencyStop()` 是持有硬件适配器的本地失效保护，直接调用适配器，不等待网络授权或普通运动队列；它不是免认证的远程接口。硬件适配器仍须处理连接超时、断线停车、限速、限位、坐标转换、取消与设备安全联锁。软件授权和遥测检查不能替代硬件保护。新增的网关适配器用于读取遥测，现有控制型适配器继续使用原运动和急停链路。
+
+### 通过设备网关读取遥测
+
+```ts
+import { connectMember, createArmTelemetryAdapter, createHttpRobotTelemetrySource, RoboticArm } from "@yunfeng/team-sdk";
+
+const service = connectMember(teamNodeAddress, memberToken);
+const source = createHttpRobotTelemetrySource({
+  medium: "ethernet", // 无线部署选 "wifi"
+  endpoint: gatewayTelemetryUrl,
+  bearerToken: gatewayToken, // 仅用于 HTTPS，可省略
+});
+const arm = new RoboticArm(memberId, service, createArmTelemetryAdapter({ deviceId, source }));
+
+await arm.connect();
+try {
+  const snapshot = await arm.readTelemetry();
+  console.log(snapshot.joints);
+} finally {
+  await arm.disconnect();
+}
+```
+
+车辆使用 `VehicleRobot` 和 `createVehicleTelemetryAdapter`，从 `snapshot.coordinates` 读取参考系和米制坐标。接入已有非标准 HTTP 响应时，通过 `decode` 映射字段。已有其他网关客户端可实现 `RobotTelemetrySource`。测试支持 `YUNFENG_TEAM_NODE_BIN` 指定团队节点二进制的绝对路径。 [遥测接口](../../docs/api/2026-11-30-robot-telemetry.md)
 
 ## 核心验证
 

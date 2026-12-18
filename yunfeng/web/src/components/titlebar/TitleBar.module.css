@@ -1,17 +1,20 @@
 /* 覆盖式 macOS 标题栏预留原生红绿灯，其余平台使用独立控制区。
- * Created on 2026-10-13
+ * Created on 2026-10-28
  * @author: https://github.com/Linmoqian
  */
-.titlebar { display: flex; flex: 0 0 var(--yf-titlebar-height); align-items: center; gap: 8px; padding: 0 12px; background: var(--yf-bg-secondary); -webkit-user-select: none; user-select: none; }
+.titlebar { display: flex; flex: 0 0 var(--yf-titlebar-height); align-items: center; min-width: 0; padding: 0 6px 0 0; background: var(--yf-bg-secondary); -webkit-user-select: none; user-select: none; }
+.brand { display: flex; flex: 0 0 auto; align-self: stretch; min-width: 0; padding-left: 14px; overflow: hidden; }
+.brand[data-compact="true"] .titleText { display: none; }
+.tabsHost { display: flex; flex: 1; align-self: stretch; min-width: 0; overflow: hidden; }
+.dragSpacer { flex: 0 0 20px; align-self: stretch; }
 .nativeControlsSpace { flex: 0 0 72px; align-self: stretch; }
-.dragRegion { display: flex; flex: 1; align-self: stretch; align-items: center; gap: 6px; min-width: 0; }
+.dragRegion { display: flex; flex: 1; align-self: stretch; align-items: center; gap: 7px; min-width: 0; }
 .dragRegion > * { pointer-events: none; }
-.logo { width: 18px; height: 18px; object-fit: contain; }
-.titleText { color: var(--yf-text-primary); font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: .03em; white-space: nowrap; }
-.workspaceLabel { margin-left: 8px; padding-left: 12px; border-left: 1px solid var(--yf-border-default); color: var(--yf-text-tertiary); font-size: 11px; white-space: nowrap; }
+.logo { width: 17px; height: 17px; object-fit: contain; }
+.titleText { color: var(--yf-text-primary); font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: .04em; white-space: nowrap; }
 .titlebar[data-inactive] .titleText { color: var(--yf-text-secondary); }
 .windowControls { display: flex; flex: 0 0 auto; align-self: stretch; gap: 2px; }
-.windowControls button { display: inline-flex; width: 40px; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: var(--yf-radius-xs); color: var(--yf-text-secondary); background: transparent; cursor: pointer; }
+.windowControls button { display: inline-flex; width: 40px; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: var(--yf-radius-xs); color: var(--yf-text-secondary); background: transparent; cursor: pointer; transition: color 140ms ease, background-color 140ms ease; }
 .windowControls button:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: -3px; }
 .windowControls button:active { transform: scale(.97); }
 .error { max-width: 240px; overflow: hidden; text-overflow: ellipsis; color: var(--yf-semantic-error); font-size: 11px; white-space: nowrap; }

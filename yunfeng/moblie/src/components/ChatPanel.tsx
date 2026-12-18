@@ -1,5 +1,5 @@
 /* 全屏任务时间线、底部审批和带独立草稿的输入区
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import { useEffect, useRef, useState } from "react";
@@ -7,8 +7,9 @@ import { motion } from "motion/react";
 import { ArrowDown, RotateCcw, Wrench } from "lucide-react";
 import type { UseTaskResult } from "@/hooks/useTask";
 import type { UseModelsResult } from "@/hooks/useModels";
-import { statusLabel } from "@/lib/taskLabels";
+import { statusLabel, taskControlHint } from "@/lib/taskLabels";
 import { SessionBar } from "./SessionBar";
+import { TaskProgress } from "./TaskProgress";
 import { MapleMark } from "./MapleMark";
 import { MessageRow } from "./MessageRow";
 import { Composer } from "./Composer";
@@ -37,6 +38,7 @@ const QUICK_PROMPTS = [
 
 function statusText(task: UseTaskResult["task"]): string {
   if (task === null) return "未选择任务";
+  if (task.runtime) return "";
   if (task.status === "running") return task.currentAction || "运行中";
   if (task.status === "waiting_approval") return "等待审批";
   return statusLabel(task);
@@ -50,14 +52,16 @@ function streamLabel(task: UseTaskResult, online: boolean | null): string {
 }
 
 function ChatHeader({ task, online, computer, demo, files, onOpenTasks, onOpenTaskActions }: ChatPanelProps) {
+  const canRetry = task.task?.status === "failed" && !taskControlHint(task.task) && online;
   return (<>
       <SessionBar title={task.task?.title || "当前任务"} computer={computer} demo={demo}
         status={streamLabel(task, online) || statusText(task.task)}
         open={onOpenTasks} files={files} actions={onOpenTaskActions} />
+      {task.task && !demo && <TaskProgress task={task.task} />}
       {task.error && (
         <div className="task-error-banner">
           <span>{task.error}</span>
-          {task.task?.status === "failed" && (
+          {canRetry && (
             <Button size="sm" variant="outline" onClick={() => void task.retry()}>
               <RotateCcw size={13} />
               重试
@@ -80,10 +84,23 @@ function ChatHeader({ task, online, computer, demo, files, onOpenTasks, onOpenTa
   );
 }
 
+function canSubmit({ task, online, demo }: ChatPanelProps) {
+  return task.task !== null && online === true && (demo || task.streamStatus !== "connecting");
+}
+
 /** 主区：任务标题 + 工具/审批卡 + 对话流 + 输入条。 */
 export function ChatPanel(props: ChatPanelProps) {
   const { task, models, draft, onDraft, terminal } = props;
   const [away, setAway] = useState(false);
+  const [sending, setSending] = useState(false);
+  const send = async (text: string) => {
+    setSending(true);
+    try {
+      if (await task.sendPrompt(text)) onDraft("");
+    } finally {
+      setSending(false);
+    }
+  };
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -94,7 +111,8 @@ export function ChatPanel(props: ChatPanelProps) {
   const allMessages = task.streamingMessage
     ? [...task.messages, task.streamingMessage]
     : task.messages;
-  const hasTask = task.task !== null;
+  const ready = canSubmit(props);
+  const controlHint = taskControlHint(task.task);
   return (
     <>
       <ChatHeader {...props} />
@@ -103,7 +121,7 @@ export function ChatPanel(props: ChatPanelProps) {
         const el = e.currentTarget;
         setAway(el.scrollHeight - el.scrollTop - el.clientHeight > 84);
       }}>
-        {allMessages.length === 0 ? (
+        {allMessages.length === 0 && !controlHint ? (
           <div className="empty-state">
             <MapleMark size={38} className="empty-maple" />
             <h2>Yunfeng 编码助手</h2>
@@ -114,7 +132,7 @@ export function ChatPanel(props: ChatPanelProps) {
                   key={p.text}
                   type="button"
                   className="quick-prompt"
-                  disabled={hasTask === false}
+                  disabled={!ready}
                   onClick={() => void task.sendPrompt(p.text)}
                 >
                   {p.label}
@@ -140,6 +158,7 @@ export function ChatPanel(props: ChatPanelProps) {
             <ApprovalCard
               key={approval.requestId}
               approval={approval}
+              disabled={!ready}
               onResolve={(requestId, decision, value) =>
                 void task.resolveApproval(requestId, decision, value)
               }
@@ -148,20 +167,20 @@ export function ChatPanel(props: ChatPanelProps) {
         </motion.div>
       )}
 
-      <Composer terminal={terminal}
+      {controlHint ? <p className="empty-hint">{controlHint}</p> : <Composer terminal={terminal}
         value={draft} onChange={onDraft}
-        disabled={hasTask === false}
+        disabled={!ready || sending}
         isStreaming={task.isStreaming || task.task?.status === "running"}
-        onSend={async text => { onDraft(""); await task.sendPrompt(text); }}
+        onSend={send}
         onAbort={task.abort}
       >
         <ModelMenu
           options={models.options}
           currentModel={currentModel}
-          disabled={!hasTask}
+          disabled={!ready}
           onSelect={task.setModel}
         />
-      </Composer>
+      </Composer>}
     </>
   );
 }

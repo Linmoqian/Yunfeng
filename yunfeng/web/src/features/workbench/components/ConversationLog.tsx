@@ -1,5 +1,5 @@
 /* 通用对话日志，科研正文与待确认计划通过独立呈现组件接入。
- * Created on 2026-10-19
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 import ReactMarkdown from "react-markdown";
@@ -9,7 +9,10 @@ import { forwardRef, Fragment, useState, type ReactNode } from "react";
 
 import { Capsule, Details, MapleCloudLoading } from "../../../components/common";
 import { ConversationLoading } from "./ConversationLoading";
+import { ThinkingActivity } from "./ThinkingActivity";
 import { ResearchApprovalPlan, ResearchMessage } from "./ResearchMessage";
+import type { TrustRequest } from "../../../services/taskService";
+import { TrustApproval } from "./TrustApproval";
 import {
   type ConversationItem,
   type ConversationRole,
@@ -18,11 +21,17 @@ import {
 export type { ConversationItem, ConversationRole, MessageStatus } from "../conversationState";
 
 import { ToolFeedback } from "./ToolFeedback";
+import { DevelopmentTurnSummary } from "./DevelopmentTurnSummary";
 import type { ToolCallInfo } from "../toolFeedback";
+import styles from "./ConversationLog.module.css";
+import { settingsForError, type SettingsTarget } from "../settingsNavigation";
+import { getToolChange } from "../toolChange";
+import { collectConversationTurns } from "../conversationTurns";
 
 export type { ToolCallInfo, ApprovalInfo };
 
 interface ApprovalInfo {
+  trustDigest?: string;
   requestId: string;
   kind: "confirm" | "select" | "input";
   title: string;
@@ -34,7 +43,9 @@ interface ApprovalInfo {
 }
 
 interface ConversationLogProps {
+  onOpenSettings?: (target: SettingsTarget) => void;
   research?: boolean;
+  cwd?: string;
   activity?: ReactNode;
   items: ConversationItem[];
   toolCalls: ToolCallInfo[];
@@ -49,7 +60,7 @@ interface ConversationLogProps {
   onCopy: (text: string) => void;
   onFork: (entryId: string) => void;
   onResend: (itemId: string, text: string) => void;
-  onApproval: (requestId: string, decision: "approve" | "reject", value?: string) => void;
+  onApproval: (requestId: string, decision: "approve" | "reject", value?: string | TrustRequest) => void;
 }
 
 const ROLE_LABEL: Record<ConversationRole, string> = {
@@ -76,7 +87,13 @@ export function getThinkingDelta(event: { type: string; data?: unknown }): strin
   return data && typeof data.delta === "string" ? data.delta : null;
 }
 
-function ConversationMarkdown({ text }: { text: string }) {
+function streamingMarkdown(text: string): string {
+  // 加粗标记可能跨增量到达；只临时补齐行尾未闭合标记，不修改原始消息。
+  if ((text.match(/(?<!\\)`/g)?.length ?? 0) % 2 !== 0) return text;
+  return /(^|[^\\`])\*\*\S[^*\n]*\S$|(^|[^\\`])\*\*\S$/.test(text) ? `${text}**` : text;
+}
+
+function ConversationMarkdown({ text, streaming = false }: { text: string; streaming?: boolean }) {
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
@@ -86,7 +103,7 @@ function ConversationMarkdown({ text }: { text: string }) {
         ),
       }}
     >
-      {text}
+      {streaming ? streamingMarkdown(text) : text}
     </ReactMarkdown>
   );
 }
@@ -107,7 +124,7 @@ function ApprovalCard({
   approval: ApprovalInfo;
   research?: boolean;
   busy: boolean;
-  onApprove: (value?: string) => void;
+  onApprove: (value?: string | TrustRequest) => void;
   onReject: () => void;
 }) {
   const [draft, setDraft] = useState<string>("");
@@ -136,6 +153,7 @@ function ApprovalCard({
           disabled={busy}
         />
       ) : null}
+      <TrustApproval busy={busy} digest={approval.trustDigest} onApprove={onApprove} />
       <div className="approval-card__actions">
         <button className="button button--quiet" type="button" onClick={onReject} disabled={busy}>
           <X size={13} aria-hidden="true" /> 拒绝
@@ -154,21 +172,31 @@ function ApprovalCard({
 }
 
 export const ConversationLog = forwardRef<HTMLDivElement, ConversationLogProps>(function ConversationLog(
-  { items, research, activity, toolCalls, loading, running, streamStatus, approvals, busyCommand, hasTask, showThinking, onCopy, onFork, onResend, onApproval, streamError },
+  { items, research, cwd, activity, toolCalls, loading, running, streamStatus, approvals, busyCommand, hasTask, showThinking, onCopy, onFork, onResend, onApproval, streamError, onOpenSettings },
   ref,
 ) {
-  const visibleItems = items.filter((item) => item.role !== "tool");
-  const historicalIds = new Set(visibleItems.flatMap((item) => item.toolCalls?.map((call) => call.callId) ?? []));
   const liveById = new Map(toolCalls.map((call) => [call.callId, call]));
+  const visibleItems = items.filter((item) => item.role !== "tool").map((item) => item.toolCalls?.length ? {
+    ...item,
+    toolCalls: item.toolCalls.map((call) => {
+      const live = liveById.get(call.callId);
+      if (!live || (call.outcome !== "unknown" && (!live.finishedAt || live.outcome === "unknown"))) return call;
+      return { ...call, ...live, args: call.args ?? live.args, finishedAt: live.finishedAt, outcome: live.outcome };
+    }),
+  } : item);
+  const historicalIds = new Set(visibleItems.flatMap((item) => item.toolCalls?.map((call) => call.callId) ?? []));
+  const liveOnly = toolCalls.filter((call) => !historicalIds.has(call.callId));
+  const latestChangeId = research ? undefined : [...toolCalls].reverse().find((call) => getToolChange(call))?.callId;
+  const toolRunning = toolCalls.some((call) => !call.finishedAt);
+  const replying = items.some((item) => item.streaming && item.text);
+  const thinkingActive = Boolean(running && !research && !toolRunning && !replying);
+  const liveThinking = thinkingActive ? visibleItems.find((item) => item.streaming && item.thinking) : undefined;
+  const errorTarget = streamError ? settingsForError(streamError) : null;
 
-  return (
-    <div ref={ref} className="conversation-log" role="log" aria-label="任务对话" aria-live="polite">
-      {(loading || streamStatus === "connecting") ? <ConversationLoading /> : null}
-      {!loading && !streamError && visibleItems.length === 0 ? <p className="conversation-placeholder">这段会话还没有可展示的消息。</p> : null}
-
-      {visibleItems.map((item) => (
+  function renderEntry(item: ConversationItem, followChanges = true) {
+    return (
         <Fragment key={item.id}>
-        {(item.text || item.thinking || item.role === "user") && <article
+        {(item.text || (item.thinking && item !== liveThinking) || item.role === "user") && <article
           className={`conversation-message conversation-message--${item.role} ${item.streaming ? "conversation-message--streaming" : ""} ${item.status === "failed" ? "conversation-message--failed" : ""}`.trim()}
         >
           {item.role !== "assistant" ? <span className="conversation-message__role">
@@ -176,19 +204,23 @@ export const ConversationLog = forwardRef<HTMLDivElement, ConversationLogProps>(
             <span className="conversation-message__role-label">{ROLE_LABEL[item.role]}</span>
           </span> : null}
           <div className="conversation-message__content">
-            {item.thinking && !research ? (
+            {item.thinking && !research && item !== liveThinking ? (
               <div className="conversation-message__thinking">
                 <span>思考过程</span>
-                <Details key={String(showThinking)} label="查看思考内容" defaultOpen={showThinking || item.streaming}>
+                <Details key={String(showThinking)} label="查看思考内容" defaultOpen={showThinking}>
                   <ConversationMarkdown text={item.thinking} />
                 </Details>
               </div>
             ) : null}
-            {item.text ? research && item.role === "assistant" ? <ResearchMessage text={item.text} /> : <ConversationMarkdown text={item.text} /> : null}
-            {item.role === "user" && item.status ? (
+            {item.text && (item.role === "assistant" ? (
+              <div className={styles.reply}>
+                {research ? <ResearchMessage text={item.text} /> : <ConversationMarkdown text={item.text} streaming={item.streaming} />}
+              </div>
+            ) : <ConversationMarkdown text={item.text} />)}
+            {item.role === "user" && item.status && item.status !== "sent" ? (
               <span className={`conversation-message__delivery conversation-message__delivery--${item.status}`}>
                 <span className={`message-dot message-dot--${item.status}`} aria-hidden="true" />
-                {item.status === "failed" ? "发送失败" : item.status === "sending" ? "发送中" : "已发送"}
+                {item.status === "failed" ? "发送失败" : "发送中"}
               </span>
             ) : null}
           </div>
@@ -208,33 +240,59 @@ export const ConversationLog = forwardRef<HTMLDivElement, ConversationLogProps>(
             ) : null}
           </div>
         </article>}
-        {item.toolCalls?.length ? <ToolFeedback calls={item.toolCalls.map((call) => {
-          const live = liveById.get(call.callId);
-          return live && (live.finishedAt || call.outcome === "unknown") ? { ...call, ...live } : call;
-        })} /> : null}
+        {item.toolCalls?.length ? <ToolFeedback cwd={cwd} latestChangeId={followChanges ? latestChangeId : undefined} calls={item.toolCalls} /> : null}
         </Fragment>
-      ))}
+    );
+  }
 
-      {running && !research ? <Capsule className="conversation-message__activity" tone="accent" animateOnMount={false} status="running">
+  const canSummarize = !running && !loading && streamStatus === "idle" && !streamError
+    && !liveOnly.length && !approvals.some((approval) => approval.status === "pending");
+  return (
+    <div ref={ref} className="conversation-log" role="log" aria-label="任务对话" aria-live="polite">
+      {(loading || streamStatus === "connecting") ? <ConversationLoading /> : null}
+      {!loading && !streamError && visibleItems.length === 0 ? <p className="conversation-placeholder">这段会话还没有可展示的消息。</p> : null}
+
+      {research ? visibleItems.map((item) => renderEntry(item)) : collectConversationTurns(visibleItems, canSummarize).map((turn) => {
+        const { request, steps, completed } = turn;
+        return <Fragment key={request?.id ?? steps[0].id}>
+          {request && renderEntry(request)}
+          {completed ? <>
+            <DevelopmentTurnSummary calls={completed.calls} cwd={cwd}>
+              {completed.steps.map((item) => renderEntry(item, false))}
+            </DevelopmentTurnSummary>
+            {renderEntry(completed.reply)}
+          </> : steps.map((item) => renderEntry(item))}
+        </Fragment>;
+      })}
+
+      {thinkingActive ? <ThinkingActivity defaultOpen={showThinking}>
+        {liveThinking?.thinking ? <ConversationMarkdown text={liveThinking.thinking} /> : null}
+      </ThinkingActivity> : running && !research ? <Capsule className="conversation-message__activity" tone="accent" animateOnMount={false} status="running">
         <MapleCloudLoading compact />
-        {toolCalls.some((call) => !call.finishedAt) ? "正在调用工具" : items.some((item) => item.streaming && item.text) ? "正在回复" : "思考中"}
+        {toolRunning ? "正在调用工具" : "正在回复"}
       </Capsule> : null}
-      <ToolFeedback calls={toolCalls.filter((call) => !historicalIds.has(call.callId))} />
+      <ToolFeedback cwd={cwd} latestChangeId={latestChangeId} calls={liveOnly} />
 
-      {approvals.map((approval) => (
-        <ApprovalCard
-          key={approval.requestId}
-          approval={approval}
-          research={research}
-          busy={busyCommand === `approval-${approval.requestId}`}
-          onApprove={(value) => onApproval(approval.requestId, "approve", value)}
-          onReject={() => onApproval(approval.requestId, "reject")}
-        />
-      ))}
+      <PendingApprovals approvals={approvals} research={research} onApproval={onApproval}
+        busyCommand={busyCommand} streamStatus={streamStatus} />
 
       {activity}
-      {streamError ? <p className="conversation-error" role="alert">{streamError}</p> : null}
+      {streamError ? <p className="conversation-error" role="alert">{streamError}
+        {errorTarget && onOpenSettings && <button className="text-button" type="button" onClick={() => onOpenSettings(errorTarget)}>{errorTarget.section === "model" ? "配置模型供应商" : "检查网络连接"}</button>}
+      </p> : null}
       <span className="sr-only">{streamStatus === "streaming" ? "Agent 正在回复" : "对话实时同步"}</span>
     </div>
   );
 });
+
+function PendingApprovals({ approvals, research, onApproval, busyCommand, streamStatus }:
+  Pick<ConversationLogProps, "approvals" | "research" | "onApproval" | "busyCommand" | "streamStatus">) {
+  if (!approvals.length) return null;
+  return <section aria-label="待处理请求">
+    <strong>待处理 {approvals.length}</strong>
+    {approvals.map(approval => <ApprovalCard key={approval.requestId} approval={approval} research={research}
+      busy={Boolean(busyCommand) || streamStatus === "connecting"}
+      onApprove={value => onApproval(approval.requestId, "approve", value)}
+      onReject={() => onApproval(approval.requestId, "reject")} />)}
+  </section>;
+}

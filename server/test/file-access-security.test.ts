@@ -1,6 +1,6 @@
 // 文件授权安全测试：符号链接不得把读取能力带到允许根之外。
 // 平台不支持创建符号链接（如 Windows 权限受限）时，相关用例跳过。
-// Created on 2026-10-15
+// Created on 2026-10-28
 // @author: https://github.com/Linmoqian
 
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -12,7 +12,7 @@ import { getAllowedFileRoots, isExistingFilePathAllowed, isFilePathAllowed, isWi
 import { sessionPathKey } from "../src/session-path.js";
 import { createTaskContextForDataDir } from "../src/task/task-context.js";
 
-test("科研任务目录不依赖 Pi 会话，创建和归档立即更新权限且链接不能越界", async () => {
+for (const mode of ["research", "development"] as const) test(`${mode} 任务目录不依赖 Pi 会话，归档撤销权限且链接不能越界`, async () => {
   const root = mkdtempSync(path.join(tmpdir(), "yf-research-access-"));
   const context = createTaskContextForDataDir(path.join(root, "data"));
   const previous = globalThis.__yfContext, cache = globalThis.__piAllowedRootsCache;
@@ -21,7 +21,7 @@ test("科研任务目录不依赖 Pi 会话，创建和归档立即更新权限�
   try {
     assert.equal(isFilePathAllowed(root, await getAllowedFileRoots()), false);
     const task = context.store.create({ sessionId: "research-access", cwd: root, title: "科研", source: "task" });
-    context.store.update(task.id, (s) => { s.mode = "research"; });
+    context.store.update(task.id, (s) => { s.mode = mode; });
     const roots = await getAllowedFileRoots();
     assert.equal(isExistingFilePathAllowed(root, roots), true);
     const outside = path.dirname(root);

@@ -1,6 +1,6 @@
 // Yunfeng Server 入口：HTTP + SSE 服务（Node 单进程，进程内嵌 pi SDK）。
 // 对外提供任务与兼容会话 API；仅监听 127.0.0.1。
-// Created on 2026-12-15
+// Created on 2026-12-17
 // @author: https://github.com/Linmoqian
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -37,31 +37,30 @@ import {
   type RouteResult,
 } from "./routes.js";
 import { destroyAllSessions } from "./rpc-manager.js";
+import { isLocalProviderOrigin, providerRoute } from "./agent/provider-routes.js";
 import {
   handleTaskCapabilities,
   handleTaskCommands,
   handleResearchGraph,
   handleTaskConversation,
-  handleTaskCreate,
-  handleTaskEvents,
-  handleTaskEventsGlobal,
-  handleTaskGet,
-  handleTaskGit,
-  handleTaskGitCommit,
-  handleTaskGitDiff,
-  handleTaskGitPush,
-  handleTaskImport,
-  handleTaskInterventionResolve,
-  handleTaskInterventions,
+  handleTaskEvents, handleTaskEventsGlobal,
+  handleTaskGet, handleTaskGit, handleTaskGitCommit, handleTaskGitDiff, handleTaskGitPush,
+  handleTaskInterventionResolve, handleTaskInterventions,
   handleTaskPatch,
-  handleTasksGet,
 } from "./task/task-routes.js";
 import { handleBio } from "./research/bio/route.js";
 import { getTaskContext } from "./task/task-context.js";
+import { getYunfengDataDir } from "./task/task-store.js";
+import { acceptsLocalOrigin, guardedWrite, runtimeRequest } from "./task/runtime-http.js";
+import { userService } from "./task/runtime-service.js";
+import { runMigration } from "./task/runtime-migration.js";
+import { claimDirectory, currentGeneration } from "./runtime/storage/owner.js";
+import { taskIntake } from "./task/intake-http.js";
 import { getPluginRegistry } from "./plugin/instance.js";
 import type { CollectedRoute } from "./plugin/registry.js";
 import type { RouteContext } from "./plugin/types.js";
 import { closeWorkflows, recoverWorkflows } from "./task/personal-workflow.js";
+import { recoverBranches } from "./task/runtime-branches.js";
 import { getResearchService } from "./research/service.js";
 import { configureHardwareAgent } from "./hardware/agent-run.js";
 
@@ -126,6 +125,12 @@ function sendResult(res: ServerResponse, result: RouteResult): void {
   res.end(JSON.stringify(result.body ?? null));
 }
 
+const argv = process.argv.slice(2);
+if (await runMigration(getYunfengDataDir(), argv)) process.exit(process.exitCode ?? 0);
+const args = parseArgs(argv);
+if (!args.stationHome) claimDirectory(getYunfengDataDir());
+const service = userService(argv, getYunfengDataDir());
+
 /** 插件贡献的 HTTP 路由（模块级收集一次；路由是静态的）。 */
 const pluginRoutes = getPluginRegistry().collectRoutes();
 
@@ -151,18 +156,26 @@ function matchPluginRoute(candidates: CollectedRoute[], method: string, path: st
   return undefined;
 }
 
-const server = createServer(async (req, res) => {
-  const url = new URL(req.url ?? "/", "http://127.0.0.1");
-  const path = url.pathname;
+const intake = taskIntake(service.signed, readJsonBody);
+const server = createServer(async (input, res) => {
+  const req = await service.authorize(input, res, shutdown);
+  if (!req) return;
+  const { pathname, searchParams: query } = new URL(req.url ?? "/", "http://127.0.0.1");
+  const route = pathname.replace(/^\/api(?=\/)/, "");
   const method = req.method ?? "GET";
-  const query = url.searchParams;
 
-  // 兼容 pi-web 的 /api 前缀
-  const route = path.startsWith("/api/") ? path.slice(4) : path;
   if (args.stationHome && !route.startsWith("/hardware/") && route !== "/health") return sendResult(res, jsonError("Not found", 404));
   try {
+    if (route === "/providers" || route.startsWith("/providers/")) {
+      if (!isLocalProviderOrigin(req.headers.origin)) return sendResult(res, jsonError("不允许此页面访问供应商认证。", 403));
+      if (method === "POST" && req.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") {
+        return sendResult(res, jsonError("认证请求必须使用 JSON。", 415));
+      }
+      return sendResult(res, await providerRoute(method, route, method === "POST" ? await readJsonBody(req) : {}));
+    }
     if (route.startsWith("/hardware/")) return sendResult(res, await station.route(req, route));
-    if (method === "GET" && route === "/health") return sendResult(res, json({ ok: true, service: "yunfeng-server", version: "0.1.0" }));
+    if (route.startsWith("/runtime/")) return sendResult(res, await runtimeRequest(method, route, req.headers.origin, () => readJsonBody(req), service.signed));
+    if (method === "GET" && route === "/health") return sendResult(res, json({ ok: true, service: "yunfeng-server", version: "0.1.0", runtimeGeneration: currentGeneration() }));
 
     // Agent RPC
     if (method === "POST" && route === "/agent/new") {
@@ -187,15 +200,8 @@ const server = createServer(async (req, res) => {
     }
 
     // 任务领域 API（阶段 0+）: /api/tasks/...
-    if (method === "GET" && route === "/tasks") {
-      return sendResult(res, await handleTasksGet(query));
-    }
-    if (method === "POST" && route === "/tasks") {
-      return sendResult(res, await handleTaskCreate(await readJsonBody(req)));
-    }
-    if (method === "POST" && route === "/tasks/import-session") {
-      return sendResult(res, await handleTaskImport(await readJsonBody(req)));
-    }
+    const result = await intake(req, pathname, route, query);
+    if (result) return sendResult(res, result);
     if (method === "GET" && route === "/tasks/events") {
       return sendResult(res, handleTaskEventsGlobal());
     }
@@ -216,14 +222,14 @@ const server = createServer(async (req, res) => {
     const bioMatch = route.match(/^\/tasks\/([^/]+)\/components\/bio$/);
     if (bioMatch && method === "POST") {
       if (req.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") return sendResult(res, jsonError("工作台要求 JSON", 415));
-      if (req.headers.origin && !/^(?:https?|tauri):\/\/(?:localhost|127\.0\.0\.1|tauri\.localhost|\[::1\])(?::\d+)?$/.test(req.headers.origin)) return sendResult(res, jsonError("禁止跨站操作", 403));
+      if (!acceptsLocalOrigin(req.headers.origin)) return sendResult(res, jsonError("禁止跨站操作", 403));
       return sendResult(res, await handleBio(decodeURIComponent(bioMatch[1]), await readJsonBody(req)));
     }
     const researchGraphMatch = route.match(/^\/tasks\/([^/]+)\/components\/research-graph$/);
     if (researchGraphMatch && method === "POST") return sendResult(res, await handleResearchGraph(decodeURIComponent(researchGraphMatch[1]), await readJsonBody(req)));
     const taskCommandsMatch = route.match(/^\/tasks\/([^/]+)\/commands$/);
     if (taskCommandsMatch && method === "POST") {
-      return sendResult(res, await handleTaskCommands(decodeURIComponent(taskCommandsMatch[1]), await readJsonBody(req)));
+      return sendResult(res, await guardedWrite(handleTaskCommands, decodeURIComponent(taskCommandsMatch[1]), await readJsonBody(req), req.headers.origin));
     }
     const taskInterventionsMatch = route.match(/^\/tasks\/([^/]+)\/interventions$/);
     if (taskInterventionsMatch && method === "GET") {
@@ -231,11 +237,10 @@ const server = createServer(async (req, res) => {
     }
     const taskInterventionResolveMatch = route.match(/^\/tasks\/([^/]+)\/interventions\/([^/]+)$/);
     if (taskInterventionResolveMatch && method === "POST") {
-      return sendResult(res, await handleTaskInterventionResolve(
-        decodeURIComponent(taskInterventionResolveMatch[1]),
-        decodeURIComponent(taskInterventionResolveMatch[2]),
-        await readJsonBody(req),
-      ));
+      const requestId = decodeURIComponent(taskInterventionResolveMatch[2]);
+      const resolve = (id: string, input: Record<string, unknown>) => handleTaskInterventionResolve(id, requestId, input);
+      return sendResult(res, await guardedWrite(resolve,
+        decodeURIComponent(taskInterventionResolveMatch[1]), await readJsonBody(req), req.headers.origin, "approval:" + requestId));
     }
 
     // 任务 Git 闭环
@@ -244,7 +249,7 @@ const server = createServer(async (req, res) => {
       return sendResult(res, await handleTaskGit(decodeURIComponent(taskGitMatch[1])));
     }
     if (taskGitMatch && method === "POST") {
-      return sendResult(res, await handleTaskGitPush(decodeURIComponent(taskGitMatch[1])));
+      return sendResult(res, await guardedWrite(handleTaskGitPush, decodeURIComponent(taskGitMatch[1]), {}, req.headers.origin, "git-push"));
     }
     const taskGitDiffMatch = route.match(/^\/tasks\/([^/]+)\/git\/diff$/);
     if (taskGitDiffMatch && method === "GET") {
@@ -252,11 +257,11 @@ const server = createServer(async (req, res) => {
     }
     const taskGitCommitMatch = route.match(/^\/tasks\/([^/]+)\/git\/commit$/);
     if (taskGitCommitMatch && method === "POST") {
-      return sendResult(res, await handleTaskGitCommit(decodeURIComponent(taskGitCommitMatch[1]), await readJsonBody(req)));
+      return sendResult(res, await guardedWrite(handleTaskGitCommit, decodeURIComponent(taskGitCommitMatch[1]), await readJsonBody(req), req.headers.origin, "git-commit"));
     }
     const taskPatchMatch = route.match(/^\/tasks\/([^/]+)$/);
     if (taskPatchMatch && method === "PATCH") {
-      return sendResult(res, await handleTaskPatch(decodeURIComponent(taskPatchMatch[1]), await readJsonBody(req)));
+      return sendResult(res, await guardedWrite(handleTaskPatch, decodeURIComponent(taskPatchMatch[1]), await readJsonBody(req), req.headers.origin));
     }
     if (taskPatchMatch && method === "GET") {
       return sendResult(res, await handleTaskGet(decodeURIComponent(taskPatchMatch[1])));
@@ -356,23 +361,23 @@ const server = createServer(async (req, res) => {
   }
 });
 
-const args = parseArgs(process.argv.slice(2));
 if (args.agentStation && !args.stationHome) configureHardwareAgent(args.agentStation);
 const hardware = new HardwareHost(args.hardwareBin);
 const station = new HardwareAdmin(hardware, args.stationHome, args.readStation);
 
-// 插件异步初始化完成后才开始监听（插件 init 失败只记录日志，不阻断启动）
-const initialize = args.stationHome ? Promise.resolve() : getPluginRegistry().initAll().then(recoverWorkflows);
-void initialize
-  .finally(() => {
-    server.listen(args.port, "127.0.0.1", () => {
-      if (!args.stationHome) getResearchService().recover();
-      const bound = server.address();
-      if (!bound || typeof bound === "string") throw new Error("Server 未绑定本机 TCP 端口");
-      console.log(`[server] listening on http://127.0.0.1:${bound.port}`);
-      console.log(`PI_SERVER_READY ${bound.port}`);
-    });
-  });
+// 初始化不能完成时不监听，单个插件的可恢复错误仍由注册表处理。
+if (!args.stationHome) await getPluginRegistry().initAll().then(recoverWorkflows);
+server.listen(args.port, "127.0.0.1", () => {
+  if (!args.stationHome) {
+    getResearchService().recover();
+    recoverBranches();
+  }
+  const bound = server.address();
+  if (!bound || typeof bound === "string") throw new Error("Server 未绑定本机 TCP 端口");
+  service.publish(bound.port);
+  console.log(`[server] listening on http://127.0.0.1:${bound.port}`);
+  console.log(`PI_SERVER_READY ${bound.port}`);
+});
 
 let shuttingDown = false;
 function shutdown(): void {
@@ -386,7 +391,10 @@ function shutdown(): void {
   if (args.stationHome) return;
   closeWorkflows();
   destroyAllSessions();
-  void getResearchService().close().then(() => getPluginRegistry().disposeAll()).finally(() => process.exit(0));
+  void getResearchService().close().finally(() => getPluginRegistry().disposeAll()).then(
+    () => process.exit(0),
+    () => { console.error("[server] 清理失败，请核对未完成作业与内置终端"); process.exit(1); },
+  );
 }
 
 process.on("SIGINT", shutdown);

@@ -1,0 +1,19 @@
+/* 科研启动轻配置条：默认单行胶囊不喧宾夺主，展开使用共享令牌分层。
+ * Created on 2026-12-17
+ * @author: https://github.com/Linmoqian
+ */
+.wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(560px, 100%); margin-top: 6px; }
+.toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 4px 12px; border: 1px solid var(--yf-border-divider); border-radius: 999px; background: var(--yf-bg-surface); color: var(--yf-text-secondary); font-size: 12px; cursor: pointer; transition: border-color 140ms ease, color 140ms ease; }
+.toggle:hover { border-color: color-mix(in srgb, var(--yf-brand-primary) 40%, var(--yf-border-default)); color: var(--yf-text-primary); }
+.panel { display: flex; flex-direction: column; gap: 10px; width: 100%; padding: 12px 14px; border: 1px solid var(--yf-border-divider); border-radius: var(--yf-radius-md); background: var(--yf-bg-surface); text-align: left; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--yf-text-secondary); }
+.field input { min-height: 30px; padding: 4px 10px; border: 1px solid var(--yf-border-default); border-radius: var(--yf-radius-xs); background: var(--yf-bg-elevated); color: var(--yf-text-primary); font-size: 12px; }
+.row { display: flex; gap: 6px; }
+.row input { flex: 1; min-width: 0; }
+.browse { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border: 1px solid var(--yf-border-default); border-radius: var(--yf-radius-xs); background: var(--yf-bg-elevated); color: var(--yf-text-secondary); font-size: 12px; cursor: pointer; }
+.browse:hover { color: var(--yf-text-primary); border-color: var(--yf-brand-primary); }
+.grid { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 10px; }
+.dirList { display: flex; flex-wrap: wrap; gap: 6px; }
+.dirChip { padding: 3px 8px; border: 1px solid var(--yf-border-divider); border-radius: 999px; background: var(--yf-bg-elevated); color: var(--yf-text-secondary); font-size: 11px; cursor: pointer; }
+.dirChip:hover { border-color: var(--yf-brand-primary); color: var(--yf-brand-primary); }
+@media (prefers-reduced-motion: reduce) { .toggle { transition: none; } }

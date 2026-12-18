@@ -1,6 +1,6 @@
-# 前后端热加载规范
+# 开发启动与热加载
 
-## 统一开发入口
+桌面前端使用 React、TypeScript 和 Vite，在 Tauri 的 WebView 中渲染。Rust 壳负责窗口、托盘、系统能力、IPC 和服务编排。
 
 - 桌面 Web UI 日常开发先用内置浏览器打开 Vite 页面。按[桌面开发入口](../../yunfeng/desktop/scripts/dev/README.md)独立启动 Server 和 Vite，即可调试科研任务、可视化和模型问答。
 - Rust/Tauri 作为桌面薄壳。新业务状态和模型权限放在 Server，视图与交互放在 TypeScript。窗口、托盘、系统集成和确需原生权限的能力通过适配器接入，浏览器不依赖 Rust 进程。
@@ -13,10 +13,9 @@
 
 ## 前端 HMR
 
-- React、TypeScript 和 CSS 修改由 Vite HMR 局部更新，避免无必要的整窗刷新。
-- 模块初始化必须支持完整页面刷新，不得依赖 HMR 保留状态才能正确运行。
-- HMR 后出现状态、订阅或样式异常时，应先执行完整刷新；不得用重复注册监听器等方式掩盖生命周期错误。
-- 前端只能将可丢失的界面临时状态留在内存中；需要跨应用重启保留的数据必须持久化到明确的数据源。
+- React、TypeScript 和 CSS 由 Vite 局部更新。HMR 后的状态、订阅或样式异常先检查控制台，再完整刷新页面。初始化须支持刷新，订阅按生命周期释放。
+- 前端内存只保留可丢失的界面临时状态。跨应用重启的数据写入权威数据源。
+- Vite 保持 `clearScreen: false`，便于看到 Rust 编译错误。复用现有监听，范围过大时优先用 `.taurignore` 排除产物。
 
 ## Rust 自动重建与重启
 
@@ -26,7 +25,7 @@
 - 前端必须处理 IPC 短暂中断和窗口重载，启动后重新建立必要的查询、订阅与状态同步。
 - 修改构建脚本、权限、capabilities、插件或依赖后，如果自动监听未生效，应完整停止并重新执行开发命令。
 
-## 验证
+## 按影响验收
 
 涉及桌面壳的改动至少验证以下路径：
 
@@ -37,5 +36,5 @@
 
 ## 官方依据
 
-- [Tauri：开发](https://v2.tauri.app/zh-cn/develop/)
-- [Tauri：Vite 前端配置](https://v2.tauri.app/start/frontend/vite/)
+- [Tauri 开发](https://v2.tauri.app/zh-cn/develop/)
+- [Tauri 的 Vite 配置](https://v2.tauri.app/start/frontend/vite/)

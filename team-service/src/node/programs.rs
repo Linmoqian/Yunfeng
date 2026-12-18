@@ -1,5 +1,5 @@
 //! 程序自报的当前能力目录，仅向成员本人和直属上级公开，不能授予设备权限。
-//! Created on 2026-12-15
+//! Created on 2026-12-17
 //! @author: https://github.com/Linmoqian
 use super::{
     types::{denied, input},
@@ -58,6 +58,13 @@ fn valid_id(id: &str) -> bool {
 }
 
 impl Catalog {
+    pub(super) fn capability_names(&self) -> Vec<String> {
+        self.capabilities
+            .iter()
+            .map(|entry| entry.id.clone())
+            .collect()
+    }
+
     fn validate(&self) -> Result<()> {
         let mut actions = HashSet::new();
         let mut resources = HashSet::new();
@@ -114,6 +121,18 @@ impl Node {
         Ok(json!({"memberId":member.id}))
     }
 
+    // 普通成员心跳无法延长实例自报的目录租约。
+    pub(super) fn current_program(&self, m: &Member, status: &str) -> Option<&Catalog> {
+        self.programs
+            .get(&m.id)
+            .filter(|r| {
+                m.node_id == self.identity.id
+                    && r.updated.elapsed() < Duration::from_secs(90)
+                    && !matches!(status, "unknown" | "offline")
+            })
+            .map(|r| &r.catalog)
+    }
+
     pub(super) fn list_programs(&self, caller: &Member) -> Result<Value> {
         let children = self.member_children(caller)?;
         let team = self.team()?;
@@ -121,16 +140,7 @@ impl Node {
         for m in std::iter::once(caller).chain(&children) {
             if m.profile.kind == MemberKind::Program && m.profile.enabled {
                 let presence = self.store.presence.view(&team, &m.id);
-                // 普通成员心跳无法延长实例自报的目录租约。
-                let catalog = self
-                    .programs
-                    .get(&m.id)
-                    .filter(|r| {
-                        m.node_id == self.identity.id
-                            && r.updated.elapsed() < Duration::from_secs(90)
-                            && !matches!(presence.status, "unknown" | "offline")
-                    })
-                    .map(|r| &r.catalog);
+                let catalog = self.current_program(m, presence.status);
                 rows.push(
                     json!({"memberId":m.id, "nodeId":m.node_id, "catalog":catalog,
                     "presence":presence,"available":catalog.is_some()}),

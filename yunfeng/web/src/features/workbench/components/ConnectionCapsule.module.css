@@ -2,8 +2,8 @@
  * Created on 2026-10-16
  * @author: https://github.com/Linmoqian
  */
-.anchor { position: absolute; z-index: 5; top: 66px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 32px); pointer-events: none; }
-.capsule { display: inline-flex; align-items: center; min-height: 30px; padding: 3px 11px; border: 1px solid var(--yf-border-divider); border-radius: 999px; color: var(--yf-text-secondary); background: var(--yf-bg-canvas); box-shadow: 0 2px 8px rgb(0 0 0 / 4%); font-size: 11px; white-space: nowrap; user-select: none; }
+.anchor { position: absolute; z-index: 5; top: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 32px); pointer-events: none; }
+.capsule { display: inline-flex; align-items: center; min-height: 28px; padding: 3px 12px; border: 1px solid color-mix(in srgb, var(--yf-border-default) 55%, var(--yf-border-divider)); border-radius: 999px; color: var(--yf-text-secondary); background: color-mix(in srgb, var(--yf-bg-elevated) 92%, transparent); backdrop-filter: blur(10px); box-shadow: 0 2px 10px rgb(0 0 0 / 5%); font-size: 11px; white-space: nowrap; user-select: none; }
 .status, .errorButton { display: inline-flex; align-items: center; gap: 5px; }
 .errorButton { padding: 0; border: 0; background: transparent; color: var(--yf-semantic-error); font: inherit; cursor: pointer; pointer-events: auto; }
 .errorButton:focus-visible { outline: 2px solid var(--yf-brand-primary); outline-offset: 4px; border-radius: 999px; }

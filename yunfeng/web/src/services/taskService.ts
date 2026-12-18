@@ -1,89 +1,12 @@
 // 任务领域 API 客户端：/api/tasks 系列 + 兼容旧 /api/sessions 浏览。
 // 工作台以服务端真实任务状态为准，科研模式复用任务接口。
-// Created on 2026-10-19
+// Created on 2026-12-17
 // @author: https://github.com/Linmoqian
-
+import { openServiceEvents } from "./userService.ts";
 import { fetchRead, recoveryDelay } from "./recovery.ts";
 
-export interface TaskModelRef {
-  provider: string;
-  modelId: string;
-}
-
-export type ResearchCondition = { kind: "file_exists"; path: string }
-  | { kind: "metric"; path: string; key: string; operator: ">" | ">=" | "<" | "<=" | "=="; value: number };
-export interface NodeRelevance {
-  status: "ready" | "unconfigured" | "unavailable"; source: string; model?: string; space?: string;
-  matches: { target: string; similarity: number; relation: "progression" | "dependency" | "abstraction" | "related";
-    direction: "outgoing" | "incoming" | "undirected"; confidence: number; reason: string }[];
-}
-export interface NodePresentation { title: string; summary: string }
-export interface ResearchDecisionState {
-  mission: { id: "mission"; objective: string; condition?: ResearchCondition; presentation?: NodePresentation; relevance?: NodeRelevance };
-  nodes: { presentation?: NodePresentation; id: string; parent: string; objective: string; kind: "group" | "explore" | "execute";
-    priority: number; confidence: number; cost: number; expected_gain: number;
-    status: "pending" | "running" | "succeeded" | "failed" | "blocked"; attempts: number; jobId?: string; result?: import("./researchComponent").ResearchResult;
-    reflection?: string; relevance?: NodeRelevance; report?: import("./researchComponent").ResearchComponentSnapshot }[];
-  horizon: string[];
-  selectedId?: string;
-  budget: { limit: number; spent: number };
-  reason: string;
-}
-
-export interface TaskState {
-  schemaVersion: number;
-  id: string;
-  sessionId: string;
-  cwd: string;
-  title: string;
-  source: "task" | "legacy" | "history";
-  mode?: "development" | "research";
-  autonomy?: {
-    component?: import("./researchComponent").ResearchComponentSnapshot;
-    result?: import("./researchComponent").ResearchResult;
-    lastResult?: import("./researchComponent").ResearchResult;
-    phase: "OBSERVING" | "PLANNING" | "EXECUTING" | "WAITING" | "REFLECTING" | "PAUSED" | "COMPLETED" | "FAILED";
-    goal: string; reason: string; cycle: number; maxCycles: number; jobId?: string; approvalId?: string;
-    decision?: ResearchDecisionState;
-    skills?: string[];
-    decisionModel?: TaskModelRef;
-    trigger?: { receivedAt: string; signals: { hook: string; reason: string;
-      event: { id: string; occurredAt: string } & ({ kind: "lifecycle"; action: "started" | "resumed" | "recovered" }
-        | { kind: "files_changed"; paths: string[] } | { kind: "job_completed"; jobId: string; status: "running" | "succeeded" | "failed" | "cancelled" | "interrupted" }
-        | { kind: "approval_granted"; requestId: string }
-        | { kind: "pi_extension"; taskId: string; sessionId?: string; phase?: string; action: "agent_start" | "agent_settled" | "facts_changed"; paths: string[] }) }[] };
-  };
-  status: "running" | "waiting_input" | "waiting_approval" | "failed" | "completed" | "archived";
-  phase: "understanding" | "planning" | "implementing" | "verifying" | "committing" | "done" | "unknown";
-  currentAction: string;
-  attentionReason?: string;
-  model?: TaskModelRef;
-  thinkingLevel?: string;
-  activeToolNames: string[];
-  pendingApprovalIds: string[];
-  createdAt: string;
-  updatedAt: string;
-  completedAt?: string;
-  archivedAt?: string;
-  lastEventSeq: number;
-}
-
-export type TaskCommand =
-  | { type: "prompt"; message: string; images?: unknown[] }
-  | { type: "steer"; message: string; images?: unknown[] }
-  | { type: "followUp"; message: string; images?: unknown[] }
-  | { type: "abort" }
-  | { type: "clearQueue" }
-  | { type: "getQueue" }
-  | { type: "retry" }
-  | { type: "compact"; instructions?: string }
-  | { type: "fork"; entryId: string }
-  | { type: "setModel"; provider: string; modelId: string }
-  | { type: "setThinkingLevel"; level: string }
-  | { type: "setTools"; toolNames: string[] }
-  | { type: "complete" }
-  | { type: "reopen" }
-  | { type: "archive" };
+import type { ResearchOptions, TaskCommand, TaskModelRef, TaskState, TrustRequest } from "./taskTypes";
+export type * from "./taskTypes";
 
 export interface TaskListResponse {
   tasks: TaskState[];
@@ -217,6 +140,19 @@ export async function loadTask(taskId: string, signal?: AbortSignal): Promise<Ta
   return data.task;
 }
 
+/** 已保存的任务可能属于旧服务，实际操作代次以本次连接为准。 */
+export async function loadCurrentTask(task: TaskState, signal: AbortSignal): Promise<TaskState> {
+  const health = await readJson<{ ok: boolean; runtimeGeneration: number }>(await fetchRead("/api/health", { signal }));
+  if (!health.ok || !Number.isSafeInteger(health.runtimeGeneration) || health.runtimeGeneration < 1) {
+    throw new Error("服务状态尚未确认，请刷新会话");
+  }
+  const value = await loadTask(task.id, signal);
+  if (value.id !== task.id || value.sessionId !== task.sessionId || value.runtime?.workflowId !== task.runtime?.workflowId) {
+    throw new Error("任务身份发生变化，请重新打开会话");
+  }
+  return { ...value, serviceGeneration: health.runtimeGeneration };
+}
+
 /** 旧会话列表（未导入任务前仅浏览用）。 */
 export async function loadLegacySessions(signal?: AbortSignal): Promise<SessionSnapshot[]> {
   const response = await fetchRead("/api/sessions", { signal });
@@ -270,7 +206,7 @@ export async function createTask(
 export async function createConversation(
   model?: ModelSelection | null,
   message?: string,
-  options?: { mode: "development" | "research"; cwd?: string; decisionModel?: TaskModelRef; decisionBudget?: number; skills?: string[] },
+  options?: ResearchOptions & { mode: "development" | "research" },
 ): Promise<{ task: TaskState; sessionId: string }> {
   return createTaskRequest({ model, message, ...options });
 }
@@ -283,14 +219,15 @@ async function createTaskRequest({
   decisionModel,
   decisionBudget,
   skills,
-}: {
-  cwd?: string;
+  brief,
+  acceptance,
+  continuation,
+  authority,
+  agentId,
+}: ResearchOptions & {
   message?: string;
   model?: ModelSelection | null;
   mode?: "development" | "research";
-  decisionModel?: TaskModelRef;
-  decisionBudget?: number;
-  skills?: string[];
 }): Promise<{ task: TaskState; sessionId: string }> {
   const response = await fetch("/api/tasks", {
     method: "POST",
@@ -300,9 +237,7 @@ async function createTaskRequest({
       ...(mode ? { mode } : {}),
       ...(message ? { message } : {}),
       ...(model ? { model: { provider: model.provider, modelId: model.modelId } } : {}),
-      ...(decisionModel ? { decisionModel } : {}),
-      ...(decisionBudget === undefined ? {} : { decisionBudget }),
-      ...(skills === undefined ? {} : { skills }),
+      decisionModel, decisionBudget, skills, brief, acceptance, continuation, authority, agentId,
     }),
   });
   const data = await readJson<{ task: TaskState; sessionId: string }>(response);
@@ -338,15 +273,17 @@ export async function loadTaskInterventions(taskId: string, signal?: AbortSignal
 }
 
 export async function resolveIntervention(
-  taskId: string,
+  task: string | TaskState,
   requestId: string,
   decision: "approve" | "reject",
-  value?: string,
+  value?: string | TrustRequest,
 ): Promise<void> {
+  const taskId = typeof task === "string" ? task : task.id;
+  const fields = typeof value === "object" ? { trust: value } : { value: value || undefined };
   const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/interventions/${encodeURIComponent(requestId)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ decision, ...(value ? { value } : {}) }),
+    body: JSON.stringify({ decision, ...fields, ...writeIdentity(task) }),
   });
   await readJson<{ ok: boolean }>(response);
 }
@@ -403,11 +340,18 @@ export async function requestTaskPush(taskId: string): Promise<{ approvalRequest
   return readJson<{ ok: boolean; approvalRequestId?: string; push?: { branch?: string; remote?: string } }>(response);
 }
 
-export async function sendTaskCommand(taskId: string, command: TaskCommand): Promise<unknown> {
+function writeIdentity(task: string | TaskState) {
+  if (typeof task === "string" || !task.runtime) return;
+  if (!task.serviceGeneration) throw new Error("服务尚未连接，请先核对当前任务");
+  return { expectedGeneration: task.serviceGeneration, idempotencyKey: crypto.randomUUID() };
+}
+
+export async function sendTaskCommand(task: string | TaskState, command: TaskCommand): Promise<unknown> {
+  const taskId = typeof task === "string" ? task : task.id;
   const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/commands`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(command),
+    body: JSON.stringify({ ...command, ...writeIdentity(task) }),
   });
   const data = await readJson<{ ok: boolean; result?: unknown }>(response);
   return data.result;
@@ -436,13 +380,14 @@ export async function loadTaskCapabilities(taskId: string, signal?: AbortSignal)
  * 服务端据此只补发缺失的 seq。需要显式补发历史时使用 ?afterSeq=N。
  */
 function subscribeStream(url: string, onEvent: (event: TaskStreamEvent) => void, onConnectionChange?: (connected: boolean) => void, afterSeq?: number): () => void {
-  let source: EventSource, timer: ReturnType<typeof setTimeout> | undefined;
+  let source: ReturnType<typeof openServiceEvents>, timer: ReturnType<typeof setTimeout> | undefined;
   let closed = false, attempt = 0, lastId = afterSeq === undefined ? "" : String(afterSeq);
   const connect = () => {
     if (closed) return;
-    source = new EventSource(`${url}${lastId ? `?afterSeq=${encodeURIComponent(lastId)}` : ""}`);
-    source.onopen = () => { attempt = 0; onConnectionChange?.(true); };
+    source = openServiceEvents(`${url}${lastId ? `?afterSeq=${encodeURIComponent(lastId)}` : ""}`);
+    source.onopen = () => { if (!closed) { attempt = 0; onConnectionChange?.(true); } };
     source.onmessage = (event) => {
+      if (closed) return;
       try {
         const parsed = JSON.parse(event.data) as TaskStreamEvent;
         onEvent(parsed);
@@ -453,7 +398,7 @@ function subscribeStream(url: string, onEvent: (event: TaskStreamEvent) => void,
       if (closed) return;
       onConnectionChange?.(false);
       // 非 200 响应可能使 EventSource 永久关闭；CONNECTING 由浏览器自己续接。
-      if (source.readyState === EventSource.CLOSED) {
+      if (!closed && source.readyState === (source.CLOSED ?? EventSource.CLOSED)) {
         source.close();
         clearTimeout(timer);
         timer = setTimeout(connect, recoveryDelay(attempt++));
@@ -492,7 +437,7 @@ export async function loadModelCatalog(cwd?: string, signal?: AbortSignal): Prom
   };
 }
 
-async function readJson<T>(response: Response): Promise<T> {
+export async function readJson<T>(response: Response): Promise<T> {
   let data: T | { error?: unknown };
   try {
     data = await response.json() as T | { error?: unknown };

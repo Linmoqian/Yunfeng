@@ -78,10 +78,17 @@ export function parsePlan(value: unknown): Plan {
   if (paths !== undefined && (!Array.isArray(paths) || paths.length > 8)) throw new Error("观察路径无效");
   return { decision: item.decision as Plan["decision"], reason: text(item.reason), steps, ...(success ? { success_condition: success } : {}), ...(paths ? { observe_paths: (paths as unknown[]).map((p) => text(p, 500)) } : {}) };
 }
-export function parseLearning(value: unknown): Learning {
+function proposal(raw: unknown) {
+  const value = record(raw);
+  const cost = value.cost;
+  if (typeof cost !== "number" || !Number.isFinite(cost) || cost <= 0) throw Error("后续目标缺少有效估计成本");
+  return { objective: text(value.objective, 400), value: text(value.value, 200), cost, condition: condition(value.condition) };
+}
+export function parseLearning(value: unknown, discover = false): Learning {
   const item = record(value);
   if (!Array.isArray(item.knowledge_update) || item.knowledge_update.length > 8) throw new Error("知识更新无效");
-  return { summary: text(item.summary), next_question: typeof item.next_question === "string" ? item.next_question.slice(0, 2000) : "", knowledge_update: item.knowledge_update.map((entry) => {
+  const next = discover && item.next_goal != null ? proposal(item.next_goal) : undefined;
+  return { ...(next ? { next_goal: next } : {}), summary: text(item.summary), next_question: typeof item.next_question === "string" ? item.next_question.slice(0, 2000) : "", knowledge_update: item.knowledge_update.map((entry) => {
     const row = record(entry); return { key: text(row.key, 200), value: text(row.value, 2000) };
   }) };
 }

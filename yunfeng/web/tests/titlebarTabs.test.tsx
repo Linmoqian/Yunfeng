@@ -1,0 +1,45 @@
+/* 顶部标签与窗口控件隔离，分栏折叠不卸载标签和会话草稿。
+ * Created on 2026-10-28
+ * @author: https://github.com/Linmoqian
+ */
+import { App } from "antd";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { useEffect } from "react";
+import { TitleBar } from "../src/components/titlebar/TitleBar";
+import { TitleBarSlotsProvider } from "../src/components/titlebar/TitleBarSlots";
+import { WorkspaceShell } from "../src/features/workbench/components/WorkspaceShell";
+import { WorkspaceTabs } from "../src/features/workbench/components/WorkspaceTabs";
+import { useWorkspaceTabs } from "../src/features/workbench/hooks/useWorkspaceTabs";
+
+vi.mock("../src/components/titlebar/useWindowControls", () => ({ useWindowControls: () => ({
+  isDesktop: true, platform: "windows", error: null, isFocused: true, isMaximized: false,
+  minimize: vi.fn(), toggleMaximize: vi.fn(), close: vi.fn(),
+}) }));
+vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+afterEach(() => { cleanup(); localStorage.clear(); });
+
+function Page() {
+  const tabs = useWorkspaceTabs();
+  useEffect(() => { tabs.open({ id: "draft", title: "会话草稿", kind: "draft" }); }, []);
+  return <App><TitleBarSlotsProvider><TitleBar /><WorkspaceShell navigation={<p>导航</p>} workbench={<p>工具</p>}
+    tabs={<WorkspaceTabs tabs={tabs} onActivate={tabs.setActive} onClose={tabs.close} onNew={() => {}} onReopen={tabs.reopen} resolveTitle={tab => tab.title} />}>
+    <input aria-label="未发送草稿" defaultValue="继续分析" />
+  </WorkspaceShell></TitleBarSlotsProvider></App>;
+}
+
+test("标签仅出现在顶部且不属于拖拽区，侧栏折叠保留标签和草稿", () => {
+  render(<Page />);
+  const titlebar = screen.getByLabelText("桌面标题栏");
+  const tab = within(titlebar).getByRole("tab", { name: "会话草稿" });
+  expect(screen.getAllByRole("tablist", { name: "已打开的标签页" })).toHaveLength(1);
+  expect(tab.closest("[data-tauri-drag-region]")).toBeNull();
+  for (const name of ["最小化窗口", "最大化窗口", "关闭窗口"]) {
+    expect(within(titlebar).getByRole("button", { name }).closest("[data-tauri-drag-region]")).toBeNull();
+  }
+  const draft = screen.getByRole("textbox", { name: "未发送草稿" });
+  fireEvent.click(screen.getByRole("button", { name: "收起工作区", exact: true }));
+  expect(within(titlebar).getByRole("tab", { name: "会话草稿" })).toBe(tab);
+  expect(screen.getByRole("textbox", { name: "未发送草稿" })).toBe(draft);
+  expect((draft as HTMLInputElement).value).toBe("继续分析");
+});

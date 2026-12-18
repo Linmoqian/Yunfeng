@@ -1,5 +1,5 @@
 /* Rust 本地协作 IPC 契约；不提供浏览器内存实现。
- * Created on 2026-10-14
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import { invoke } from "@tauri-apps/api/core";
@@ -10,7 +10,13 @@ export type { MemberCard, MemberProfile, MemberKind, MemberAccess } from "../../
 
 export interface CollaborationLink { title: string; url: string }
 export interface LocalTeam { id: string; name: string; owner: string; members: string[] }
+export type { ComputerIdentity as NetworkComputer } from "../../../../../../team-service/sdk/src/TeamNodeControl";
+import type { ComputerNetwork as TeamNetwork } from "../../../../../../team-service/sdk/src/TeamNodeControl";
+export interface TeamInvitation { address: string; team: string; ticket: string }
 export interface CollaborationSnapshot {
+  network?: TeamNetwork | null;
+  ownership?: { ownerId: string | null; relationshipManagementAllowed: boolean };
+  relationSources?: Record<string, "automatic" | "manual">;
   connection?: { id: string; name: string; address: string; peerFailures: number };
   presence?: MemberPresence[];
   installationId: string;
@@ -25,8 +31,12 @@ export interface CollaborationSnapshot {
   relations: { memberId: string; parentId: string | null }[];
 }
 export type CollaborationAction =
+  | { action: "network"; operation: "pair" | "confirm" | "revoke" | "refresh"; address?: string; id?: string; code?: string }
+  | { action: "ownership"; ownerId: string | null; relationshipManagementAllowed: boolean }
+  | { action: "autoGroup" }
   | { action: "nodeConnect"; address: string; directory?: string }
   | { action: "nodeDisconnect" | "nodeRefresh" }
+  | { action: "nodeJoin"; invitation: TeamInvitation }
   | { action: "presence"; status: MemberActivity }
   | { action: "relation"; relation: { memberId: string; parentId: string | null } }
   | { action: "snapshot" | "leave" }
@@ -40,7 +50,16 @@ export type CollaborationAction =
 export function collaborationAction(input: CollaborationAction): Promise<CollaborationSnapshot> {
   return invoke<CollaborationSnapshot>("collaboration_action", { input });
 }
+/** 生成当前团队的邀请，单独返回票据。 */
+export function createTeamInvitation(): Promise<TeamInvitation> {
+  return invoke<TeamInvitation>("collaboration_action", { input: { action: "nodeInvite" } });
+}
 export function collaborationError(error: unknown): string {
   if (error && typeof error === "object" && "code" in error && typeof error.code === "string" && (error.code.startsWith("COLLAB_") || error.code.startsWith("NODE_")) && "message" in error && typeof error.message === "string") return error.code === "COLLAB_CANCELLED" ? "" : error.message;
   return "协作服务调用失败，请在桌面应用中重试";
+}
+
+/** UI 权限只作提示；宿主在提交时重新检查一次授权。 */
+export function canManageRelation(member: MemberCard, snapshot: CollaborationSnapshot | null): boolean {
+  return member.nodeId === snapshot?.installationId || (member.profile.kind === "agent" && !!snapshot?.network?.trusted.some((peer) => peer.id === member.nodeId && peer.allowed));
 }

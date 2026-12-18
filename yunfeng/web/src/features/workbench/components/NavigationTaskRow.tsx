@@ -1,12 +1,11 @@
 /* 会话行保留原任务操作，置顶与状态使用轻量标识。
- * Created on 2026-10-19
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import { App, Dropdown, Input, type MenuProps } from "antd";
 import { Check, CircleAlert, Clock3, LoaderCircle, MessageSquare, MoreHorizontal, Pin } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import type { TaskSummary } from "../taskPresentation";
-import { MapleStatusMark } from "../MapleStatusMark";
 import type { WorkspaceNavigationProps } from "./WorkspaceNavigation";
 import shell from "./WorkspaceShell.module.css";
 import styles from "./WorkspaceNavigation.module.css";
@@ -36,7 +35,7 @@ export function NavigationTaskRow({ task, active, pinned, onPin, ...actions }: N
     <Dropdown trigger={["contextMenu"]} menu={menu}><div className={`${shell.conversationRow} ${styles.row}`} data-active={active || undefined}>
       <button type="button" className={shell.navButton} onClick={() => actions.onOpen(task)} aria-current={active ? "page" : undefined}
         aria-label={`打开任务：${task.title}`} title={`${task.title}\n${modeLabel} · ${task.statusLabel}${task.attentionReason ? ` · ${task.attentionReason}` : ""}`}>
-        {task.isLegacy ? <MapleStatusMark /> : <StatusIcon size={14} className={styles.statusIcon} data-tone={task.section} aria-hidden="true" />}<span className={styles.rowTitle}>{task.title}</span>
+        <StatusIcon size={14} className={styles.statusIcon} data-tone={task.section} aria-hidden="true" /><span className={styles.rowTitle}>{task.title}</span>
         <span className={styles.modeBadge} data-mode={task.mode} aria-label={`${modeLabel}会话`}>{modeLabel}</span>
       </button>
       {pinned && <Pin data-navigation-pin size={11} className={styles.pin} aria-label="已置顶" />}

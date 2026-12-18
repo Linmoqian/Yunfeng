@@ -13,6 +13,7 @@ import {
   getAgentDir,
   SessionManager,
   SettingsManager,
+  ModelRuntime,
 } from "./agent/sdk.js";
 import {
   getRpcSession,
@@ -31,7 +32,9 @@ import {
   readSessionHeader,
   resolveSessionPath,
 } from "./session-reader.js";
-import { loadModelsWithCache, withModelRuntimeError } from "./models-cache.js";
+import { invalidateModelsCache, loadModelsWithCache, withModelRuntimeError } from "./models-cache.js";
+import { markModelConfigChanged } from "./model-config-refresh.js";
+import { readSessionHistory } from "./session-history.js";
 import { resolveVisibleModels, selectInitialModelScope } from "./model-scope.js";
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import { getProjectTrustStatus, trustProject } from "./project-trust.js";
@@ -377,10 +380,9 @@ export async function handleSessionsList(): Promise<RouteResult> {
 
 export async function handleSessionGet(id: string, query: URLSearchParams): Promise<RouteResult> {
   try {
-    const filePath = await resolveSessionPath(id);
-    if (!filePath) return jsonError("Session not found", 404);
-
-    const sm = SessionManager.open(filePath);
+    const sm = await readSessionHistory(id);
+    if (!sm) return jsonError("会话历史尚未生成或已不存在。", 404);
+    const filePath = sm.getSessionFile()!;
     const entries = sm.getEntries() as never;
     const leafId = sm.getLeafId();
     const context = buildSessionContext(entries, leafId, {
@@ -469,9 +471,8 @@ export async function handleSessionDelete(id: string): Promise<RouteResult> {
 
 export async function handleSessionContext(id: string, query: URLSearchParams): Promise<RouteResult> {
   try {
-    const filePath = await resolveSessionPath(id);
-    if (!filePath) return jsonError("Session not found", 404);
-    const sm = SessionManager.open(filePath);
+    const sm = await readSessionHistory(id);
+    if (!sm) return jsonError("会话历史尚未生成或已不存在。", 404);
     const leafId = query.get("leafId") ?? sm.getLeafId();
     const context = buildSessionContext(sm.getEntries() as never, leafId, {
       deferThinking: query.has("deferThinking"),
@@ -531,7 +532,7 @@ function compareModelEntries(
     || modelNameCollator.compare(a.id, b.id);
 }
 
-async function loadModels(cwd: string): Promise<ModelsData> {
+async function loadModels(cwd?: string): Promise<ModelsData> {
   const nameMap = new Map<string, string>();
   let modelList: { id: string; name: string; provider: string }[] = [];
   let defaultModel: { provider: string; modelId: string } | null = null;
@@ -539,7 +540,11 @@ async function loadModels(cwd: string): Promise<ModelsData> {
   const thinkingLevelMaps: Record<string, Record<string, string | null>> = {};
 
   const agentDir = getAgentDir();
-  const services = await createAgentSessionServices({ cwd, agentDir });
+  // 无任务的设置页只加载全局模型，不把服务进程 cwd 当作已授权项目。
+  const services = cwd ? await createAgentSessionServices({ cwd, agentDir }) : {
+    modelRuntime: await ModelRuntime.create({ authPath: join(agentDir, "auth.json"), modelsPath: join(agentDir, "models.json"), allowModelNetwork: false }),
+    settingsManager: SettingsManager.create(agentDir, agentDir, { projectTrusted: false }),
+  };
   const modelError = services.modelRuntime.getError();
   const settings: SettingsManager = services.settingsManager;
   const scope = await resolveVisibleModels(services.modelRuntime, settings.getEnabledModels());
@@ -591,7 +596,11 @@ const EMPTY_MODELS: ModelsData = {
 };
 
 export async function handleModelsGet(query: URLSearchParams): Promise<RouteResult> {
-  const requestedCwd = query.get("cwd") || process.cwd();
+  const requestedCwd = query.get("cwd")?.trim();
+  if (!requestedCwd) {
+    try { return json(await loadModelsWithCache(":global", () => loadModels())); }
+    catch { return jsonError("全局模型配置读取失败，请检查供应商设置。", 500); }
+  }
   const cwd = path.resolve(requestedCwd);
   try {
     const cwdStat = statSync(cwd);
@@ -615,15 +624,12 @@ function getModelsPath(): string {
 function readModelsJson(): Record<string, unknown> {
   const modelsPath = getModelsPath();
   if (!existsSync(modelsPath)) return { providers: {} };
-  try {
-    return JSON.parse(readFileSync(modelsPath, "utf8")) as Record<string, unknown>;
-  } catch {
-    return { providers: {} };
-  }
+  return JSON.parse(readFileSync(modelsPath, "utf8")) as Record<string, unknown>;
 }
 
 export function handleModelsConfigGet(): RouteResult {
-  return json(readModelsJson());
+  try { return json(readModelsJson()); }
+  catch { return jsonError("模型配置无法读取，请检查配置文件格式与访问权限。", 500); }
 }
 
 export function handleModelsConfigPut(body: Record<string, unknown>): RouteResult {
@@ -632,6 +638,8 @@ export function handleModelsConfigPut(body: Record<string, unknown>): RouteResul
     const dir = dirname(modelsPath);
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
     writeFileSync(modelsPath, JSON.stringify(body, null, 2));
+    invalidateModelsCache();
+    markModelConfigChanged();
     return json({ success: true });
   } catch (error) {
     return jsonError(error instanceof Error ? error.message : String(error), 500);

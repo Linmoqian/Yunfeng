@@ -64,6 +64,9 @@
 | GET | `/models` | 获取可用模型列表 |
 | GET | `/models-config` | 读取模型配置 |
 | PUT | `/models-config` | 写入模型配置 |
+| GET | `/providers` | Pi SDK 供应商、认证方式与非敏感配置状态 |
+| POST | `/providers/auth` | 开始 Pi SDK 认证 |
+| GET / POST / DELETE | `/providers/auth/:id` | 查询步骤、提交当前输入、取消认证 |
 | GET | `/files/...?type=` | 文件操作（list/read/meta/download/preview） |
 | GET | `/git/status` | Git 状态 |
 | GET | `/git/diff` | Git 文件 diff |
@@ -422,7 +425,9 @@ server-rpc 通过官方 RpcCommand 透传，额外支持：`cycle_model`、`get_
 
 ### 3.9 `GET /tasks/:id/conversation` -- 获取任务对话
 
-内部委托 `handleSessionContext`，返回会话上下文。
+只读返回会话上下文：已有运行时直接读取其 Pi 快照，否则读取历史文件；浏览历史不启动 Agent。旧版本在首次模型认证失败时可能尚未生成 JSONL，只有任务事件明确记录首轮缺少凭据/模型且没有回复、工具或上下文变更时，才返回空上下文，任务的失败原因仍保留。没有该证据的缺失历史返回 404，损坏或不可读历史返回 500，不静默清空。
+
+新会话在注册前以 Pi 原格式保存身份头，避免认证失败后丢失 sessionId。旧版未落盘任务在后续命令需要运行时时使用原 sessionId 和任务 cwd 恢复，不创建重复任务、不自动发送消息。未落盘的消息正文无法从任务标题还原，仍需用户重新发送。运行时销毁后清理事件订阅，恢复时重新绑定任务事件。
 
 **查询参数：** `leafId`、`deferThinking`、`deferMedia`（详见 Sessions API）
 
@@ -568,6 +573,8 @@ server-rpc 通过官方 RpcCommand 透传，额外支持：`cycle_model`、`get_
 
 SSE 行格式：`id: <seq>\ndata: <json>\n\n`
 
+开发 Agent 的 `tool_started.data.args` 对 `edit` 和 `write` 保留文件路径。长 `write` 参数附有裁切后的 `content`、`contentTruncated` 和原始 `writtenLineCount`。成功的 `edit` 回执可从 `tool_finished.data.result.details` 读取 Pi 生成的 `diff` 和 `firstChangedLine`，预览裁切时附 `diffTruncated`。这些字段用于展示工具实际确认的改动，旧会话可从已有工具结果恢复差异。
+
 ---
 
 ## 4. Sessions API
@@ -673,7 +680,7 @@ Sessions API 直接读取 pi 的 JSONL 会话文件，无需启动 Agent 运行�
 
 | 参数 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `cwd` | string | 是 | 工作目录绝对路径 |
+| `cwd` | string | 否 | 已授权的工作目录绝对路径；省略时只加载全局模型和全局设置，不读取服务进程目录的项目配置 |
 
 **响应（200）：** ModelsData 结构
 
@@ -696,13 +703,37 @@ Sessions API 直接读取 pi 的 JSONL 会话文件，无需启动 Agent 运行�
 
 读取 pi agentDir 下的 `models.json`。
 
-**响应（200）：** 原始 JSON 配置对象。
+**响应（200）：** 原始 JSON 配置对象。文件不存在时返回空供应商配置；文件无法读取或 JSON 损坏时返回 500，避免调用方将损坏配置当成空配置覆盖。
 
 ### 5.3 `PUT /models-config` -- 写入模型配置
 
 **请求体：** 模型配置 JSON 对象。
 
 **响应（200）：** `{ "success": true }`
+
+保存后清除模型列表缓存；既有开发会话在下一次空闲 `prompt` 前重新加载配置，正在运行的请求不切换模型。科研会话沿用已有配置文件变更检测。配置保存不自动发送消息或验证供应商网络可用性。
+
+桌面“模型供应商”的自定义服务地址复用上述接口，在保存前重新读取并合并单个供应商的 `baseUrl`；其余字段保持不变。普通认证改用下方 Pi SDK 接口，凭据不回填输入框、不写浏览器存储或日志，旧 `models.json` 凭据保持兼容。
+
+接口仍采用既有服务和网关权限边界，不新增 Tauri capability。GET 原始配置可能包含凭据，仅供现有受信配置客户端使用，不得转发到任务事件或分析日志。PUT 是整份配置替换，无版本条件；表单重新读取可减少陈旧覆盖，但不提供多客户端并发编辑的原子合并保证。失败返回 500，调用方保留输入供重试。
+
+### 5.4 Pi SDK 供应商认证（仅本机 server）
+
+桌面通过 `/api/providers` 调用已安装 Pi 1.2.0 的 `ModelRuntime`，目录、可用认证方式和交互步骤均来自 SDK。此组接口未加入远程网关白名单，服务仍绑定 loopback；不增加 Tauri capability，不通过团队同步广播认证状态。拒绝外部或不透明 Origin（403），POST 只接受 application/json（415）；本机客户端无 Origin 时沿用 loopback 信任边界。正常接口响应带 `Cache-Control: no-store`。
+
+| 方法与路径 | 请求 | 响应与副作用 |
+| --- | --- | --- |
+| `GET /providers` | 无 | `{providers: [{id,name,baseUrl?,configured,credentialType?,modelCount,methods:[{type,label}]}]}`；不返回 key、token 或请求 headers，地址去除用户信息与查询参数 |
+| `POST /providers/auth` | `{provider:string,type:"api_key"\|"oauth"}` | 创建随机 ID 的认证会话并调用 SDK login；每供应商最多一个待完成流程，全局最多 16 个记录 |
+| `GET /providers/auth/:id` | 无 | 读取当前步骤，供界面轮询 |
+| `POST /providers/auth/:id` | `{promptId:string,value:string}` | 只接受当前步骤，select 校验选项 ID；输入上限 16384 字符，不缓存或回显输入 |
+| `DELETE /providers/auth/:id` | 无 | AbortController 取消等待中的 SDK 流程，不删除既有凭据 |
+
+认证视图为 `{id,provider,status,prompt?,events,error?}`，status 为 `pending/complete/cancelled/failed`。prompt 包含随机步骤 id、SDK message、`text/secret/select/manual_code` 类型及可选 placeholder/options；events 支持 info、progress、auth_url 和 device_code（最多保留 8 条）。会话 ID 只留在页面内存，不进入 URL 导航或持久存储。失效 ID、过期步骤或非法输入返回 400；API Key 流程拒绝 `!` 前缀命令配置，避免 SDK 将界面输入作为命令执行。未知接口返回 404。SDK 异常统一脱敏为可重试提示。
+
+开始认证不代表凭据有效。只有 SDK login 完成后才由 SDK 写入服务宿主的 agentDir/auth.json，并清除模型缓存、通知既有会话下次空闲 prompt 刷新。此文件沿用 SDK 存储，不是系统钥匙串。配置成功不自动发送消息、不保证供应商网络或额度可用，也不会迁移或删除旧模型配置。SDK 支持的 OAuth/设备码/手动回调照常交互；回调监听器运行在服务宿主。页面离开时请求取消，异常断线由十分钟超时回收；结束记录保留一分钟。真实供应商登录需要用户在授权页面完成。
+
+`GET /models?cwd=...` 的目录授权包含未归档 TaskStore 任务，解决开发任务首次认证失败、尚未生成 Pi 会话文件时错误返回 403 的问题。任意未授权目录和越界符号链接仍被拒绝。
 
 ---
 
@@ -729,7 +760,7 @@ Sessions API 直接读取 pi 的 JSONL 会话文件，无需启动 Agent 运行�
 | `preview` | 预览（当前未实现，返回 400） | -- |
 | `watch` | 监视（当前未实现，返回 400） | -- |
 
-**文件访问授权：** 只允许访问已注册会话的 cwd 及 `~/pi-cwd-*` 目录（5s TTL 缓存）。授权列表之外返回 403。
+**文件访问授权：** 只允许访问已注册会话的 cwd、未归档 TaskStore 任务的 cwd 及 `~/pi-cwd-*` 目录。会话根目录采用 5s TTL 缓存，任务根目录实时读取，归档后撤销任务赋予的授权；仍有会话授权的目录不受影响。授权列表之外返回 403，符号链接同时校验真实路径。
 
 **目录列表过滤：** 自动排除 `node_modules`、`.git`、`dist`、`build`、`__pycache__` 等目录。
 

@@ -1,5 +1,5 @@
 /* 文献 execute 的核心回归：授权、来源去重、部分失败、缓存与取消。
- * Created on 2026-10-19
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import assert from "node:assert/strict";
@@ -41,13 +41,16 @@ test("检索经过完整计划授权与 execute 回执，来源可恢复，重�
     assert.equal(report.data.pairs[0]!.status, "candidate");
     assert.ok(report.data.sources.every((s) => s.url.startsWith("https://doi.org/") && s.origins.every((o) => o.sha256.length === 64 && o.retrievedAt)));
     assert.deepEqual(JSON.parse(await readFile(join(cwd, input.path), "utf8")), report.data);
-    const jobs = new JobExecutor(); const events: string[] = [];
+    const jobs = new JobExecutor(); const events: string[][] = [];
     try {
       const result = await new Promise<import("../src/research/types.js").Result>((resolve) => {
-        jobs.start("job", cwd, plan, async (r) => { resolve(r); }, undefined, undefined, async () => { assert.ok(await planAuthorized(task, plan)); }, undefined, async (e) => { events.push(e.type); });
+        jobs.start("job", cwd, plan, async (r) => { resolve(r); }, undefined, undefined, async () => { assert.ok(await planAuthorized(task, plan)); }, undefined, async (e) => { events.push([e.type, e.data.name]); });
       });
       assert.equal(result.status, "succeeded");
-      assert.deepEqual(events, ["tool_started", "tool_finished"]);
+      assert.deepEqual(events, [
+        ["tool_started", "horizon"], ["tool_finished", "horizon"],
+        ["tool_started", "research_acceptance"], ["tool_finished", "research_acceptance"],
+      ]);
       assert.equal(JSON.parse(result.output!.trim()).cached, true);
       const evidence = literatureEvidence({ job_id: "final", status: "succeeded" }, result);
       assert.equal(evidence!.sources.length, 2);

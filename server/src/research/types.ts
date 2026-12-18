@@ -1,5 +1,5 @@
 /* 科研自治核心契约与可恢复检查点。
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 export interface Fact { key: string; value: unknown; timestamp: string; source: string }
@@ -23,6 +23,10 @@ export interface Plan {
   /** 由服务端决策层绑定，模型不能自行声明长期目标完成。 */
   node_id?: string;
   mission_complete?: boolean;
+  /** 仅由服务端在核对原文件活动后为补交申请绑定。 */
+  fileRetry?: import("./file-retry.js").FileRetry;
+  /** 仅由服务端绑定待发布原报告及其关联节点。 */
+  pendingPublication?: { jobId: string; source: string; digest: string; nodeId: string };
 }
 export interface Result {
   job_id: string;
@@ -31,7 +35,37 @@ export interface Result {
   evaluation?: { passed: boolean; actual?: unknown; reason: string };
   completedAt?: string;
 }
+export interface FollowProposal {
+  objective: string;
+  value: string;
+  condition: Condition;
+  cost: number;
+}
+
+export interface GoalOrigin {
+  kind: "explore" | "maintenance" | "branch";
+  artifact?: string;
+  folderId?: string;
+  deviation?: string;
+  parentTaskId: string;
+  rootTaskId: string;
+  ordinal: number;
+  key: string;
+}
+
+export interface Continuation {
+  mode: "explore" | "suggest" | "maintain";
+  status: "active" | "paused" | "stopped";
+  reason?: string;
+  runs?: { taskId: string; status: string; spent: number; deviation: string }[];
+  directory: string;
+  expiresAt: string;
+  maxRuns: number;
+  perRun: { maxCycles: number; decisionBudget: number; requests: number; experiments: number };
+}
+
 export interface Learning {
+  next_goal?: FollowProposal;
   summary: string;
   knowledge_update: { key: string; value: string }[];
   next_question: string;
@@ -46,13 +80,31 @@ export interface AgentCore {
 }
 export type ResearchPhase = "OBSERVING" | "PLANNING" | "EXECUTING" | "WAITING" | "REFLECTING" | "PAUSED" | "COMPLETED" | "FAILED";
 export interface ResearchCheckpoint {
+  branches?: import("./branches.js").BranchBatch;
+  continuation?: Continuation;
+  origin?: GoalOrigin;
+  suggestion?: FollowProposal & {
+    at: string;
+    source: string;
+    evidenceJobId: string;
+    reason?: string;
+    activatedTaskId?: string;
+  };
+  termination?: { kind: "manual" | "verified" | "cancelled"; at: string };
+  priorTerminations?: NonNullable<ResearchCheckpoint["termination"]>[];
+  authority?: import("./authority.js").Authority;
+  revisions?: import("./revisions.js").GoalRevision[];
+  budget?: import("../runtime/budget.js").BudgetPolicy;
   schemaVersion: 1;
   goal: string;
+  /** 科学家后续追加的约束或引导，保留已有目标树而不重置总目标。 */
+  guidance?: string[];
   phase: ResearchPhase;
   cycle: number;
   maxCycles: number;
   reason: string;
   plan?: Plan;
+  planVersion?: number;
   observation?: State;
   result?: Result;
   lastResult?: Result;
@@ -60,10 +112,16 @@ export interface ResearchCheckpoint {
   jobId?: string;
   component?: import("./components.js").ResearchSnapshot;
   approvalId?: string;
+  approvalScope?: import("./risk.js").ApprovalScope;
   authorizedPlan?: string;
   decision?: import("./decision/types.js").DecisionState;
   /** 显式选择的 skill 名称；省略时保持无 skill 的旧任务行为。 */
   skills?: string[];
+  skillPins?: import("./skill-guard.js").SkillPin[];
+  interruptedPhase?: ResearchPhase;
+  inferenceCache?: import("./inference.js").InferenceCache;
+  jobActivities?: import("./job-activities.js").JobActivity[];
+  modelActivities?: import("./inference.js").ModelActivity[];
   decisionModel?: import("../task/types.js").TaskModelRef;
   trigger?: { signals: import("./hooks/types.js").HookSignal[]; receivedAt: string };
   permissions: { commands: { program: string; args: string[] }[]; writeRoots: string[] };

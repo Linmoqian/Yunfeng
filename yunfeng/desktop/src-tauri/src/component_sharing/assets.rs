@@ -1,5 +1,5 @@
-//! 论文图片存储与有界解码；IPC 不接收文件路径。
-//! Created on 2026-10-14
+//! 论文素材存储与有界解码；IPC 不接收文件路径。
+//! Created on 2026-11-30
 //! @author: https://github.com/Linmoqian
 use super::{
     model::{error, Error},
@@ -16,12 +16,31 @@ pub const MAX_BYTES: usize = 20 * 1024 * 1024;
 #[serde(tag = "action", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Request {
     List,
-    Import { name: String, bytes: Vec<u8> },
-    ImportPdf { name: String, bytes: Vec<u8> },
-    Read { id: String },
-    Caption { id: String, caption: String },
-    Archive { id: String },
-    Restore { id: String },
+    Import {
+        name: String,
+        bytes: Vec<u8>,
+    },
+    ImportPdf {
+        name: String,
+        bytes: Vec<u8>,
+    },
+    ConvertDocument {
+        id: Option<String>,
+        bytes: Option<Vec<u8>>,
+    },
+    Read {
+        id: String,
+    },
+    Caption {
+        id: String,
+        caption: String,
+    },
+    Archive {
+        id: String,
+    },
+    Restore {
+        id: String,
+    },
 }
 fn open(path: &Path) -> Result<Connection, Error> {
     let conn = database(path)?;
@@ -37,6 +56,9 @@ pub fn execute(path: &Path, request: Request) -> Result<Value, Error> {
             Ok(Value::Array(
                 rows.collect::<Result<Vec<_>, _>>().map_err(|_| failure())?,
             ))
+        }
+        Request::ConvertDocument { .. } => {
+            Err(error("CONVERSION_INVALID", "请通过论文文稿工具转换文献"))
         }
         Request::Import { name, bytes } => {
             if name.is_empty() || name.chars().count() > 255 || name.contains(['/', '\\', '\0']) {
@@ -124,6 +146,9 @@ pub fn execute(path: &Path, request: Request) -> Result<Value, Error> {
             )
         }
     }
+}
+pub(super) fn read_registered(path: &Path, id: &str) -> Result<(String, Vec<u8>), Error> {
+    read(&open(path)?, id)
 }
 pub fn read(conn: &Connection, id: &str) -> Result<(String, Vec<u8>), Error> {
     check_id(id)?;

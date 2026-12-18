@@ -22,7 +22,7 @@ IPC 顶层参数为 `input`。未知 action、字段和错误类型由 Tauri/Ser
 
 | 字段 | 位置 | 类型 | 必填 | 默认值 | 约束 | 说明 |
 | --- | --- | --- | --- | --- | --- | --- |
-| action | input | string | 是 | — | snapshot/create/message/board/member/relation/presence/activate/leave/nodeConnect/nodeDisconnect/nodeRefresh | 操作 |
+| action | input | string | 是 | — | snapshot/create/message/board/member/relation/presence/activate/leave/nodeConnect/nodeDisconnect/nodeRefresh/nodeInvite/nodeJoin | 操作 |
 | name、owner | input | string | create | — | 各 1–80 Unicode 字符，无控制字符 | 团队名称、本地显示名 |
 | id | input | string | message/activate | — | UUID | 客户端消息幂等键或已存团队 ID |
 | text | input | string | message | — | 去首尾空白后 1–4000 字符 | 消息正文 |
@@ -32,15 +32,18 @@ IPC 顶层参数为 `input`。未知 action、字段和错误类型由 Tauri/Ser
 | relation | input | {memberId:UUID,parentId:UUID/null} | relation | parentId 可省略为 null | 本机托管的成员，同队父成员，不得自指成环 | 管理员设置直属上级，null 表示解除 |
 | status | input | string | presence | — | online/working/idle/offline | 仅续报当前安装成员的状态；须启用，不允许指定其他成员 |
 | member | input | MemberInput | member | — | {id:UUID,profile:MemberProfile} | 创建或整体更新本机托管成员，完整字段见[成员契约](2026-10-17-team-node.md#成员接口与资料) |
+| invitation | input | TeamInvitation | nodeJoin | — | {address:string,team:UUID,ticket:string} | 由对方通过 nodeInvite 生成的邀请 |
 | links[].url | input | string | 是 | — | 规范化后最多 2048 字节，HTTP/HTTPS、有主机、无登录凭据 | 链接 |
 
 正文允许换行和制表符，拒绝其他控制字符。名称和内容均由 Rust 校验。
 
 `nodeConnect` 使用 `{address:string,directory?:string}`。address 必填，仅允许完整 HTTP 回环 IP 与非零端口，不含凭据、路径、query 或 fragment。directory 省略时由 Rust 打开原生目录选择器；自动化可提供本机绝对目录。目录必须为该节点数据目录，含有效的64位十六进制 `control.token` 普通文件（Unix 权限0600，拒绝符号链接）。成功连接校验节点 ID 和地址后，原子保存绑定；失败保留原绑定。`nodeDisconnect` 无参数，移除绑定并返回原本地数据库快照，不停止节点；可重复。`nodeRefresh` 无参数，已连接时只查询节点快照，否则查询本地数据库。绑定节点时 create 的 owner 兼容接收但忽略，使用节点名称；activate/leave 拒绝，返回本地团队应使用 nodeDisconnect。
 
+`nodeInvite` 为已连接节点的当前团队签发一份十分钟邀请，无额外参数。`nodeJoin` 由受邀者通过自己的本机节点提交原样邀请。首次接纳后，原受邀节点可用相同邀请重试恢复中断的响应。两项操作都沿用既有的节点地址、团队归属和认证校验。
+
 ## 响应
 
-成功返回提交后快照。除 connection 外字段必定返回，team 可以为 null。
+`nodeInvite` 单独返回 `{address,team,ticket}`。票据应只用于传给预期受邀者。其余操作成功返回提交后快照。除 connection 外字段必定返回，team 可以为 null。
 
 | 字段 | 类型 | 必定返回 | 约束 | 说明 |
 | --- | --- | --- | --- | --- |
@@ -75,6 +78,7 @@ IPC 顶层参数为 `input`。未知 action、字段和错误类型由 Tauri/Ser
 | COLLAB_SCHEMA | 数据库版本比应用支持版本更新 | 否 | 更新应用 |
 | COLLAB_FORBIDDEN | 非 main 窗口、成员停用或操作权限不足 | 条件满足 | 从授权窗口调用，或由本机管理员调整权限 |
 | COLLAB_NO_TEAM | 没有当前团队 | 条件满足 | 创建或恢复团队 |
+| COLLAB_NO_NODE | 未连接团队节点 | 条件满足 | 连接本机节点后再签发或接受邀请 |
 | COLLAB_ACTIVE_TEAM | 已存在不同的活动团队 | 条件满足 | 先关闭当前团队 |
 | COLLAB_LIMIT | 团队或消息数量到达上限 | 否 | 保留数据，后续增加归档策略 |
 | COLLAB_MESSAGE_CONFLICT | 消息 ID 被不同内容或团队使用 | 修改输入后 | 新消息使用新 UUID |
@@ -155,3 +159,12 @@ await invoke("collaboration_action", { input: { action: "nodeConnect", address: 
 await invoke("collaboration_action", { input: { action: "nodeRefresh" } });
 await invoke("collaboration_action", { input: { action: "nodeDisconnect" } });
 ```
+
+
+## 可信电脑与远程组织关系（2026-10-28）
+
+已绑定本机团队节点时，`collaboration_action` 追加 `{action:"network",operation:"pair"|"confirm"|"revoke"|"refresh",address?,id?,code?}`，复用 main 窗口权限、Rust 凭据读取与有界阻塞任务。前端不能直接连接远程 TLS，也不能取得控制令牌。响应沿用业务快照并附带 `network`（候选电脑、待核对配对、可信电脑、地址与诊断）、`ownership` 和 `relationSources`。
+
+`ownership` 和 `autoGroup` 沿用节点控制契约。`relation` 可提交可信远程 Agent；请求转交其宿主，经最新授权、同队、成员宿主和无环检查后返回真实保存结果，UI 不乐观修改组织图。拖动入口与详情内键盘选择采用同一权限提示；最终权限由宿主决定。断线或撤销后的失败保留原图和用户选择。
+
+本次没有新增 Tauri command 或窗口 capability。未绑定节点时上述电脑操作失败，不创建浏览器模拟状态。详细字段、配对核对、安全边界及直接来源规则见 [可信电脑接口](2026-10-17-team-node.md#可信电脑通道2026-10-28)。

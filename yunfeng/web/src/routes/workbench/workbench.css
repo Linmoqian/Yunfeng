@@ -567,17 +567,25 @@
 }
 
 .conversation-message {
-  max-width: min(76%, 650px);
-  padding: 13px 15px;
+  max-width: min(78%, 620px);
+  padding: 12px 16px;
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--surface);
+}
+
+.conversation-message--assistant {
+  max-width: 100%;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .conversation-message--user {
   align-self: flex-end;
-  border-color: color-mix(in srgb, var(--accent) 30%, var(--border-subtle));
-  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 20%, var(--border-subtle));
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
 }
 
 .conversation-message--tool {
@@ -587,7 +595,7 @@
 }
 
 .conversation-message--streaming {
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 15%, transparent);
+  box-shadow: none;
 }
 
 .conversation-message__role {

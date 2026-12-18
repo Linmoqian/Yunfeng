@@ -1,8 +1,11 @@
+# 主窗口本机服务编排及单次请求证明。
+# Created on 2026-12-17
+# @author: https://github.com/Linmoqian
 [[permission]]
 identifier = "desktop-services"
 description = "保留主窗口已有服务编排命令"
 commands.allow = [
-  "start_server", "stop_server", "server_status",
+  "service_proof", "start_server", "stop_server", "server_status",
   "start_gateway", "stop_gateway", "gateway_status",
   "start_mobile_backend", "stop_mobile_backend", "mobile_backend_status",
   "start_all", "stop_all", "orchestration_status",

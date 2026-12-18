@@ -7,7 +7,7 @@
     "yunfeng": "pnpm --dir cli run yunfeng",
     "package:backends": "node scripts/package-backends.mjs",
     "check:quality": "node scripts/check-quality.mjs",
-    "test:quality": "node --test scripts/tests/quality.test.mjs",
+    "test:quality": "node --test scripts/tests/quality.test.mjs scripts/tests/runtime-boundaries.test.mjs",
     "check:types": "pnpm -r --workspace-concurrency=1 --filter !@yunfeng/design-tokens --filter !yunfeng-desktop exec tsc --noEmit --strict && pnpm --dir server exec tsc -p ../team-service/sdk --noEmit --strict",
     "test:workspace": "pnpm -r --workspace-concurrency=1 --filter !yunfeng-mobile-backend --filter !yunfeng-server --filter !yunfeng-web run test && node scripts/test-desktop.mjs",
     "check:docs": "node scripts/check-docs.mjs",

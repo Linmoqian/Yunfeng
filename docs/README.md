@@ -33,6 +33,23 @@
 
 ## 接口契约（api/）
 
+- [Agent Runtime 任务身份、检查点与恢复事件](api/2026-12-17-agent-runtime.md)、[旧任务兼容性预览](api/2026-12-17-runtime-migration.md)
+- [达标后的探索和维护](api/2026-12-17-runtime-continuation.md)
+- [科研分支批次与交付核验](api/2026-12-17-runtime-branches.md)
+- [本机用户服务](api/2026-12-17-runtime-service.md)
+- [本机任务控制、紧停与人工接管](api/2026-12-17-runtime-control.md)
+- [科研授权与数据用途](api/2026-12-17-runtime-authority.md)
+- [长期目标的独立验收](api/2026-12-17-runtime-acceptance.md)
+- [Agent Runtime 技能评测与发布](api/2026-12-17-runtime-skills.md)
+- [Agent Runtime 分区记忆与科研证据](api/2026-12-17-runtime-memory.md)
+- [团队接单、委派与验收](api/2026-12-17-runtime-team.md)
+- [科研执行槽、排队与恢复](api/2026-12-17-runtime-scheduler.md)
+- [科研活动预算与周期结算](api/2026-12-17-runtime-budget.md)
+- [本机信号、等待与资源观察](api/2026-12-17-runtime-signals.md)
+- [科研推理与中断恢复](api/2026-12-17-research-recovery.md)、[作业回执、核对与文件补交](api/2026-12-17-job-recovery.md)
+- [主体登记与任务归属](api/2026-12-17-runtime-profiles.md)
+- [检查点投递、确认与重投](api/2026-12-17-runtime-delivery.md)
+
 - [backend-api.md](./api/backend-api.md)：yunfeng-server 任务 / 会话 / 审批 API
 - [个人智能体记忆、授权与工作流](api/2026-12-15-personal-agent.md)说明跨会话偏好、任务审批、恢复与触发配置。
 - [科研自主任务](api/2026-10-15-research-runtime.md)：本地四阶段闭环、事件等待、授权、记忆与恢复。
@@ -46,6 +63,9 @@
 
 ## 设计（design/）
 
+- [云枫 Agent Runtime 架构升级完整设计规格](./design/2026-12-17-agent-runtime-spec.md)记录四类业务的持久化工作流、事件驱动与主动探索边界，配套[本地 TDD 执行与验收计划](./development/2026-12-17-agent-runtime-execution.md)跟踪 P0 至 P9。
+- [macOS 开发交接](./development/2026-12-18-agent-runtime-macos-handoff.md)给出 Codex 接续指令、分支核对、未完成的回归及隔离启动步骤。
+
 - [嵌入式工作台与原生硬件服务](./design/2026-12-15-embedded-workbench.md)记录程序成员、跨机授权、串口、固件和 CAN 的首版设计。[TDD 执行与验收计划](./development/2026-12-15-embedded-workbench-execution.md)按 HW-01 至 HW-40 跟踪实施依赖和验收证据。
 - [个人 Agent 开发需求](./design/2026-12-15-personal-agent-requirements.md)涵盖个性化、记忆、工作流、权限和评测，按 PA-01 至 PA-10 列出术语与验收条件。
 - [个人智能体开发规格](./design/2026-12-15-personal-agent-spec.md)列出用户故事、实现决策、真实模型首轮验收和分阶段交付条件。
@@ -54,6 +74,16 @@
 - [yunfeng-mobile-taskboard-mobile.md](./design/yunfeng-mobile-taskboard-mobile.md)：任务看板移动端适配计划
 - [plugin-system.md](./design/plugin-system.md)、[ui-language.md](./design/ui-language.md)
 - [共享 UI](../packages/ui/README.md)、[设计变量](../packages/design-tokens/README.md)：桌面与移动共用组件、动效和品牌资源，CLI 共用语义色；桌面 [ThemeProvider](../yunfeng/web/src/theme/ThemeProvider.tsx)映射 Ant Design。
+- [全天候个人 Agent 设计稿](design/2026-11-30-personal-agent.md)：值守、长程任务、自主探索、Agent 接口及验收提案。
+- [桌面工作台设计预览](design/workbench-preview/README.md)：项目任务看板、正文阅读与右栏就地审阅。
+- [全天候 Agent 机制设计](design/agent-runtime/README.md)：Hook 自动触发、唤起、上下文压缩、记忆、流程、目标和 Agent 接口。
+- [全天候 Agent 架构图](architecture/README.md)：任务全程、系统分层、故障恢复和七项机制的 PNG 与可编辑源图。
+- [Codex Tauri 调试插件设计稿](design/2026-11-30-codex-tauri-dev-plugin.md)：开发全流程、日志、截图、交互、性能口径及官方资料。
+- [工作台交互设计](design/workbench-interaction.md)　用户选择、作业验收、各方联动、消息更新与待处理信息。
+- [科研关系图谱](design/research-relation-graph.md)：研究目标、分组、探索和实验的横向排版。
+- [智能体团队与任务看板](design/agent-team-taskboard.md)：开发任务的团队触发、成员沟通和看板回执。
+- [机器人遥测适配器](design/robot-telemetry-adapters.md)：网线与 Wi‑Fi 接入设备网关，读取机械臂关节和车辆坐标。
+- [插件设计](design/plugin-system.md)、[早期工作台视觉与交互提案](design/ui-language.md)
 
 ## 历史对话与迁移记录
 
@@ -85,3 +115,9 @@
 - 同一主题内按时间顺序排列。
 - `工程师` 与 `助手` 标识发言者。
 - 中断后重新提交的内容也单独保留。
+
+- [分子对接示例](api/2026-11-30-biology-docking.md)　桌面端调用本地 Vina 复算固定示例。
+- [团队协作流程](design/team-collaboration-workflow.md)涵盖建队、成员添加、邀请、受邀节点加入和成员关系调整。
+- [团队共享上下文与运行时](design/team-context-and-runtimes.md)涵盖上下文积木、Agent 插件、设备与实体机器人 MCP，以及运行时传输。
+- [任务看板协作](design/taskboard-collaboration.md)说明人和 Agent 如何围绕任务共享进展、决定和结果。
+- [生物学研究语言](design/biology-research-language.md)　密码子与氨基酸方格，以及基因组和时空转录组结果的显示语义。

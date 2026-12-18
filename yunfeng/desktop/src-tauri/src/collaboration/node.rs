@@ -1,5 +1,5 @@
 //! 桌面节点绑定；只持久化用户选择的目录与固定身份，令牌每次在 Rust 内读取。
-//! Created on 2026-10-17
+//! Created on 2026-12-18
 //! @author: https://github.com/Linmoqian
 use super::model::{Action, Error, Result};
 use serde::{Deserialize, Serialize};
@@ -62,6 +62,29 @@ impl Binding {
         let reply = self.request(json!({"action":"snapshot"}))?;
         self.view(reply)
     }
+    pub(super) fn control(&self, input: Value) -> Result<Value> {
+        self.view(self.request(input)?)
+    }
+
+    pub(super) fn invite(&self) -> Result<Value> {
+        // 邀请响应只有票据资料，先校验提供邀请的节点身份和活动团队。
+        let snapshot = self.refresh()?;
+        let team = snapshot["team"]["id"]
+            .as_str()
+            .ok_or_else(|| Error::new("COLLAB_NO_TEAM", "请先新建团队"))?;
+        let reply = self.request(json!({"action":"invite"}))?;
+        let invitation: types::Invitation =
+            serde_json::from_value(reply.clone()).map_err(|_| types::input())?;
+        types::secret(&invitation.ticket)?;
+        if invitation.address != self.address || invitation.team != team {
+            return Err(types::denied());
+        }
+        Ok(reply)
+    }
+
+    pub(super) fn join(&self, invitation: types::Invitation) -> Result<Value> {
+        self.view(self.request(json!({"action":"join","invitation":invitation}))?)
+    }
 
     pub(super) fn action(&self, action: Action) -> Result<Value> {
         if matches!(action, Action::Activate { .. } | Action::Leave {}) {
@@ -88,6 +111,9 @@ impl Binding {
         let failures = reply["autoSync"]["failedPeers"].as_u64().unwrap_or(0);
         let mut snapshot = reply["snapshot"].clone();
         let object = snapshot.as_object_mut().ok_or_else(types::input)?;
+        object.insert("network".into(), reply["network"].clone());
+        object.insert("ownership".into(), reply["ownership"].clone());
+        object.insert("relationSources".into(), reply["relationSources"].clone());
         object.insert("connection".into(), json!({"id":self.id,"name":identity.name,"address":self.address,"peerFailures":failures}));
         Ok(snapshot)
     }

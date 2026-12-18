@@ -1,5 +1,5 @@
 /* 团队交互核心回归：折叠草稿、输入法发送边界与告示牌失败恢复。
- * Created on 2026-10-17
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import { afterAll, afterEach, expect, test, vi } from "vitest";
@@ -21,10 +21,10 @@ function workspace(extra = {}): TeamWorkspace {
 
 test("通讯录展开支持键盘，收起后保留创建草稿，不误触提交", async () => {
   const state = workspace({ team: null });
-  render(<App><TeamContacts state={state} onBack={vi.fn()} /></App>);
+  render(<App><TeamContacts state={state} /></App>);
   await userEvent.type(screen.getByLabelText("团队名称"), "实验室");
   await userEvent.type(screen.getByLabelText("你的名称"), "工程师");
-  const toggle = screen.getByRole("button", { name: "创建本地团队" });
+  const toggle = screen.getByRole("button", { name: "新建团队", exact: true });
   await userEvent.click(toggle);
   await waitFor(() => expect(screen.queryByLabelText("团队名称")).toBeNull());
   toggle.focus(); await userEvent.keyboard("{Enter}");
@@ -94,12 +94,56 @@ test("告示牌只提交一次，保存中冻结编辑，成功后明确反馈�
   expect(screen.getByText("新的团队约定")).toBeTruthy();
 });
 
+test("添加成员先填写基本资料，收起更多设置后可直接添加", async () => {
+  const user = userEvent.setup();
+  const save = vi.fn().mockResolvedValue(true);
+  const close = vi.fn();
+  render(<MemberEditor member={null} save={save} close={close} />);
+
+  const name = screen.getByRole("textbox", { name: "成员名称" });
+  const identity = screen.getByRole("combobox", { name: "成员身份" });
+  const add = screen.getByRole<HTMLButtonElement>("button", { name: "添加成员" });
+  const more = screen.getByRole("button", { name: "更多设置" });
+  expect(add.disabled).toBe(true);
+  expect(screen.getAllByRole("textbox")).toEqual([name]);
+  expect(screen.getAllByRole("combobox")).toEqual([identity]);
+
+  await user.type(name, "实验机械臂");
+  await user.click(identity);
+  await user.click(screen.getByText("实体机器人", { exact: true }));
+  await user.click(screen.getByRole("combobox", { name: "机器人类型" }));
+  await user.click(screen.getByText("机械臂", { exact: true }));
+  expect(screen.queryByRole("textbox", { name: "机器人型号" })).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "成员权限" })).toBeNull();
+
+  await user.click(more);
+  expect(screen.getByRole("combobox", { name: "成员权限" })).toBeTruthy();
+  await user.type(screen.getByRole("textbox", { name: "机器人型号" }), "lab-arm");
+  await user.click(more);
+  await waitFor(() => expect(screen.queryByRole("textbox", { name: "机器人型号" })).toBeNull());
+  await user.click(more);
+  const model = screen.getByRole<HTMLInputElement>("textbox", { name: "机器人型号" });
+  expect(model.value).toBe("lab-arm");
+  await user.clear(model);
+  await user.click(more);
+  await user.click(add);
+
+  expect(save).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+    name: "实验机械臂",
+    access: "observer",
+    robotControl: false,
+    robot: expect.objectContaining({ kind: "arm", model: "" }),
+  }));
+  expect(close).toHaveBeenCalledOnce();
+});
+
 test("成员切换为实体机器人时清除助手字段，保存失败保留设备草稿", async () => {
   const save = vi.fn().mockResolvedValue(false);
   const member = { id: "actor", nodeId: "node", profile: { name: "助手", kind: "agent" as const, access: "observer" as const, summary: "", enabled: true, robotControl: false, assistant: { model: "model", provider: "local", skills: ["记录"] }, robot: null } };
   render(<MemberEditor member={member} save={save} close={vi.fn()} />);
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "助手模型" }).value).toBe("model");
   await userEvent.click(screen.getByRole("combobox", { name: "成员身份" }));
-  await userEvent.click(screen.getByText("机器人", { exact: true }));
+  await userEvent.click(screen.getByText("实体机器人", { exact: true }));
   expect(screen.queryByLabelText("助手模型")).toBeNull();
   expect(screen.getByRole("switch", { name: "允许设备控制" }).getAttribute("aria-checked")).toBe("false");
   await userEvent.type(screen.getByLabelText("机器人型号"), "vehicle-test");

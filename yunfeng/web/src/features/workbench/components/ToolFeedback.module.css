@@ -1,5 +1,5 @@
 /* 工具调用沿对话流紧凑排列，展开时展示服务端返回的摘要。
- * Created on 2026-10-28
+ * Created on 2026-12-01
  * @author: https://github.com/Linmoqian
  */
 .feedback { min-width: 0; margin: 8px 0 14px; color: var(--yf-text-secondary); font: 12px/1.5 var(--font-body); }
@@ -16,6 +16,9 @@
 .row[data-outcome="cancelled"] .icon, .row[data-outcome="unknown"] .icon { color: var(--yf-semantic-warning); }
 .name { flex: none; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--yf-text-primary); font-weight: 500; }
 .target { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.changeStats { display: inline-flex; flex: none; gap: 5px; color: var(--yf-text-tertiary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.added { color: var(--yf-semantic-success); }
+.removed { color: var(--yf-semantic-error); }
 .status { margin-left: auto; white-space: nowrap; }
 .row[data-outcome="failed"] .status { color: var(--yf-semantic-error); }
 .trigger time { flex: none; color: var(--yf-text-tertiary); font-variant-numeric: tabular-nums; }
@@ -23,5 +26,22 @@
 .detail section + section { margin-top: 8px; }
 .detail section > span { color: var(--yf-text-tertiary); }
 .detail pre { max-height: 180px; margin: 4px 0 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 11px/1.5 var(--font-mono); user-select: text; }
+.codeChange { animation: showChange var(--yf-motion-fast) var(--yf-motion-ease); }
+.detail .codeLines { max-height: 216px; margin: 0; border-radius: var(--yf-radius-sm); background: var(--yf-bg-canvas); white-space: pre; }
+.codeLines:focus-visible { outline: 2px solid var(--yf-brand-primary); }
+.codeLines code { display: block; min-width: max-content; font: inherit; }
+.codeLine { display: grid; grid-template-columns: 4ch 2ch 1fr; padding: 1px 8px; }
+.codeLine[data-kind="added"] { background: color-mix(in srgb, var(--yf-semantic-success) 9%, transparent); }
+.codeLine[data-kind="removed"] { background: color-mix(in srgb, var(--yf-semantic-error) 9%, transparent); }
+.lineNumber { padding-right: 5px; text-align: right; color: var(--yf-text-tertiary); }
+.lineSign { text-align: center; user-select: none; }
+.lineText { color: var(--yf-text-primary); }
+.codeLine[data-kind="added"] .lineSign { color: var(--yf-semantic-success); }
+.codeLine[data-kind="removed"] .lineSign { color: var(--yf-semantic-error); }
+.codeLine[data-kind="gap"] .lineText, .previewNote, .inspector { color: var(--yf-text-tertiary); }
+.previewNote { display: block; margin: 4px 0; }
+.inspector { margin-top: 5px; }
+.inspector summary { width: fit-content; cursor: pointer; }
 @keyframes toolSpin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .running { animation: none !important; } .chevron { transition: none; } }
+@keyframes showChange { from { opacity: 0; transform: translateY(2px); } }
+@media (prefers-reduced-motion: reduce) { .running, .codeChange { animation: none !important; } .chevron { transition: none; } }

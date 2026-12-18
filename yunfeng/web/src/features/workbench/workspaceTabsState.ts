@@ -1,8 +1,9 @@
 /* 标签关闭与恢复的原子状态转换，批量关闭只计算一次后继标签。
- * Created on 2026-10-13
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 export interface WorkspaceTab {
+  draftMode?: "research";
   id: string; title: string; kind: "task" | "session" | "draft" | "utility";
   entityId?: string; group?: string; renamed?: boolean;
 }

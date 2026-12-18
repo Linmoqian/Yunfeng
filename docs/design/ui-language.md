@@ -1,6 +1,6 @@
 # Yunfeng UI 语言设计稿
 
-> 状态：设计提案与历史计划，正文不代表已实现范围。当前能力与入口见[运行架构](../development/2026-10-15-runtime-architecture.md)。
+> 状态：早期工作台视觉与交互提案，保留原始设计。全天候值守、长程任务与 Agent 接入由[全天候个人 Agent 设计稿](2026-11-30-personal-agent.md)提出，当前能力与入口见[运行架构](../development/2026-10-15-runtime-architecture.md)。
 
 ## 1. 设计定义
 

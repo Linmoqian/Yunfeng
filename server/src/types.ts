@@ -1,4 +1,6 @@
 // 与前端共享的类型定义（镜像 pi-web lib/api-types.ts 核心结构）。
+// Created on 2026-10-28
+// @author: https://github.com/Linmoqian
 
 export interface AgentEvent {
   type: string;
@@ -65,6 +67,8 @@ export interface FsEntry {
 }
 
 export interface RpcSessionStartOptions {
+  /** 内部恢复已确认从未落盘的任务；保持原 sessionId，不接受来自 HTTP 请求的透传。 */
+  restoreEmptySessionId?: string;
   toolNames?: string[];
   initialModel?: { provider: string; modelId: string };
   thinkingLevel?: string;

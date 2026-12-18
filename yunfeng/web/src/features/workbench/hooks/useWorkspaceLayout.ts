@@ -3,7 +3,7 @@
  * @author: https://github.com/Linmoqian
  */
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { DEFAULT_LAYOUT, fitWorkspaceLayout, normalizePanelWidth, readWorkspaceLayout, snapPanelWidth, type PanelId, type WorkspaceLayout } from "../workspaceLayout";
+import { DEFAULT_LAYOUT, WORKSPACE_LAYOUT_STORAGE_KEY, fitWorkspaceLayout, normalizePanelWidth, readWorkspaceLayout, snapPanelWidth, type PanelId, type WorkspaceLayout } from "../workspaceLayout";
 
 export function useWorkspaceLayout() {
   const [layout, setLayout] = useState(readWorkspaceLayout);
@@ -20,7 +20,7 @@ export function useWorkspaceLayout() {
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
-    if (!resizing) localStorage.setItem("yunfeng.workspace-layout.v1", JSON.stringify(layout));
+    if (!resizing) localStorage.setItem(WORKSPACE_LAYOUT_STORAGE_KEY, JSON.stringify(layout));
   }, [layout, resizing]);
   function maximum(panel: PanelId): number {
     const other = panel === "navigation" ? "workbench" : "navigation";

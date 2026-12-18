@@ -1,5 +1,5 @@
 /* 管理单个工作区的任务切换，丢弃过期的事件与请求
- * Created on 2026-12-15
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
 // 单任务视图：对话加载、发送指令与事件流订阅。
@@ -7,7 +7,7 @@
 // 事件到状态的归约逻辑在 lib/taskEvents.ts，本 hook 只编排。
 
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import type { WorkspaceClient } from "../lib/gateway";
+import { taskWrite, type WorkspaceClient } from "../lib/gateway";
 import { approvalFromIntervention, type ApprovalCard } from "../lib/approvals";
 import {
   initialTaskView,
@@ -15,18 +15,62 @@ import {
   type TaskViewState,
   type TaskViewAction,
 } from "../lib/taskEvents";
-import type { TaskCommand, TaskState } from "../lib/types";
+import type { TaskCommand, TaskSnapshot, TaskState } from "../lib/types";
 
 export interface UseTaskResult extends TaskViewState {
   openTask: (task: TaskState) => Promise<void>;
   closeTask: () => void;
-  sendPrompt: (text: string) => Promise<void>;
+  sendPrompt: (text: string) => Promise<boolean>;
   abort: () => Promise<void>;
   retry: () => Promise<void>;
   reconnect: () => Promise<void>;
   setModel: (provider: string, modelId: string) => Promise<void>;
   resolveApproval: (requestId: string, decision: "approve" | "reject", value?: string) => Promise<void>;
   refreshConversation: () => Promise<void>;
+}
+
+async function synchronize(
+  client: WorkspaceClient, id: string, current: () => boolean, dispatch: (action: TaskViewAction) => void, info?: TaskSnapshot,
+) {
+  const [messages, interventions] = await Promise.all([client.loadTaskConversation(id), client.loadTaskInterventions(id)]);
+  if (!current()) return;
+  if (info) dispatch({ type: "open", task: { ...info.task, serviceGeneration: info.generation } });
+  dispatch({ type: "conversation", messages });
+  const approvals = interventions.filter(item => item.status === "pending")
+    .map(approvalFromIntervention).filter((item): item is ApprovalCard => item !== null);
+  dispatch({ type: "interventions", approvals });
+}
+
+function watchCurrent(
+  client: WorkspaceClient, taskId: string, current: () => boolean, dispatch: (action: TaskViewAction) => void,
+) {
+  let revision = 0;
+  let timer: ReturnType<typeof setTimeout>;
+  const reload = async (version: number) => {
+    try {
+      const info = await client.loadTaskSnapshot!(taskId);
+      if (current() && version === revision) {
+        dispatch({ type: "progress", task: { ...info.task, serviceGeneration: info.generation } });
+      }
+    } catch {
+      if (current() && version === revision) dispatch({ type: "error", message: "任务进展暂时无法核对" });
+    }
+  };
+  const stop = client.watchTask!(taskId, {
+    snapshot: info => synchronize(client, taskId, current, dispatch, info),
+    event(event) {
+      if (!current()) return;
+      if (event.type !== "runtime_checkpoint") return dispatch({ type: "stream-event", event });
+      clearTimeout(timer);
+      const version = ++revision;
+      timer = setTimeout(() => void reload(version), 150);
+    },
+    connected(connected) {
+      if (!connected) { revision++; clearTimeout(timer); }
+      if (current()) dispatch({ type: "stream-connected", connected });
+    },
+  });
+  return () => { clearTimeout(timer); stop(); };
 }
 
 function useTaskStream(client: WorkspaceClient | null) {
@@ -58,11 +102,16 @@ function useTaskStream(client: WorkspaceClient | null) {
     }
   }, [client]);
 
-  /** 建立任务事件流；重连时由服务端按 Last-Event-ID 补发，再拉一次对话兜底。 */
+  /** 真实连接先核对快照和审批。演示电脑保留原有内存订阅。 */
   const subscribeStream = useCallback(
     (c: WorkspaceClient, taskId: string) => {
       unsubscribeRef.current?.();
       const token = ++epoch.current;
+      const current = () => token === epoch.current;
+      if (c.watchTask) {
+        unsubscribeRef.current = watchCurrent(c, taskId, current, dispatch);
+        return;
+      }
       unsubscribeRef.current = c.subscribeTaskEvents(
         taskId,
         (event) => {
@@ -91,21 +140,10 @@ function useTaskStream(client: WorkspaceClient | null) {
       detach();
       taskRef.current = next;
       dispatch({ type: "open", task: next });
+      if (c.watchTask) return subscribeStream(c, next.id);
       const version = epoch.current;
       try {
-        const [conversation, interventions] = await Promise.all([
-          c.loadTaskConversation(next.id),
-          c.loadTaskInterventions(next.id),
-        ]);
-        if (version !== epoch.current) return;
-        dispatch({ type: "conversation", messages: conversation });
-        dispatch({
-          type: "interventions",
-          approvals: interventions
-            .filter((item) => item.status === "pending")
-            .map((item) => approvalFromIntervention(item))
-            .filter((item): item is ApprovalCard => item !== null),
-        });
+        await synchronize(c, next.id, () => version === epoch.current, dispatch);
       } catch (e) {
         if (version === epoch.current) dispatch({ type: "error", message: e instanceof Error ? e.message : String(e) });
       }
@@ -132,23 +170,24 @@ export function useTask(client: WorkspaceClient | null): UseTaskResult {
 
   const command = async (request: TaskCommand, result?: TaskViewAction) => {
     const target = taskRef.current;
-    if (!client || !target) return;
+    if (!client || !target) return false;
     const version = epoch.current;
     try {
-      await client.sendTaskCommand(target.id, request);
+      await client.sendTaskCommand(target.id, request, taskWrite(target));
       if (result && version === epoch.current) dispatch(result);
+      return version === epoch.current;
     } catch (e) {
       if (version === epoch.current) dispatch({ type: "error", message: e instanceof Error ? e.message : String(e) });
+      return false;
     }
   };
 
   const sendPrompt = async (text: string) => {
-    if (!client || !taskRef.current || !text.trim()) return;
-    dispatch({
+    if (!text.trim()) return false;
+    return command({ type: "prompt", message: text }, {
       type: "user-message",
       message: { id: "user-" + Date.now(), role: "user", content: text, timestamp: new Date().toISOString() },
     });
-    await command({ type: "prompt", message: text });
   };
 
   const reconnect = useCallback(async () => {
@@ -156,7 +195,7 @@ export function useTask(client: WorkspaceClient | null): UseTaskResult {
     if (!client || !target) return;
     dispatch({ type: "retry-start" });
     subscribeStream(client, target.id);
-    await refreshConversation();
+    if (!client.watchTask) await refreshConversation();
   }, [client, taskRef, subscribeStream, refreshConversation]);
 
   const resolveApproval: UseTaskResult["resolveApproval"] = async (requestId, decision, value) => {
@@ -165,7 +204,7 @@ export function useTask(client: WorkspaceClient | null): UseTaskResult {
     dispatch({ type: "resolve-approval", requestId });
     const version = epoch.current;
     try {
-      await client.resolveIntervention(target.id, requestId, decision, value);
+      await client.resolveIntervention(target.id, requestId, decision, value, taskWrite(target));
     } catch (e) {
       if (version !== epoch.current) return;
       void openTask(target);
@@ -175,12 +214,13 @@ export function useTask(client: WorkspaceClient | null): UseTaskResult {
 
   return {
     ...state, openTask, closeTask, sendPrompt, reconnect, resolveApproval, refreshConversation,
-    abort: () => command({ type: "abort" }, { type: "abort" }),
-    retry: () => {
+    abort: async () => { await command({ type: "abort" }, { type: "abort" }); },
+    retry: async () => {
       dispatch({ type: "retry-start" });
-      return command({ type: "retry" });
+      await command({ type: "retry" });
     },
-    setModel: (provider, modelId) => command({ type: "setModel", provider, modelId },
-      { type: "set-model", provider, modelId }),
+    setModel: async (provider, modelId) => {
+      await command({ type: "setModel", provider, modelId }, { type: "set-model", provider, modelId });
+    },
   };
 }

@@ -1,5 +1,5 @@
 /* 实体机器人基类；真实驱动通过适配器注入，每次控制前重新核验后端授权。
- * Created on 2026-10-17
+ * Created on 2026-11-30
  * @author: https://github.com/Linmoqian
  */
 import { TeamMember } from "./TeamMember.ts";
@@ -9,6 +9,7 @@ export abstract class RobotMember<Command, Telemetry extends RobotTelemetry = Ro
   protected readonly kind = "robot" as const;
   protected abstract readonly robotKind: RobotKind;
   readonly #adapter: RobotAdapter<Command, Telemetry>;
+  #readOnlyLinkEpoch = 0;
   constructor(id: string, service: MemberService, adapter: RobotAdapter<Command, Telemetry>) {
     super(id, service); this.#adapter = adapter;
   }
@@ -17,17 +18,36 @@ export abstract class RobotMember<Command, Telemetry extends RobotTelemetry = Ro
     if (member.profile.robot?.kind !== this.robotKind) throw new Error("ROBOT_KIND_MISMATCH");
     await this.authorizeRobot(operation);
   }
-  /** 只建立设备连接，不隐含启动电机、解锁或起飞。 */
-  async connect(): Promise<void> { await this.authorize("connect"); await this.#adapter.connect(); }
-  async disconnect(): Promise<void> { await this.authorize("disconnect"); await this.#adapter.disconnect(); }
-  async readTelemetry(): Promise<Telemetry> { await this.authorize("telemetry"); return this.#adapter.telemetry(); }
-  /** 本地失效保护：持有硬件适配器时立即急停，不等待网络或进入普通运动队列。 */
+  /** 只读链路继承遥测权限。控制适配器使用原有连接授权。 */
+  async connect(): Promise<void> {
+    const epoch = this.#readOnlyLinkEpoch;
+    await this.authorize(this.#adapter.readOnly ? "telemetry" : "connect");
+    this.checkReadOnlyLink(epoch);
+    await this.#adapter.connect();
+  }
+  async disconnect(): Promise<void> {
+    if (this.#adapter.readOnly) ++this.#readOnlyLinkEpoch;
+    else await this.authorize("disconnect");
+    await this.#adapter.disconnect();
+  }
+  async readTelemetry(): Promise<Telemetry> {
+    const epoch = this.#readOnlyLinkEpoch;
+    await this.authorize("telemetry");
+    this.checkReadOnlyLink(epoch);
+    return this.#adapter.telemetry();
+  }
+  private checkReadOnlyLink(epoch: number): void {
+    if (epoch !== this.#readOnlyLinkEpoch) throw new Error("ROBOT_DISCONNECTED");
+  }
+  /** 持有控制适配器时，急停沿本地保护路径直接请求设备回执。 */
   async emergencyStop(): Promise<RobotAck> {
+    if (this.#adapter.readOnly) throw new Error("ROBOT_READ_ONLY");
     const ack = await this.#adapter.emergencyStop();
     if (!ack.acknowledged) throw new Error("ROBOT_STOP_UNCONFIRMED");
     return ack;
   }
   protected async dispatch(operation: string, command: Command): Promise<RobotAck> {
+    if (this.#adapter.readOnly) throw new Error("ROBOT_READ_ONLY");
     await this.authorize(operation);
     const telemetry = await this.#adapter.telemetry();
     if (!telemetry.connected || telemetry.emergencyStopped) throw new Error("ROBOT_NOT_READY");

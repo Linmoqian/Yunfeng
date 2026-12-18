@@ -51,31 +51,27 @@ export async function readProjectFiles(cwd: string, paths: readonly string[]): P
   if (paths.length > 8) throw new Error("观察路径超过上限");
   const native = nativeResearchFiles();
   if (native) return native.readMany(cwd, paths);
-  const results: FileRead[] = [];
-  for (const path of paths) {
-    try { results.push({ content: await readProjectText(cwd, path) }); }
-    catch (error) { results.push({ error: (error as Error).message }); }
-  }
-  return results;
+  return Promise.all(paths.map(async (path): Promise<FileRead> => {
+    try { return { content: await readProjectText(cwd, path) }; }
+    catch (error) { return { error: (error as Error).message }; }
+  }));
 }
 
 export async function observeProject(cwd: string, paths: string[], memory: unknown[], events: unknown[]): Promise<State> {
   const timestamp = new Date().toISOString();
   const facts: State["facts"] = [];
   const add = (key: string, value: unknown, source: string) => facts.push({ key, value, timestamp, source });
-  add("project.cwd", await realpath(cwd), "filesystem.realpath");
-  add("project.files", (await readdir(cwd)).filter((p) => !privatePart.test(p)).slice(0, 80), "filesystem.readdir");
+  const [rootPath, rootEntries, gitStatus, experimentFiles] = await Promise.all([
+    realpath(cwd),
+    readdir(cwd),
+    exec("git", ["status", "--porcelain"], { cwd, timeout: 5000, maxBuffer: 65536 }).then((r) => r.stdout, () => null),
+    projectPath(cwd, ".lin/experiments").then((folder) => readdir(folder)).then((items) => items.filter((name) => /\.(json|ya?ml|log|md)$/.test(name)).slice(0, 6).map((name) => `.lin/experiments/${name}`), () => [] as string[]),
+  ]);
+  add("project.cwd", rootPath, "filesystem.realpath");
+  add("project.files", rootEntries.filter((p) => !privatePart.test(p)).slice(0, 80), "filesystem.readdir");
   add("system.memory", { free: freemem(), total: totalmem(), platform: platform() }, "node:os");
-  try {
-    const result = await exec("git", ["status", "--porcelain"], { cwd, timeout: 5000, maxBuffer: 65536 });
-    add("git.status", result.stdout, "git status --porcelain");
-  } catch { add("git.status", null, "git unavailable or not a repository"); }
-  let defaults = ["README.md", "package.json"];
-  try {
-    const folder = await projectPath(cwd, ".lin/experiments");
-    defaults = [...defaults, ...(await readdir(folder)).filter((name) => /\.(json|ya?ml|log|md)$/.test(name)).slice(0, 6).map((name) => `.lin/experiments/${name}`)];
-  } catch { /* 新项目可以没有实验目录。 */ }
-  const selected = [...new Set([...paths, ...defaults])].slice(0, 8);
+  add("git.status", gitStatus, gitStatus === null ? "git unavailable or not a repository" : "git status --porcelain");
+  const selected = [...new Set([...paths, "README.md", "package.json", ...experimentFiles])].slice(0, 8);
   let results: FileRead[];
   try { results = await readProjectFiles(cwd, selected); }
   catch (error) { results = selected.map(() => ({ error: (error as Error).message })); }

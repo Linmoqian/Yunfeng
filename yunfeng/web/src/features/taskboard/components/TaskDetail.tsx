@@ -1,3 +1,7 @@
+/* 任务详情展示上下文和已有对话入口。
+ * Created on 2026-11-30
+ * @author: https://github.com/Linmoqian
+ */
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -35,6 +39,7 @@ import {
   actorKey,
   assigneeTargetForActor,
 } from "../actors";
+import { ConversationLink, TaskConversation } from "./TaskSessionActions";
 import { ActorAvatar } from "./ActorAvatar";
 import { STATUS_DETAILS, StatusIcon } from "./BoardColumn";
 import { LabelPicker } from "./LabelPicker";
@@ -97,6 +102,7 @@ interface TaskDetailProps {
   ) => Promise<RelationMutationResult>;
   onOpenThread: (threadId: string) => void;
   onOpenInThread: (task: Task) => void;
+  opensWorkspaceTask: boolean;
   onCopy: (text: string, announcement: string) => void;
   openingThread: boolean;
   onError: (message: string | null) => void;
@@ -262,28 +268,6 @@ function DescriptionDocument({ value }: { value: string }) {
   );
 }
 
-function ConversationLink({
-  threadId,
-  onOpen,
-}: {
-  threadId: string;
-  onOpen: (threadId: string) => void;
-}) {
-  return (
-    <button
-      className="issue-conversation-link"
-      type="button"
-      title={`查看对话 ${threadId}`}
-      onClick={() => onOpen(threadId)}
-    >
-      <TaskboardIcon name="conversation" />
-      <strong>查看对话</strong>
-      <span className="conversation-divider" aria-hidden="true" />
-      <span className="conversation-thread-id">{threadId}</span>
-    </button>
-  );
-}
-
 export function TaskDetail({
   task,
   tasks,
@@ -299,6 +283,7 @@ export function TaskDetail({
   onRemoveRelation,
   onOpenThread,
   onOpenInThread,
+  opensWorkspaceTask,
   onCopy,
   openingThread,
   onError,
@@ -794,11 +779,8 @@ export function TaskDetail({
                     {description ? <DescriptionDocument value={description} /> : "添加描述…"}
                   </div>
                 )}
-                {currentTask.threadId && (
-                  <div className="issue-conversation-list" aria-label="处理此议题的对话">
-                    <ConversationLink threadId={currentTask.threadId} onOpen={onOpenThread} />
-                  </div>
-                )}
+                <TaskConversation currentTask={currentTask} opensWorkspaceTask={opensWorkspaceTask}
+                  openingThread={openingThread} onOpenInThread={onOpenInThread} onOpenThread={onOpenThread} />
               </div>
             </article>
 
@@ -1160,15 +1142,17 @@ export function TaskDetail({
 
           <aside className="issue-properties" aria-label="议题属性">
             <div className="detail-primary-actions">
-              <button
-                className="detail-open-thread-action"
-                type="button"
-                disabled={openingThread}
-                onClick={() => onOpenInThread(currentTask)}
-              >
-                <ActorAvatar actor={CODEX_AGENT_ACTOR} className="detail-thread-avatar" />
-                <span>{openingThread ? "正在打开…" : "在对话中打开"}</span>
-              </button>
+              {!opensWorkspaceTask && (
+                <button
+                  className="detail-open-thread-action"
+                  type="button"
+                  disabled={openingThread}
+                  onClick={() => onOpenInThread(currentTask)}
+                >
+                  <ActorAvatar actor={CODEX_AGENT_ACTOR} className="detail-thread-avatar" />
+                  <span>{openingThread ? "正在打开…" : "在对话中打开"}</span>
+                </button>
+              )}
               <button
                 className="detail-copy-action"
                 type="button"

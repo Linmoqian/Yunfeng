@@ -1,5 +1,5 @@
 /* 团队组织核心交互：IPC 确认、直属范围、失败草稿与候选限制。
- * Created on 2026-10-17
+ * Created on 2026-10-28
  * @author: https://github.com/Linmoqian
  */
 import { afterAll, afterEach, expect, test, vi } from "vitest";
@@ -10,7 +10,7 @@ import { useTeamWorkspace } from "../src/features/workbench/hooks/useTeamWorkspa
 import type { CollaborationSnapshot, MemberCard } from "../src/features/workbench/services/collaborationService";
 const { action } = vi.hoisted(() => ({ action: vi.fn() }));
 vi.mock("../src/components/titlebar/windowPlatform", () => ({ getRuntimeWindowPlatform: () => "macos" }));
-vi.mock("../src/features/workbench/services/collaborationService", () => ({ collaborationAction: action, collaborationError: () => "保存失败" }));
+vi.mock("../src/features/workbench/services/collaborationService", async (original) => ({ ...await original<typeof import("../src/features/workbench/services/collaborationService")>(), collaborationAction: action, collaborationError: () => "保存失败" }));
 vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
 vi.stubGlobal("matchMedia", () => ({ matches: true, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }));
 afterAll(() => vi.unstubAllGlobals());

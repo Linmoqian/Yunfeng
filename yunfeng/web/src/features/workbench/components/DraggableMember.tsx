@@ -1,5 +1,5 @@
 /* 铭牌拖动：浮起、原位虚影、候选吸附与取消回位；复用 Motion 和关系接口。
- * Created on 2026-10-17
+ * Created on 2026-10-28
  * @author: https://github.com/Linmoqian
  */
 import { GripVertical } from "lucide-react";
@@ -7,6 +7,7 @@ import { animate, motion, useDragControls, useMotionValue, type PanInfo } from "
 import { useRef } from "react";
 import { useGestureCancellation } from "../../../components/common/interaction/useGestureCancellation";
 import { useYunfengMotion } from "../../../components/common/motion/useYunfengMotion";
+import { canManageRelation } from "../services/collaborationService";
 import type { TeamWorkspace } from "../hooks/useTeamWorkspace";
 import type { OrganizationDrag } from "../hooks/useOrganizationDrag";
 import type { MemberCard } from "../services/collaborationService";
@@ -20,7 +21,7 @@ export function DraggableMember({ member, state, drag, ...props }: Props) {
   const pressed = useRef<{ x: number; y: number } | null>(null), started = useRef(false);
   const { reduced, transition } = useYunfengMotion();
   const active = drag.active === member.id;
-  const local = member.nodeId === state.snapshot?.installationId;
+  const local = canManageRelation(member, state.snapshot);
   const locked = !state.available || state.busy || drag.saving;
   function reset() {
     void animate(x, 0, transition("return"));
@@ -59,6 +60,7 @@ export function DraggableMember({ member, state, drag, ...props }: Props) {
           void end(event.nativeEvent, { point: { x: event.pageX, y: event.pageY } } as PanInfo);
         }}><GripVertical size={12} /></span>} />
     </motion.div>
+    {state.snapshot?.relationSources?.[member.id] === "automatic" && <span>自动推断</span>}
     {drag.target === member.id && <span className={styles.dropPreview} aria-hidden="true">放入直属成员</span>}
   </div>;
 }

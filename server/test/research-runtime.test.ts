@@ -1,5 +1,5 @@
 /* 自主闭环的核心验收：真实作业、事件等待、权限、中断恢复和取消。
- * Created on 2026-12-15
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import assert from "node:assert/strict";
@@ -26,6 +26,12 @@ import { researchComponents, type ResearchPatch, type ResearchSnapshot } from ".
 
 const condition = { kind: "metric" as const, path: ".lin/experiments/metrics.json", key: "accuracy", operator: ">=" as const, value: 0.93 };
 const learning = { summary: "指标已通过实测条件，原因仍需后续实验验证", knowledge_update: [{ key: "accuracy", value: "本轮观测到 0.934" }], next_question: "独立数据是否可复现？" };
+const measurement = { program: process.execPath, args: ["measure.mjs"] };
+async function writeMeasurement(cwd: string, accuracy: number): Promise<void> {
+  const result = JSON.stringify({ accuracy });
+  await writeFile(join(cwd, measurement.args[0]!),
+    `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(condition.path)}, ${JSON.stringify(result)});\n`);
+}
 async function fixture(reasoner: Reasoner, missionCondition: Condition = condition, strategy?: Reasoner) {
   const root = await mkdtemp(join(tmpdir(), "yf-research-"));
   await mkdir(join(root, "project/.lin/experiments"), { recursive: true });
@@ -66,9 +72,10 @@ test("execute 读取真实报告发布科研组件，完成与暂停恢复保留
     const task = await ctx.service.create(ctx.cwd, "核验并展示实验", undefined, { permissions: { commands: [{ program, args }] } });
     await completed;
     const receipts = ctx.context.store.readEvents(task.id, 0).filter((event) => event.type === "tool_finished");
-    assert.equal(receipts.length, 4);
-    assert.equal(new Set(receipts.map((event) => (event.data as { callId: string }).callId)).size, 4);
+    assert.equal(receipts.length, 6);
+    assert.equal(new Set(receipts.map((event) => (event.data as { callId: string }).callId)).size, 6);
     assert.equal(receipts.filter((event) => (event.data as { name: string }).name === "terminal").length, 1);
+    assert.equal(receipts.filter((event) => (event.data as { name: string }).name === "research_acceptance").length, 2);
     const snapshot = structuredClone(task.autonomy!.component!);
     const experiment = task.autonomy!.decision!.nodes.find((n) => n.jobId === snapshot.state.jobId)!;
     assert.deepEqual(experiment.report, snapshot);
@@ -266,11 +273,12 @@ test("重启后未知作业暂停，继续时反思中断结果而不重放命�
 
 test("未授权计划展示具体步骤，批准后只执行一次，旧授权不能复用", { timeout: 10000 }, async () => {
   let decisions = 0;
+  const reportCondition: Condition = { kind: "file_exists", path: "report.json" };
   const ctx = await fixture(async (phase) => phase === "reflect" ? learning : {
     decision: ++decisions === 1 ? "act" : "complete", reason: "生成项目报告",
     steps: decisions === 1 ? [{ action: "write_file", path: "report.json", content: '{"accuracy":0.934}' }] : [],
-    success_condition: { ...condition, path: "report.json" },
-  }, { ...condition, path: "report.json" });
+    success_condition: reportCondition,
+  }, reportCondition);
   try {
     const requested = new Promise<TaskState>((resolve) => {
       const stop = ctx.context.hub.subscribeGlobal((e) => {
@@ -281,7 +289,7 @@ test("未授权计划展示具体步骤，批准后只执行一次，旧授权�
     await ctx.service.create(ctx.cwd, "生成并核对报告", undefined, {});
     const task = await requested;
     const requestId = task.autonomy!.approvalId!;
-    assert.match(ctx.context.store.listInterventions(task.id)[0]!.message, /accuracy/);
+    assert.match(ctx.context.store.listInterventions(task.id)[0]!.message, /report\.json/);
     await assert.rejects(readFile(join(ctx.cwd, "report.json")), { code: "ENOENT" });
     const completed = ctx.phase("COMPLETED");
     assert.equal(await ctx.service.resolve(task.id, requestId, true), true);
@@ -319,7 +327,7 @@ test("子任务达标后滚动选择下一节点，长期指标达标才结束",
     plans += 1;
     const objective = (data as { node: { objective: string } }).node.objective;
     const verify = objective === "清洗标签";
-    return { decision: verify ? "complete" : "act", reason: objective, steps: verify ? [] : [{ action: "write_file", path: condition.path, content: '{"accuracy":0.934}' }], success_condition: { ...condition, value: verify ? 0.9 : 0.93 }, mission_complete: true };
+    return { decision: verify ? "complete" : "act", reason: objective, steps: verify ? [] : [{ action: "run_command", ...measurement }], success_condition: { ...condition, value: verify ? 0.9 : 0.93 }, mission_complete: true };
   }, condition, async () => {
     decisions += 1;
     return { decision: "select", reason: "按收益与成本选择一个局部任务", mission_condition: condition, candidates: [
@@ -329,10 +337,11 @@ test("子任务达标后滚动选择下一节点，长期指标达标才结束",
   });
   try {
     await writeFile(join(ctx.cwd, condition.path), '{"accuracy":0.91}');
+    await writeMeasurement(ctx.cwd, 0.934);
     const completed = ctx.phase("COMPLETED");
     const executionModel = { provider: "local", modelId: "executor" };
     const decisionModel = { provider: "local", modelId: "decision-small" };
-    await ctx.service.create(ctx.cwd, "accuracy 至少 0.93", executionModel, { decisionModel });
+    await ctx.service.create(ctx.cwd, "accuracy 至少 0.93", executionModel, { decisionModel, permissions: { commands: [measurement] } });
     const task = await completed;
     assert.equal(decisions, 2); assert.equal(plans, 2);
     assert.equal(task.autonomy!.cycle, 3);
@@ -353,11 +362,12 @@ test("连续失败耗尽节点尝试后暂停，模型重新提案不能重置�
   const ctx = await fixture(async (phase) => {
     if (phase === "reflect") return learning;
     plans += 1;
-    return { decision: "act", reason: "核验失败尝试", steps: [{ action: "write_file", path: condition.path, content: '{"accuracy":0.8}' }], success_condition: condition };
+    return { decision: "act", reason: "核验失败尝试", steps: [{ action: "run_command", ...measurement }], success_condition: condition };
   });
   try {
+    await writeMeasurement(ctx.cwd, 0.8);
     const paused = ctx.phase("PAUSED");
-    await ctx.service.create(ctx.cwd, "accuracy 至少 0.93", undefined, {});
+    await ctx.service.create(ctx.cwd, "accuracy 至少 0.93", undefined, { permissions: { commands: [measurement] } });
     const task = await paused;
     assert.equal(plans, 2);
     assert.equal(task.autonomy!.decision!.nodes[0]!.attempts, 2);

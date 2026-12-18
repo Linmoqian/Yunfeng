@@ -1,0 +1,4 @@
+# Rust 增量门禁使用的认知复杂度上限，供固定版本 Clippy 读取。
+# Created on 2026-12-17
+# @author: https://github.com/Linmoqian
+cognitive-complexity-threshold = 20

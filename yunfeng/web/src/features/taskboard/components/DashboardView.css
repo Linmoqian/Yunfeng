@@ -1,3 +1,7 @@
+/* 任务看板概览布局与统计区样式。
+ * Created on 2026-11-30
+ * @author: https://github.com/Linmoqian
+ */
 .dashboard-view.dashboard-view {
   padding: 16px 8px 64px;
   background: transparent;
@@ -15,136 +19,6 @@
   min-width: 0;
   margin-inline: auto;
   padding-inline: 12px;
-}
-
-.dashboard-view .dashboard-overview {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  min-height: 160px;
-  margin-bottom: 14px;
-}
-
-.dashboard-view .dashboard-heading {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-end;
-  grid-column: span 1;
-  min-width: 0;
-  max-width: none;
-  min-height: 160px;
-  gap: 8px;
-  margin: 0;
-  padding: 24px 8px 20px;
-}
-
-.dashboard-view .dashboard-heading h1 {
-  margin: 0;
-  color: #1b1b1b;
-  font-size: 36px;
-  font-weight: 650;
-  letter-spacing: -.8909px;
-  line-height: 41.4px;
-}
-
-.dashboard-view .dashboard-hero-value {
-  display: flex;
-  align-items: baseline;
-  min-width: 0;
-  gap: 16px;
-  margin: 0;
-}
-
-.dashboard-view .dashboard-hero-value strong {
-  flex: 0 0 auto;
-  background: linear-gradient(93.9348deg, var(--accent) 1.6282%, #b8824e 48.065%, #c25541 77.088%, #b08236 98.372%);
-  background-clip: text;
-  color: transparent;
-  font-size: 66px;
-  font-weight: 660;
-  letter-spacing: -3.43px;
-  line-height: 66px;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.dashboard-view .dashboard-hero-value span {
-  min-width: 0;
-  overflow: hidden;
-  padding: 0;
-  color: #9e9ea1;
-  font-size: 12px;
-  font-weight: 520;
-  line-height: 18px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dashboard-view .dashboard-codex-summary {
-  display: flex;
-  align-items: flex-end;
-  align-self: start;
-  grid-column: span 2;
-  width: auto;
-  max-width: none;
-  min-width: 0;
-  min-height: 132px;
-  gap: 10px;
-  margin: 28px 0 0;
-  padding: 20px 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.dashboard-view .dashboard-codex-mark {
-  display: block;
-  width: 26px;
-  height: 26px;
-  flex: 0 0 auto;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  object-fit: contain;
-}
-
-.dashboard-view .dashboard-summary-bubble {
-  display: flex;
-  align-items: center;
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: 18px 20px;
-  border: 0;
-  border-radius: 24px 24px 0 24px;
-  background: linear-gradient(90deg, rgba(90, 163, 246, .1), rgba(98, 90, 246, .1));
-}
-
-.dashboard-view .dashboard-summary-bubble p {
-  margin: 0;
-  color: #502bf5;
-  font-size: 16px;
-  font-weight: 520;
-  letter-spacing: normal;
-  line-height: 1.7;
-}
-
-.dashboard-view .dashboard-summary-bubble p.is-typing::after {
-  display: inline-block;
-  width: 1px;
-  height: 1.05em;
-  margin-left: 3px;
-  border-radius: 1px;
-  background: currentColor;
-  content: "";
-  vertical-align: -.14em;
-  animation: dashboard-summary-caret .72s steps(1, end) infinite;
-}
-
-@keyframes dashboard-summary-caret {
-  0%, 48% { opacity: 1; }
-  49%, 100% { opacity: .16; }
 }
 
 .dashboard-view .dashboard-metrics,
@@ -468,23 +342,9 @@
   min-height: 324px;
 }
 
-.dashboard-view .dashboard-secondary-panel {
-  height: 254px;
-  min-height: 254px;
-}
-
-.dashboard-view .dashboard-role-panel {
-  height: 259px;
-  min-height: 259px;
-}
-
 .dashboard-view .dashboard-tertiary-panel {
   height: 356px;
   min-height: 356px;
-}
-
-.dashboard-view .dashboard-contribution-panel {
-  grid-column: span 2;
 }
 
 .dashboard-view .dashboard-label-panel,
@@ -533,17 +393,6 @@
   font-size: 12px;
   font-weight: 520;
   line-height: 18px;
-}
-
-.dashboard-view .dashboard-role-panel > header > b {
-  min-width: 25px;
-  padding: 3px 7px;
-  border-radius: 999px;
-  background: #f3f3f4;
-  font-size: 9px;
-  font-weight: 600;
-  line-height: 13.5px;
-  text-align: center;
 }
 
 .dashboard-view .dashboard-priority-list {
@@ -746,194 +595,6 @@
   line-height: 16.5px;
 }
 
-.dashboard-view .dashboard-role-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-  padding: 19px;
-  scrollbar-width: none;
-}
-
-.dashboard-view .dashboard-role-stack {
-  display: flex;
-  width: 100%;
-  height: 8px;
-  gap: 1px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #f3f3f4;
-}
-
-.dashboard-view .dashboard-role-stack i {
-  display: block;
-  min-width: 2px;
-  height: 100%;
-}
-
-.dashboard-view .dashboard-role-stack .tone-0,
-.dashboard-view .dashboard-role-share.tone-0 { --role-color: var(--accent); }
-.dashboard-view .dashboard-role-stack .tone-1,
-.dashboard-view .dashboard-role-share.tone-1 { --role-color: #d25e5e; }
-.dashboard-view .dashboard-role-stack .tone-2,
-.dashboard-view .dashboard-role-share.tone-2 { --role-color: #5eccd2; }
-.dashboard-view .dashboard-role-stack .tone-3,
-.dashboard-view .dashboard-role-share.tone-3 { --role-color: #f9ac28; }
-.dashboard-view .dashboard-role-stack .tone-4,
-.dashboard-view .dashboard-role-share.tone-4 { --role-color: #8b8d92; }
-
-.dashboard-view .dashboard-role-stack i {
-  background: var(--role-color);
-}
-
-.dashboard-view .dashboard-role-list {
-  display: grid;
-  margin-top: 12px;
-}
-
-.dashboard-view .dashboard-role-row {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
-  align-items: center;
-  min-height: 50px;
-  gap: 9px;
-  border-bottom: .5px solid #e1e1e1;
-}
-
-.dashboard-view .dashboard-role-row:last-child {
-  border-bottom: 0;
-}
-
-.dashboard-view .dashboard-role-row .actor-avatar {
-  width: 24px;
-  height: 24px;
-  font-size: 9px;
-}
-
-.dashboard-view .dashboard-role-copy {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.dashboard-view .dashboard-role-copy strong {
-  overflow: hidden;
-  color: #1b1b1b;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 16.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dashboard-view .dashboard-role-copy small {
-  color: #9e9ea1;
-  font-size: 9px;
-  font-weight: 400;
-  line-height: 13.5px;
-}
-
-.dashboard-view .dashboard-role-share {
-  color: var(--role-color);
-  font-size: 14px;
-  font-weight: 620;
-  line-height: 21px;
-}
-
-.dashboard-view .dashboard-contribution-body {
-  display: flex;
-  align-items: center;
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 0;
-  padding: 19px;
-}
-
-.dashboard-view .dashboard-contribution-chart {
-  --contribution-gap: clamp(1px, .2vw, 3px);
-  width: 100%;
-  min-width: 0;
-  margin-inline: auto;
-}
-
-.dashboard-view .dashboard-contribution-months {
-  display: grid;
-  grid-template-columns: repeat(52, minmax(0, 1fr));
-  height: 15px;
-  min-width: 0;
-  gap: var(--contribution-gap);
-  margin-left: 25px;
-  color: #9e9ea1;
-  font-size: 8px;
-  line-height: 1;
-}
-
-.dashboard-view .dashboard-contribution-months span {
-  white-space: nowrap;
-}
-
-.dashboard-view .dashboard-contribution-main {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  align-items: stretch;
-  min-width: 0;
-  gap: 7px;
-}
-
-.dashboard-view .dashboard-contribution-weekdays {
-  display: grid;
-  grid-template-rows: repeat(7, minmax(0, 1fr));
-  color: #9e9ea1;
-  font-size: 8px;
-  line-height: 1;
-}
-
-.dashboard-view .dashboard-contribution-weekdays span {
-  align-self: center;
-}
-
-.dashboard-view .dashboard-contribution-grid {
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-columns: repeat(52, minmax(0, 1fr));
-  grid-template-rows: repeat(7, auto);
-  min-width: 0;
-  gap: var(--contribution-gap);
-}
-
-.dashboard-view .dashboard-contribution-cell {
-  display: block;
-  min-width: 0;
-  aspect-ratio: 1;
-  border-radius: 2.5px;
-  background: #f3f3f4;
-}
-
-.dashboard-view .dashboard-contribution-cell.level-1 { background: #f9e1d7; }
-.dashboard-view .dashboard-contribution-cell.level-2 { background: #f6c5b1; }
-.dashboard-view .dashboard-contribution-cell.level-3 { background: #f8aa89; }
-.dashboard-view .dashboard-contribution-cell.level-4 { background: #e98155; }
-
-.dashboard-view .dashboard-contribution-cell.is-future {
-  visibility: hidden;
-}
-
-.dashboard-view .dashboard-contribution-legend {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  height: 22px;
-  gap: 4px;
-  color: #9e9ea1;
-  font-size: 8px;
-  line-height: 12px;
-}
-
-.dashboard-view .dashboard-contribution-legend .dashboard-contribution-cell {
-  width: 9px;
-  height: 9px;
-  flex: 0 0 auto;
-}
-
 .dashboard-view .dashboard-upcoming-row {
   grid-template-columns: 14px minmax(0, 1fr) auto;
   min-height: 42px;
@@ -1004,17 +665,8 @@
 }
 
 @media (max-width: 1000px) {
-  .dashboard-view .dashboard-overview,
   .dashboard-view .dashboard-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .dashboard-view .dashboard-heading {
-    grid-column: span 1;
-  }
-
-  .dashboard-view .dashboard-codex-summary {
-    grid-column: span 1;
   }
 
   .dashboard-view .dashboard-metrics {
@@ -1036,10 +688,6 @@
     border-left: 0;
   }
 
-  .dashboard-view .dashboard-contribution-panel {
-    grid-column: span 2;
-  }
-
 }
 
 @media (max-width: 760px) {
@@ -1047,34 +695,11 @@
     padding: 16px 10px 40px;
   }
 
-  .dashboard-view .dashboard-overview,
   .dashboard-view .dashboard-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .dashboard-view .dashboard-heading,
-  .dashboard-view .dashboard-codex-summary,
-  .dashboard-view .dashboard-contribution-panel,
-  .dashboard-view .dashboard-label-panel {
-    grid-column: auto;
-  }
-
-  .dashboard-view .dashboard-heading {
-    min-height: 150px;
-  }
-
-  .dashboard-view .dashboard-codex-summary {
-    min-height: 0;
-    margin-top: 0;
-    padding: 0 0 20px;
-  }
-
-  .dashboard-view .dashboard-summary-bubble p {
-    font-size: 15px;
-  }
-
   .dashboard-view .dashboard-primary-panel,
-  .dashboard-view .dashboard-secondary-panel,
   .dashboard-view .dashboard-tertiary-panel {
     height: auto;
     min-height: 254px;
@@ -1101,15 +726,6 @@
 }
 
 @media (max-width: 520px) {
-  .dashboard-view .dashboard-heading h1 {
-    font-size: 30px;
-  }
-
-  .dashboard-view .dashboard-hero-value strong {
-    font-size: 56px;
-    line-height: 56px;
-  }
-
   .dashboard-view .dashboard-metrics {
     grid-template-columns: minmax(0, 1fr);
   }

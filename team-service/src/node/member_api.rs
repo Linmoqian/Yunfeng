@@ -1,5 +1,5 @@
 //! 每成员独立凭据；读取当前数据库权限，不允许成员管理身份或调用节点控制动作。
-//! Created on 2026-12-15
+//! Created on 2026-12-17
 //! @author: https://github.com/Linmoqian
 use super::{types::*, Node};
 use crate::{
@@ -13,6 +13,9 @@ use serde_json::{json, Value};
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase", deny_unknown_fields)]
 enum MemberAction {
+    TaskPermit {
+        digest: String,
+    },
     Programs {},
     PublishProgram {
         catalog: super::programs::Catalog,
@@ -68,6 +71,7 @@ impl Node {
         self.store.db.execute("INSERT INTO node_member_auth(team,member,token) VALUES (?1,?2,?3) ON CONFLICT(team,member) DO UPDATE SET token=excluded.token", params![team,id,credential]).map_err(Error::storage)?;
         if rotate {
             self.programs.remove(id);
+            self.task_permits.retain(|_, grant| grant.member_id != id);
         }
         Ok(json!({"memberId":id,"token":credential}))
     }
@@ -92,9 +96,13 @@ impl Node {
         Ok(member)
     }
     pub(super) fn member_action(&mut self, token: &str, value: Value) -> Result<Value> {
+        if value["action"] == "redeemTask" {
+            return self.redeem_task(token, value);
+        }
         let member = self.authenticate_member(token)?;
         let action: MemberAction = serde_json::from_value(value).map_err(|_| input())?;
         let (permission, command) = match action {
+            MemberAction::TaskPermit { digest } => return self.task_permit(&member, digest),
             MemberAction::Programs {} => return self.list_programs(&member),
             MemberAction::PublishProgram { catalog } => {
                 return self.publish_program(&member, catalog)

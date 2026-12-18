@@ -1,5 +1,5 @@
 /* 会话条目与服务端快照、乐观消息的合并。
- * Created on 2026-10-28
+ * Created on 2026-12-01
  * @author: https://github.com/Linmoqian
  */
 import type { ToolCallInfo } from "./toolFeedback";
@@ -14,6 +14,7 @@ export interface ConversationItem {
   thinking?: string;
   toolCalls?: ToolCallInfo[];
   streaming?: boolean;
+  turnCompleted?: boolean;
   status?: MessageStatus;
 }
 

@@ -1,0 +1,7 @@
+{
+  "local_port": 19001,
+  "peers": [
+    { "ssh_host": "team-node-b", "port": 19002 },
+    { "ssh_host": "team-node-c", "port": 19003 }
+  ]
+}

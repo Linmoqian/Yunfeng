@@ -1,9 +1,10 @@
 /* 拖放仅提交直属关系；候选由当前快照计算，等待 Rust 确认才更新组织图。
- * Created on 2026-10-17
+ * Created on 2026-10-28
  * @author: https://github.com/Linmoqian
  */
 import { useRef, useState } from "react";
 import type { MemberCard, CollaborationSnapshot } from "../services/collaborationService";
+import { canManageRelation } from "../services/collaborationService";
 import type { TeamWorkspace } from "./useTeamWorkspace";
 
 /** 排除自身、后代和原上级；空字符串表示解除直属关系。 */
@@ -26,7 +27,7 @@ export function useOrganizationDrag(state: TeamWorkspace) {
   const pending = useRef(false);
   const candidates = active ? organizationDropCandidates(active, state.participants ?? [], state.relations ?? []) : new Set<string>();
   function begin(member: MemberCard) {
-    if (pending.current || state.busy || !state.available || member.nodeId !== state.snapshot?.installationId) return false;
+    if (pending.current || state.busy || !state.available || !canManageRelation(member, state.snapshot)) return false;
     session.current = { id: member.id, candidates: organizationDropCandidates(member.id, state.participants ?? [], state.relations ?? []) };
     setActive(member.id); setTarget(undefined); setError("");
     return true;

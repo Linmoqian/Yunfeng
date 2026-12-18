@@ -1,5 +1,5 @@
 /* 将 Pi 会话消息和工具结果还原为对话条目。
- * Created on 2026-10-28
+ * Created on 2026-12-01
  * @author: https://github.com/Linmoqian
  */
 import type { ConversationItem, ConversationRole } from "./conversationState";
@@ -34,7 +34,7 @@ function contentToThinking(content: unknown): string {
 }
 
 export function normalizeConversationMessage(message: unknown, index: number): ConversationItem | null {
-  const candidate = message as { id?: string; role?: string; content?: unknown };
+  const candidate = message as { id?: string; role?: string; content?: unknown; stopReason?: unknown };
   const text = contentToText(candidate.content).trim();
   const thinking = contentToThinking(candidate.content).trim();
   if (!text && !thinking) return null;
@@ -44,6 +44,7 @@ export function normalizeConversationMessage(message: unknown, index: number): C
     role,
     text,
     ...(thinking ? { thinking } : {}),
+    ...(role === "assistant" && candidate.stopReason === "stop" && text ? { turnCompleted: true } : {}),
   };
 }
 
@@ -53,7 +54,7 @@ export function normalizeConversationMessages(messages: unknown[]): Conversation
   const calls = new Map<string, ToolCallInfo>();
   messages.forEach((value, index) => {
     if (!value || typeof value !== "object") return;
-    const message = value as { id?: string; role?: string; content?: unknown; toolCallId?: string; toolName?: string; isError?: boolean; durationMs?: number };
+    const message = value as { id?: string; role?: string; content?: unknown; details?: unknown; toolCallId?: string; isError?: boolean; durationMs?: number };
     if (message.role === "toolResult") {
       const call = message.toolCallId ? calls.get(message.toolCallId) : undefined;
       if (call) {
@@ -63,6 +64,7 @@ export function normalizeConversationMessages(messages: unknown[]): Conversation
           call.outcome = message.isError ? "failed" : "succeeded";
         }
         call.result = contentToText(message.content);
+        if ((call.name === "edit" || call.name === "modify") && message.details !== undefined) call.details = message.details;
         if (typeof message.durationMs === "number" && Number.isFinite(message.durationMs) && message.durationMs >= 0) call.elapsedMs = message.durationMs;
       }
       return;

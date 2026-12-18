@@ -1,6 +1,6 @@
-// 推送通知：Tauri 运行时走系统通知插件，浏览器预览走 Web Notification API。
-// 当前为本地通知 + SSE 断线补发；真正的 APNs/FCM 远程推送依赖外部基础设施，暂未引入。
-
+// 仅在本机申请系统或浏览器提醒，禁止把申请成功表述为已送达。
+// Created on 2026-12-17
+// @author: https://github.com/Linmoqian
 import {
   isPermissionGranted,
   requestPermission,
@@ -77,21 +77,18 @@ export async function notify(title: string, body: string): Promise<boolean> {
 export interface TaskNotice {
   title: string;
   body: string;
+  priority: 0 | 1 | 2 | 3 | 4;
 }
 
-/** 任务状态 → 通知文案；无感状态返回 null。 */
+/** 只根据电脑端已知事实分级，核对和失败优先于等待与完成。 */
 export function taskTransitionNotice(task: TaskState): TaskNotice | null {
-  const title = task.title || "未命名任务";
+  const label = task.title || "未命名任务";
+  if (task.runtime?.actual === "reconciling") return { priority: 0, title: "结果待核对", body: label };
   switch (task.status) {
-    case "completed":
-      return { title: "任务已完成", body: `${title} 已执行完成` };
-    case "failed":
-      return { title: "任务失败", body: `${title} 执行失败` };
-    case "waiting_approval":
-      return { title: "任务等待审批", body: `${title} 需要你的确认` };
-    case "waiting_input":
-      return { title: "任务等待输入", body: `${title} 需要你的输入` };
-    default:
-      return null;
+    case "failed": return { priority: 1, title: "任务失败", body: label };
+    case "waiting_approval": return { priority: 2, title: "任务等待审批", body: label };
+    case "waiting_input": return { priority: 3, title: "任务等待输入", body: label };
+    case "completed": return { priority: 4, title: "任务已完成", body: label };
+    default: return null;
   }
 }

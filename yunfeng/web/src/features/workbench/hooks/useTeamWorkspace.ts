@@ -1,10 +1,10 @@
 /* 团队 UI 只持有 Rust 快照，存储操作失败时保留原内容与用户草稿。
- * Created on 2026-10-14
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getRuntimeWindowPlatform } from "../../../components/titlebar/windowPlatform";
-import { collaborationAction, collaborationError, type CollaborationAction, type CollaborationLink, type CollaborationSnapshot, type MemberProfile } from "../services/collaborationService";
+import { collaborationAction, collaborationError, createTeamInvitation, type CollaborationAction, type CollaborationLink, type CollaborationSnapshot, type MemberProfile, type TeamInvitation } from "../services/collaborationService";
 import type { MemberActivity } from "../services/collaborationService";
 import { useTeamPresence } from "./useTeamPresence";
 
@@ -20,23 +20,35 @@ export function useTeamWorkspace(active: boolean) {
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
-  const run = useCallback(async (input: CollaborationAction, success = ""): Promise<boolean> => {
-    if (!available) { setNotice("团队功能需要在 Yunfeng 原生桌面应用中运行"); return false; }
+  const perform = useCallback(async <T,>(
+    request: () => Promise<T>,
+    apply?: (result: T) => void,
+    connectionCheck = false,
+  ): Promise<T | null> => {
+    if (!available) { setNotice("团队功能需要在 Yunfeng 原生桌面应用中运行"); return null; }
     if (background.current) await background.current;
-    if (inFlight.current) return false;
+    if (inFlight.current) return null;
     inFlight.current = true; setBusy(true); setNotice("");
     try {
-      const next = await collaborationAction(input);
-      if (mounted.current) { setSnapshot(next); setConnectionLost(false); setNotice(success); }
-      return true;
+      const result = await request();
+      if (mounted.current) { setConnectionLost(false); apply?.(result); }
+      return result;
     } catch (error) {
-      if (mounted.current) { setNotice(collaborationError(error)); if (input.action === "snapshot" || input.action === "nodeRefresh") setConnectionLost(true); }
-      return false;
+      if (mounted.current) { setNotice(collaborationError(error)); if (connectionCheck) setConnectionLost(true); }
+      return null;
     } finally {
       inFlight.current = false;
       if (mounted.current) setBusy(false);
     }
   }, [available]);
+  const run = useCallback(async (input: CollaborationAction, success = "") => {
+    const next = await perform(
+      () => collaborationAction(input),
+      (result) => { setSnapshot(result); setNotice(success); },
+      input.action === "snapshot" || input.action === "nodeRefresh",
+    );
+    return next !== null;
+  }, [perform]);
   useEffect(() => { if (active) void run({ action: "snapshot" }); }, [active, run]);
   const reload = () => run({ action: "nodeRefresh" });
   const saveBoard = (announcement: string, links: CollaborationLink[]) => run({ action: "board", announcement, links }, "公告与链接已保存");
@@ -47,7 +59,11 @@ export function useTeamWorkspace(active: boolean) {
     inFlight.current = true;
     const request = (async () => { try {
       const next = await collaborationAction(input);
-      if (mounted.current) { setSnapshot(next); setConnectionLost(false); if (input.action === "nodeRefresh") setNotice(""); }
+      if (mounted.current) {
+        setSnapshot(next);
+        setConnectionLost(false);
+        if (input.action === "nodeRefresh") setNotice("");
+      }
       return true;
     } catch {
       if (mounted.current && input.action === "nodeRefresh") setConnectionLost(true);
@@ -69,8 +85,13 @@ export function useTeamWorkspace(active: boolean) {
     canEditBoard: !self || (self.enabled && self.access === "editor"),
     available, busy, notice, snapshot, connectionLost,
     connection: snapshot?.connection,
+    network: (operation: "pair" | "confirm" | "revoke" | "refresh", options: { address?: string; id?: string; code?: string } = {}) => run({ action: "network", operation, ...options }),
+    saveOwnership: (ownerId: string | null, relationshipManagementAllowed: boolean) => run({ action: "ownership", ownerId, relationshipManagementAllowed }, "电脑授权已保存"),
+    autoGroup: () => run({ action: "autoGroup" }, "已配置本机 Agent 关系"),
     connect: (address: string) => run({ action: "nodeConnect", address }, "节点已连接"),
     disconnect: () => run({ action: "nodeDisconnect" }, "已返回本地团队"),
+    createInvitation: () => perform(createTeamInvitation),
+    acceptInvitation: (invitation: TeamInvitation) => run({ action: "nodeJoin", invitation }, "已加入团队"),
     team: snapshot?.team ?? null, messages: snapshot?.messages ?? [],
     participants: snapshot?.participants ?? [],
     relations: snapshot?.relations ?? [],

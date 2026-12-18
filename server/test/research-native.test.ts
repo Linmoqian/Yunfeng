@@ -1,5 +1,5 @@
 /* Rust 文件客户端的背压、故障不重放与 execute 取消边界。
- * Created on 2026-10-18
+ * Created on 2026-12-18
  * @author: https://github.com/Linmoqian
  */
 import assert from "node:assert/strict";
@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { nativeResearchFiles, researchFileClient, type ResearchEnvelope } from "../src/research/native-files.js";
 import { writeExecutionFile } from "../src/research/execution-files.js";
 import { JobExecutor } from "../src/research/executor.js";
+import type { ExecutionFeedback } from "../src/research/tool-feedback.js";
 import type { Result } from "../src/research/types.js";
 
 test("文件调用有界，错误释放容量，未启用原生能力时保留独立运行", async () => {
@@ -77,12 +78,16 @@ test("相邻写入与末尾验收合并；组件操作截断批次，旧宿主�
   const keys = ["YUNFENG_RESEARCH_NATIVE", "YUNFENG_APP_PORT", "YUNFENG_APP_TOKEN"] as const;
   const before = keys.map((key) => process.env[key]);
   const requests: ResearchEnvelope[] = [], order: string[] = [];
+  const events: ExecutionFeedback[] = [];
   const server = createServer((socket) => {
     const lines = createInterface({ input: socket });
     lines.once("line", (line) => {
       const request = JSON.parse(line).request as ResearchEnvelope; requests.push(request);
       order.push(request.request.action);
-      socket.end(JSON.stringify({ result: { evaluation: request.request.action === "write_many" && request.request.condition ? { passed: true, reason: "real port fixture" } : null } }) + "\n");
+      const response = request.request.action === "evaluate"
+        ? { error: { code: "RESEARCH_IO_FAILED", message: "验收通道故障" } }
+        : { result: { evaluation: request.request.action === "write_many" && request.request.condition ? { passed: true, reason: "real port fixture" } : null } };
+      socket.end(JSON.stringify(response) + "\n");
       lines.close();
     });
   });
@@ -96,9 +101,11 @@ test("相邻写入与末尾验收合并；组件操作截断批次，旧宿主�
     const result = await new Promise<Result>((resolve) => jobs.start("batch", root, {
       decision: "act", reason: "test", steps: [write("a"), write("b"), { action: "focus_component", component: "research-graph", target: "current" }, write("c"), write("d")],
       success_condition: { kind: "file_exists", path: "d" },
-    }, async (value) => resolve(value), undefined, async () => { order.push("focus"); return "accepted"; }));
+    }, async (value) => resolve(value), undefined, async () => { order.push("focus"); return "accepted"; }, undefined, undefined,
+    async (event) => { events.push(event); }));
     assert.equal(result.status, "succeeded");
     assert.deepEqual(order, ["write_many", "focus", "write_many"]);
+    assert.deepEqual(events.filter((event) => event.type === "tool_started").map((event) => event.data.name), ["modify", "horizon", "modify"]);
     assert.deepEqual(requests.map(({ request }) => request.action === "write_many" ? request.files.map((file) => file.path) : []), [["a", "b"], ["c", "d"]]);
     assert.deepEqual(requests.flatMap(({ request }) => request.action === "write_many" ? request.files.map((file) => Object.keys(file).sort()) : []), Array.from({ length: 4 }, () => ["content", "path"]));
     assert.equal(requests[0]!.request.action === "write_many" && requests[0]!.request.condition, undefined);
@@ -110,6 +117,18 @@ test("相邻写入与末尾验收合并；组件操作截断批次，旧宿主�
     await legacy.readMany(root, ["a", "b"]);
     await legacy.writeMany(root, [write("a"), write("b")], { kind: "file_exists", path: "b" });
     assert.deepEqual(legacyCalls, ["read", "read", "write", "write", "evaluate"]);
+
+    process.env.YUNFENG_RESEARCH_NATIVE = "1";
+    const failed = await new Promise<Result>((resolve) => jobs.start("legacy-acceptance", root, {
+      decision: "act", reason: "核验", steps: [write("legacy.json")],
+      success_condition: { kind: "file_exists", path: "legacy.json" },
+    }, async (value) => resolve(value), undefined, undefined, undefined, undefined, async (event) => { events.push(event); }));
+    assert.deepEqual(order.slice(-2), ["write", "evaluate"]);
+    assert.equal(failed.status, "failed");
+    assert.equal(failed.evaluation, undefined);
+    assert.match(failed.output!, /RESEARCH_IO_FAILED/);
+    assert.equal(events.at(-1)?.data.name, "research_acceptance");
+    assert.equal(events.at(-1)?.data.outcome, "failed");
   } finally {
     await jobs.close(); await new Promise<void>((resolve) => server.close(() => resolve()));
     keys.forEach((key, index) => { if (before[index] === undefined) delete process.env[key]; else process.env[key] = before[index]; });

@@ -15,7 +15,7 @@ export const PANEL_SNAP_THRESHOLD = 160;
 export const PANEL_MAX_WIDTH = { navigation: 420, workbench: 480 };
 export const DEFAULT_LAYOUT: WorkspaceLayout = {
   reversed: false, navigation: 248, workbench: 320,
-  navigationOpen: true, workbenchOpen: true,
+  navigationOpen: true, workbenchOpen: false,
 };
 export function normalizePanelWidth(panel: PanelId, width: number): number {
   return Math.round(Math.min(PANEL_MAX_WIDTH[panel], Math.max(PANEL_COMPACT_WIDTH,
@@ -39,16 +39,17 @@ export function fitWorkspaceLayout(layout: WorkspaceLayout, viewport: number): W
   }
   return fitted;
 }
+export const WORKSPACE_LAYOUT_STORAGE_KEY = "yunfeng.workspace-layout.v2";
 export function readWorkspaceLayout(): WorkspaceLayout {
   try {
-    const value = JSON.parse(localStorage.getItem("yunfeng.workspace-layout.v1") ?? "null") as Partial<WorkspaceLayout> | null;
+    const value = JSON.parse(localStorage.getItem(WORKSPACE_LAYOUT_STORAGE_KEY) ?? "null") as Partial<WorkspaceLayout> | null;
     return {
       ...DEFAULT_LAYOUT,
       reversed: value?.reversed === true,
       navigation: snapPanelWidth("navigation", value?.navigation ?? DEFAULT_LAYOUT.navigation),
       workbench: snapPanelWidth("workbench", value?.workbench ?? DEFAULT_LAYOUT.workbench),
-      navigationOpen: typeof value?.navigationOpen === "boolean" ? value.navigationOpen : true,
-      workbenchOpen: typeof value?.workbenchOpen === "boolean" ? value.workbenchOpen : true,
+      navigationOpen: typeof value?.navigationOpen === "boolean" ? value.navigationOpen : DEFAULT_LAYOUT.navigationOpen,
+      workbenchOpen: typeof value?.workbenchOpen === "boolean" ? value.workbenchOpen : DEFAULT_LAYOUT.workbenchOpen,
     };
   } catch { return { ...DEFAULT_LAYOUT }; }
 }

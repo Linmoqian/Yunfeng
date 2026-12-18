@@ -1,10 +1,12 @@
 /* 拖放关系的核心边界：候选隔离、权限、取消及失败不伪造图状态。
- * Created on 2026-10-17
+ * Created on 2026-12-17
  * @author: https://github.com/Linmoqian
  */
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { DraggableMember } from "../src/features/workbench/components/DraggableMember";
 import { afterEach, expect, test, vi } from "vitest";
 import { organizationDropCandidates, useOrganizationDrag } from "../src/features/workbench/hooks/useOrganizationDrag";
+import { DraggableMember } from "../src/features/workbench/components/DraggableMember";
 import type { TeamWorkspace } from "../src/features/workbench/hooks/useTeamWorkspace";
 import type { MemberCard } from "../src/features/workbench/services/collaborationService";
 const members = ["a", "b", "c", "d"].map((id) => ({ id, nodeId: id === "d" ? "remote" : "local", profile: { name: id, kind: "agent", access: "contributor", summary: "实验记录", enabled: true, robotControl: false, robot: null, assistant: null } })) as MemberCard[];
@@ -54,8 +56,6 @@ test("候选限定当前图，取消不写入；保存等待确认、拒绝重�
 });
 
 test("首帧前释放的快速拖放也按真实候选提交，不残留浮起状态", async () => {
-  const { fireEvent, render, screen, waitFor } = await import("@testing-library/react");
-  const { DraggableMember } = await import("../src/features/workbench/components/DraggableMember");
   class Pointer extends MouseEvent { pointerId = 1; isPrimary = true; pointerType = "mouse"; }
   vi.stubGlobal("PointerEvent", Pointer);
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
@@ -81,4 +81,16 @@ test("首帧前释放的快速拖放也按真实候选提交，不残留浮起�
     if (capture) Object.defineProperty(HTMLElement.prototype, "setPointerCapture", capture);
     else Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
   }
+});
+
+
+test("可信且已授权的远端 Agent 可拖动，撤销提示后拒绝新拖动", async () => {
+  const saveRelation = vi.fn().mockResolvedValue(true);
+  const state = { available: true, busy: false, participants: members, relations, snapshot: { installationId: "local", network: { trusted: [{ id: "remote", allowed: true }] } }, saveRelation } as unknown as TeamWorkspace;
+  const { result, rerender } = renderHook(({ value }) => useOrganizationDrag(value), { initialProps: { value: state } });
+  act(() => { expect(result.current.begin(members[3])).toBe(true); });
+  await act(async () => { await result.current.commit("a"); });
+  expect(saveRelation).toHaveBeenCalledExactlyOnceWith("d", "a");
+  rerender({ value: { ...state, snapshot: { ...state.snapshot!, network: { ...state.snapshot!.network!, trusted: [] } } } });
+  act(() => { expect(result.current.begin(members[3])).toBe(false); });
 });
