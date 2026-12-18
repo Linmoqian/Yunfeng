@@ -32,6 +32,8 @@
 | patch.files[].name | IPC | string | 是 | — | 最多 255 个 Unicode 字符 | 文件名称 |
 | patch.files[].size | IPC | number | 是 | — | 整数，0 至 9007199254740991，字节 | 文件大小 |
 
+资源页将“文件”显示为“全部”。图片、视频和结果按扩展名筛选，结果包括 CSV、TSV、JSON、JSONL、XLS、XLSX、Parquet、LOG 和 OUT。文件名搜索仅作用于当前视图。移除只修改清单，不删除本机文件。
+
 文稿不接受资源字段，资源不接受文稿字段。资源项只接受 name/size；非法字段、类型和大小原子拒绝。
 
 研究写作扩展字段（writing 组件）：
